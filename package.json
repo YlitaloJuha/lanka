@@ -33,7 +33,7 @@
     "@hocuspocus/provider": "^4.10.0",
     "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "2.13.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": "^0.28.2",
@@ -41,7 +41,7 @@
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "ws": "^8.23.1",
+    "ws": "^8.23.2",
     "yjs": "^13.6.33"
   }
 }
