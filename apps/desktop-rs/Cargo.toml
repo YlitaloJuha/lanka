@@ -22,7 +22,7 @@ tauri-build = { version = "2.8", features = [] }
 aes = "0.9"
 base64 = "0.23"
 cbc = { version = "0.2", features = ["alloc"] }
-pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 sha1 = "0.10"
 getrandom = "0.4"
 serde = { version = "1", features = ["derive"] }
