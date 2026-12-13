@@ -37,10 +37,12 @@ For development on a Mac, use `LANKA_DEV_BUILD=1 node scripts/desktop-rs.ts buil
 
 The host keeps a team's shared projects: accounts (no passwords: each computer signs in with its own key), projects with their members and invite links, each doc's merged state and the files. It shows no canvases itself: everyone uses the desktop app. Run it on a machine everyone can reach, behind an HTTPS proxy.
 
-The host is `lanka-host`, one program built from `apps/host-rs` (Rust). You need [Rust](https://rustup.rs): `rustup` installs the version Lanka pins (`rust-toolchain.toml`) by itself. Get Lanka: unpack the **Source code** archive of the [latest release](https://github.com/YlitaloJuha/lanka/releases/latest), or clone it (`git clone https://github.com/YlitaloJuha/lanka.git`). Then, in the Lanka folder:
+Install [Rust](https://rustup.rs). The `rustup` tool uses the version pinned in `rust-toolchain.toml`. Clone the [public source](https://github.com/YlitaloJuha/lanka) and build the host. If you already have a checkout, run just the build command from its root.
 
 ```bash
-cargo build --release -p lanka-host
+git clone https://github.com/YlitaloJuha/lanka.git
+cd lanka
+cargo build --locked --release -p lanka-host
 ```
 
 That leaves the program at `target/release/lanka-host`; copy it anywhere (`/usr/local/bin`, say). Start it:

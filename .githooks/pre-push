@@ -1,5 +1,5 @@
 #!/bin/sh
-# Before a push: lint, types and unit tests, plus Rust fmt, clippy and tests when Rust changed. Skip once with `git push --no-verify`.
+# Run the local checks before every push, including Rust checks for Rust changes.
 set -e
 command -v pnpm >/dev/null 2>&1 || PATH="$HOME/.local/node/bin:$PATH"
 cd "$(git rev-parse --show-toplevel)"

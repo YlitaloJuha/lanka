@@ -1,6 +1,6 @@
 # Developing Lanka
 
-The working detail behind CLAUDE.md's Commands: how the test harness, the desktop build, releases and the Rust engine work. [CONTRIBUTING.md](CONTRIBUTING.md) has setup, checks and the rules for tests; [ARCHITECTURE.md](ARCHITECTURE.md) the processes and ports.
+This guide expands on the commands in [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md). It covers the test harness, desktop builds, releases and the Rust engine. See [Contributing](CONTRIBUTING.md) for setup and testing conventions and [Architecture](ARCHITECTURE.md) for processes and ports.
 
 ## Pushing
 
@@ -69,9 +69,17 @@ Its engine is the bundled `lanka-engine` sidecar speaking `LANKA_ENGINE_REPORT=s
 
 ## Releases and updates
 
-Publishing the source does not tag a release. Before tagging, check that the root, web, core, host admin and MCP view packages, Tauri configuration and all four Rust crates agree on the version. Keep `Cargo.lock` in sync. `node scripts/release.ts --check <version>` checks the root package, web, core and Tauri configuration and looks for the changelog heading. Review the other manifests separately.
+Publishing the source leaves releases untagged. Run `node scripts/release.ts --check <version>` to check the root and workspace packages, Tauri configuration, every Rust workspace crate, their local `Cargo.lock` entries and the changelog heading. This uses the pinned Rust toolchain and reads Cargo metadata offline. Review the notes with `node scripts/release.ts --notes <version>`.
 
-After approval, on a clean main with passing CI, `node scripts/release.ts <version>` updates those four manifests, dates the changelog section, commits the release and creates a local tag. Pushing that tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Signing, notarization and updater files depend on the configuration listed at the top of the workflow. Review the release notes first with `node scripts/release.ts --notes <version>`.
+Before publishing, run `git remote -v` in a checkout of the [public repository](https://github.com/YlitaloJuha/lanka). Confirm that `origin` points there and that your branch descends from its `main`. Keep private development history separate. A tag pushed to a different repository runs that repository’s workflow.
+
+With the owner’s approval, start from a clean, up-to-date public `main` with passing CI. Write a `## <version>` or `## <version> — not released yet` section in `docs/CHANGELOG.md` before preparing the release. Commit any changes through a pull request first.
+
+1. Run `node scripts/release.ts <version>`. It updates all the versions above, dates the changelog section, commits locally and creates a local annotated tag.
+2. Push only the release commit with `git push --no-follow-tags origin HEAD:refs/heads/codex/release-<version>`. Open a pull request into `main`. Once checks pass, use **Create a merge commit** so the tagged commit stays in the history.
+3. Run `git fetch origin` and verify `git merge-base --is-ancestor v<version> origin/main` succeeds. Confirm the release is approved before running `git push origin refs/tags/v<version>`.
+
+The tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Signing, notarization and updater files depend on the configuration listed at the top of the workflow.
 
 Installed apps with the updater enabled read the published release’s `latest.json` through Tauri’s updater (`apps/desktop-rs/src/updates.rs`). `node scripts/desktop-rs-update-test.ts` runs an update from a local feed.
 
@@ -100,8 +108,6 @@ The views (`docs/CLAUDE-CODE.md`, MCP App views) are built with `node apps/mcp-v
 
 `site/` is Lanka's page on GitHub Pages, `https://ylitalojuha.github.io/lanka/`: one static page (`site/index.html`, `site/site.css`) with no framework and no scripts. Open `site/index.html` directly for a preview with system fonts and full-size pictures from `docs/images` and `docs/brand`. `node scripts/site.ts` builds it into `site/dist` (git-ignored): the page, Inter and JetBrains Mono (`site/fonts.css`) with their licences from the web app's fontsource packages, the brand files from `docs/brand` and the README's pictures from `docs/images`, each feature panel also 1120 px wide for phones. It loads nothing from anywhere else (its Content-Security-Policy allows only its own files); `scripts/site.test.ts` checks that, its links into the repository (files and their headings), alt text and headings. For the production fonts and responsive pictures, build it and serve the folder with `python3 -m http.server 5290 -d site/dist`. Its tokens and fonts copy the app's (`apps/web/src/styles.css`, `apps/web/src/fonts.css`): change them there first. Its words follow `docs/brand/README.md` and the README.
 
-`.github/workflows/pages.yml` publishes it on pushes to main that touch `site/`, `docs/images/` or the build, and by hand. GitHub Pages needs a public repository on this plan, so the workflow skips its jobs while the repository is private. When it goes public:
+The [live site](https://ylitalojuha.github.io/lanka/) uses GitHub Pages with GitHub Actions as its source. The [Pages workflow](https://github.com/YlitaloJuha/lanka/actions/workflows/pages.yml) deploys pushes to public `main` that change `site/`, `docs/images/`, `scripts/site.ts` or the workflow itself. It skips private repositories.
 
-1. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
-2. Actions → Pages → **Run workflow** on main; the run's deploy job links the page.
-3. On the repository's home page, About (the gear) → Website: `https://ylitalojuha.github.io/lanka/`.
+To deploy manually, open **Actions → Pages → Run workflow** on `main`. Use this for changes that touch only `docs/brand/` or font dependencies. After deployment, check the page and its images in both light and dark mode.

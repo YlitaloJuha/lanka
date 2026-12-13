@@ -17,7 +17,7 @@
   </picture>
 </p>
 
-> **Lanka 1.0** is a small desktop app for Mac and Windows with a Rust engine, and a small host for teams. Build both from source with [INSTALL.md](docs/INSTALL.md).
+> **Lanka 1.0** is available as source. [Explore the features](https://ylitalojuha.github.io/lanka/), [build the desktop app for Mac or Windows](docs/INSTALL.md#building-the-app) or [set up a team host](docs/INSTALL.md#a-team-host).
 
 ## Why Lanka
 
