@@ -1,0 +1,30 @@
+.lk-reviews { overflow-wrap: anywhere; }
+.lk-review-heading, .lk-review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.lk-review-heading strong { font-size: var(--text-h2); }
+.lk-review-heading { justify-content: space-between; }
+.lk-review-heading select { max-width: 100%; min-width: 0; }
+.lk-review-actions .primary { margin-left: auto; }
+.lk-review-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: var(--space-5);
+}
+.lk-review-compare section {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+}
+.lk-reviews h3 { font-size: var(--text); margin: 0 0 var(--space-4); }
+.lk-reviews small, .lk-review-actions, .lk-review-history summary { font-size: var(--text-small); color: var(--muted); }
+.lk-review-history .review-facts { margin-left: var(--space-5); vertical-align: middle; }
+.lk-reviews [role='alert'] { color: var(--danger); }
+.lk-review-history { border-top: 1px solid var(--line); padding-top: var(--space-5); }
+.lk-review-history summary { padding-block: var(--space-3); cursor: pointer; }
+.lk-review-history summary:hover { color: var(--fg); }

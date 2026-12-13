@@ -1,0 +1,101 @@
+/* The coding rules for a repo (agents/SpecRules.tsx): the setup panel and the Git page */
+
+.spec-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spec-rules-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.spec-rules-head > span {
+  min-width: 0;
+}
+
+.spec-rules code {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+
+.spec-rules-text summary {
+  padding: 2px 0;
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+}
+
+.spec-rules-text pre {
+  max-height: 260px;
+  margin: 6px 0 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg-2);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.claude-project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+}
+
+.git-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.git-spec h3 {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+
+.git-spec p {
+  margin: 0;
+}
+
+.code-folder h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The field's label, input and error stack in the first column; the buttons sit beside the input */
+.code-folder-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.code-folder-form .field {
+  display: contents;
+}
+
+.code-folder-form .field > * {
+  grid-column: 1;
+}
+
+.code-folder-actions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  gap: 6px;
+}

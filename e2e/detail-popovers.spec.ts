@@ -1,0 +1,161 @@
+// Detail popovers (ui/Detail.tsx): a piece of info explains itself on hover after a moment and at once on keyboard focus;
+// after one shows, its neighbours show at once. Submenus survive a diagonal move toward them (ui/Submenu.tsx); menus grow
+// from where they were opened (motion.ts `growFrom`).
+
+import { expect, test, type Page } from './test.ts';
+import { stateOf } from './people.ts';
+import { apiCanvas, apiNote, apiTrack, tokenOf } from './web-kit.ts';
+
+test.use({ storageState: stateOf('ann') });
+
+const DELAY_MS = 500;
+
+/** A canvas with two tracked notes side by side, open, with their state chips drawn. */
+async function twoTracked(page: Page, request: Parameters<typeof apiNote>[0], title: string) {
+  await page.goto('/');
+  const auth = await tokenOf(page, 'E2E detail');
+  const canvasId = await apiCanvas(request, auth, title);
+  const a = await apiNote(request, auth, canvasId, 'Popover alpha', { x: 0, w: 280 });
+  const b = await apiNote(request, auth, canvasId, 'Popover beta', { x: 320, w: 280 });
+  await apiTrack(request, auth, canvasId, a, { state: 'in-progress', priority: 'high', due: '2031-03-14' });
+  await apiTrack(request, auth, canvasId, b, { state: 'planned' });
+  await page.goto(`/c/${canvasId}`);
+  const chipOf = (name: string) => page.getByRole('group', { name: new RegExp(`^Note: ${name}`) }).locator('.lk-state-chip');
+  await expect(chipOf('Popover alpha')).toBeVisible();
+  await expect(chipOf('Popover beta')).toBeVisible();
+  return { login: chipOf('Popover alpha'), billing: chipOf('Popover beta') };
+}
+
+const centre = async (l: { boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> }) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+test('a detail popover opens on hover after a moment and closes on leave', async ({ page, request }) => {
+  const { login } = await twoTracked(page, request, 'E2E Detail hover');
+  const tip = page.getByRole('tooltip');
+  const at = await centre(login);
+  await page.mouse.move(at.x, at.y);
+  await page.waitForTimeout(DELAY_MS / 3);
+  await expect(tip).toHaveCount(0);
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('In progress');
+  await expect(tip).toContainText('High');
+  // The due date in full, and how far off
+  await expect(tip).toContainText('Friday, 14 March 2031');
+  await expect(tip).toContainText(/in \d+ years?/);
+  await page.mouse.move(at.x, at.y + 200);
+  await expect(tip).toHaveCount(0);
+});
+
+test('a detail popover opens at once on keyboard focus, describes it, and Esc closes it', async ({ page, request }) => {
+  const { login } = await twoTracked(page, request, 'E2E Detail focus');
+  await page.keyboard.press('Shift');
+  await login.focus();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible({ timeout: DELAY_MS / 2 });
+  await expect(tip).toContainText('Click or press S to change');
+  const id = await tip.getAttribute('id');
+  await expect(login).toHaveAttribute('aria-describedby', id!);
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(login).toBeFocused();
+  await expect(login).not.toHaveAttribute('aria-describedby', id!);
+});
+
+test('after one detail popover shows, its neighbours show at once until the pointer rests off them', async ({ page, request }) => {
+  const { login, billing } = await twoTracked(page, request, 'E2E Detail group');
+  const tip = page.getByRole('tooltip');
+  const a = await centre(login);
+  const b = await centre(billing);
+  await page.mouse.move(a.x, a.y);
+  await expect(tip).toContainText('In progress');
+
+  // Straight to the neighbour: no wait, no grow
+  await page.mouse.move(b.x, b.y);
+  await expect(tip).toContainText('Planned', { timeout: DELAY_MS / 2 });
+  await expect(tip).toHaveClass(/is-quick/);
+
+  // Rest off them, and the next one waits again
+  await page.mouse.move(b.x, b.y + 220);
+  await expect(tip).toHaveCount(0);
+  await page.waitForTimeout(900);
+  await page.mouse.move(a.x, a.y);
+  await page.waitForTimeout(DELAY_MS / 3);
+  await expect(tip).toHaveCount(0);
+  await expect(tip).toContainText('In progress');
+  await expect(tip).not.toHaveClass(/is-quick/);
+});
+
+test('a submenu stays open while the pointer crosses other rows toward it, and closes when it heads elsewhere', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  const row = page.getByRole('menuitem', { name: 'Theme' });
+  const sub = page.getByRole('menu', { name: 'Theme' });
+  const r = (await row.boundingBox())!;
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await expect(sub).toBeVisible();
+
+  // Diagonally down and right to its last row, across the rows below Theme
+  const last = (await sub.getByRole('menuitemradio').last().boundingBox())!;
+  const from = { x: r.x + r.width * 0.4, y: r.y + r.height / 2 };
+  const to = { x: last.x + 24, y: last.y + last.height / 2 };
+  const under = page.getByRole('menuitem', { name: 'Help and shortcuts' });
+  const help = (await under.boundingBox())!;
+  expect(to.y).toBeGreaterThan(help.y + help.height);
+  await page.mouse.move(from.x, from.y);
+  // In one go: a pause on the way longer than the aim's 400 ms closes it, and a slow runner's checks between steps make one
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await expect(sub).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(sub).toBeVisible();
+  await expect(sub.getByRole('menuitemradio').last()).toBeVisible();
+
+  // Back to Theme, then straight down to another row: it closes
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  await expect(sub).toBeVisible();
+  await page.mouse.move(help.x + 20, help.y + help.height / 2, { steps: 4 });
+  await expect(sub).toBeHidden();
+});
+
+test('a submenu works by keyboard: → opens it on its first row, ← closes it, Esc closes it alone', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Lanka menu' }).focus();
+  await page.keyboard.press('ArrowDown');
+  const row = page.getByRole('menuitem', { name: 'Theme' });
+  await expect(page.getByRole('menuitem', { name: 'Personalize…' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(row).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  const sub = page.getByRole('menu', { name: 'Theme' });
+  await expect(sub.getByRole('menuitemradio').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(sub.getByRole('menuitemradio').nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(sub).toBeHidden();
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowRight');
+  await expect(sub).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sub).toBeHidden();
+  await expect(page.getByRole('menu').first()).toBeVisible();
+});
+
+test('a menu grows from where it was clicked', async ({ page }) => {
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Lanka menu' });
+  const b = (await button.boundingBox())!;
+  await page.mouse.click(b.x + 12, b.y + b.height / 2);
+  const menu = page.getByRole('menu').first();
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(400);
+  const [ox, oy] = await menu.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [x, y] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+    return [r.left + x!, r.top + y!];
+  });
+  expect(Math.abs(ox - (b.x + 12))).toBeLessThan(6);
+  // Above the menu's top: the origin sits on its edge
+  expect(Math.abs(oy - Math.max(b.y + b.height / 2, (await menu.boundingBox())!.y))).toBeLessThan(6);
+});

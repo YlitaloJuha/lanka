@@ -1,0 +1,86 @@
+/* Quotes in comments: the quote above a thread (notes mark quoted words in their editors: live.css) */
+
+.cm-quote {
+  position: relative;
+  margin: 0;
+  padding: 6px 8px 6px 10px;
+  border-left: 3px solid color-mix(in srgb, var(--warning) 70%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+  font-size: var(--text-small);
+}
+
+.cm-quote.is-draft {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  padding-right: 28px;
+}
+
+.cm-quote.is-removed,
+.cm-quote.is-gone,
+.cm-quote.is-resolved {
+  border-left-color: var(--line);
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+}
+
+.cm-quote blockquote {
+  margin: 0;
+}
+
+.cm-quote-text {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-style: italic;
+  line-height: 1.45;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+button.cm-quote-text {
+  cursor: pointer;
+}
+
+button.cm-quote-text:hover {
+  color: var(--fg);
+}
+
+.cm-quote.is-removed .cm-quote-text,
+.cm-quote.is-gone .cm-quote-text {
+  color: var(--muted);
+}
+
+.cm-quote-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.cm-quote figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.cm-quote-flag {
+  font-weight: 600;
+}
+
+.cm-quote.is-changed .cm-quote-flag {
+  color: var(--warning);
+}
+
+.cm-quote-was {
+  margin: 4px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

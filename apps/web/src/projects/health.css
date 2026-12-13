@@ -1,0 +1,19 @@
+/* Project health and updates (ProjectHealth.tsx) */
+.lk-health.is-on-track {
+  color: var(--success);
+}
+.lk-health.is-at-risk {
+  color: var(--warning);
+}
+.lk-health.is-off-track {
+  color: var(--danger);
+}
+.lk-health.is-none {
+  color: var(--muted);
+}
+
+.lk-health-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}

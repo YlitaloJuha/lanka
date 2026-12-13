@@ -1,0 +1,47 @@
+{
+  "name": "lanka",
+  "version": "1.0.0",
+  "description": "Plan, spec and track engineering projects on one live canvas.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lanka/web dev",
+    "build": "pnpm --filter @lanka/web build",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json",
+    "lint": "oxlint",
+    "licence-check": "node scripts/licences.ts",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "test:e2e": "node scripts/e2e.ts",
+    "test:desktop-rs": "node scripts/desktop-rs.ts test",
+    "desktop-rs:build": "node scripts/desktop-rs.ts build",
+    "test:webkit": "pnpm build && E2E_WEBKIT=1 playwright test --project=webkit"
+  },
+  "dependencies": {
+    "@iconify-json/carbon": "^1.2.30",
+    "@iconify-json/logos": "^1.2.21",
+    "@iconify-json/mdi": "^1.2.3"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.10.0",
+    "@playwright/test": "^1.65.2",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.97.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1",
+    "yjs": "^13.6.33"
+  }
+}

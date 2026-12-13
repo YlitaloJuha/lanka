@@ -1,0 +1,3285 @@
+/* Design tokens: cool slate neutrals, one brand blue, soft depth. Light and dark via light-dark().
+   Brand: "Lanka blue" (#1f57e0). `--accent` is for text, icons and borders; `--accent-fill` sits behind white text. */
+
+:root {
+  color-scheme: light dark;
+  /* Type (fonts.css): Inter for the interface and notes, JetBrains Mono for code, values, math and diffs */
+  --font: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Type scale, after the JetBrains IDEs (default 13, H1 +5, H2 +3, small −1); notes stay at 14 */
+  --text-h1: 18px;
+  --text-h2: 16px;
+  --text: 13px;
+  --text-small: 12px;
+  --text-note: 14px;
+
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+  --row-h: 28px;
+  --menu-row-h: 28px;
+  --table-pad-y: 9px;
+  --card-pad-y: 8px;
+  --card-pad-x: 10px;
+  --col-pad: 10px;
+  --note-pad-x: 14px;
+  --note-pad-b: 14px;
+  --note-head-h: 32px;
+  --panel-pad-x: 12px;
+  --panel-pad-y: 8px;
+  --modal-pad-x: 20px;
+  --modal-pad-b: 20px;
+  --modal-gap: 14px;
+
+  --bg: light-dark(#f4f6f9, #0b0f16);
+  --sidebar: light-dark(#eef1f5, #0e131b);
+  --panel: light-dark(#ffffff, #141a23);
+  --elevated: light-dark(#ffffff, #1a212c);
+  --line: light-dark(#e1e5ec, #222a36);
+  --line-strong: light-dark(#ccd2dc, #313b4a);
+  --hover: light-dark(#e9edf2, #1c2330);
+  --active: light-dark(#dfe4eb, #252e3c);
+  --fg: light-dark(#111723, #e7ecf3);
+  --fg-2: light-dark(#343d4d, #bec6d3);
+  --muted: light-dark(#5c6677, #8f99a9);
+  /* Text-grade: at least 4.5:1 on every surface */
+  --faint: light-dark(#646b78, #808a9a);
+  --accent: light-dark(#1f57e0, #4c8dff);
+  --accent-strong: light-dark(#1743bb, #86b2ff);
+  --accent-fill: light-dark(#1f57e0, #2d68e6);
+  --accent-fill-strong: light-dark(#1846c2, #2559d4);
+  --accent-fg: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --app-bg:
+    radial-gradient(70rem 42rem at 0% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 62%),
+    var(--bg);
+  --danger: light-dark(#bf3b43, #f0656d);
+  --success: light-dark(#1f9d55, #3ecf7e);
+  --warning: light-dark(#975f0e, #e9a23b);
+  /* Warning text on the frame (any surfaces) keeps 4.5:1 */
+  --warning-strong: light-dark(#7f4f0b, #e9a23b);
+  /* Spec tracking states: always with their icon, never colour alone */
+  --state-none: var(--muted);
+  --state-planned: var(--fg-2);
+  /* Its own blue: a state's meaning doesn't follow a personal accent */
+  --state-progress: light-dark(#1f57e0, #4c8dff);
+  --state-done: var(--success);
+  --state-late: var(--danger);
+  /* Content hues: code keywords and math (violet), info callouts (cyan); text-grade on panels */
+  /* Parts of a whole in charts, in this order (validated for colour-blind readers on --panel in both themes) */
+  --chart-1: light-dark(#2a78d6, #3987e5);
+  --chart-2: light-dark(#eb6834, #d95926);
+  --chart-3: light-dark(#1baf7a, #199e70);
+  --chart-4: light-dark(#eda100, #c98500);
+  --chart-5: light-dark(#e87ba4, #d55181);
+  --chart-6: light-dark(#008300, #008300);
+  --chart-7: light-dark(#6250d6, #9085e9);
+  --chart-other: light-dark(#b4bcc8, #4a5464);
+  --chart-track: light-dark(#e9edf2, #222a36);
+
+  --syntax: light-dark(#6b4fd8, #a796ff);
+  --info: light-dark(#0b75a8, #38bdf8);
+  /* Frosted glass: a shape that holds a canvas */
+  --glass-back: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  --glass-frost: color-mix(in srgb, var(--panel) 42%, transparent);
+  --glass-sheen: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.14));
+  --glass-rim: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.3));
+  --glass-edge: color-mix(in srgb, var(--fg) 14%, transparent);
+  --glass-shadow: color-mix(in srgb, var(--fg) 22%, transparent);
+  --glass-ring: color-mix(in srgb, var(--accent) 12%, color-mix(in srgb, var(--panel) 72%, transparent));
+  --glass-depth: color-mix(in srgb, var(--fg) 7%, transparent);
+  /* The highlighter, over the words: multiplied in light (text stays dark), see-through in dark (text stays light) */
+  --marker-yellow: light-dark(rgb(255 226 70 / 0.75), rgb(255 214 10 / 0.3));
+  --marker-green: light-dark(rgb(130 235 140 / 0.75), rgb(52 211 110 / 0.28));
+  --marker-pink: light-dark(rgb(255 165 210 / 0.75), rgb(255 110 180 / 0.3));
+  --marker-blue: light-dark(rgb(140 200 255 / 0.75), rgb(90 170 255 / 0.32));
+
+  --shade: light-dark(rgb(17 23 35 / 0.06), rgb(0 0 0 / 0.38));
+  --shade-strong: light-dark(rgb(17 23 35 / 0.12), rgb(0 0 0 / 0.55));
+  --shadow-sm: 0 1px 2px var(--shade);
+  --shadow: 0 1px 2px var(--shade), 0 4px 14px var(--shade);
+  --shadow-lg: 0 2px 6px var(--shade), 0 18px 48px var(--shade-strong);
+  /* Behind dialogs */
+  --scrim: light-dark(rgb(17 23 35 / 0.28), rgb(0 0 0 / 0.5));
+  --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  /* Smallest text and the smallest click or tap target (WCAG 2.2: 24 px) */
+  --text-min: 11px;
+  --target: 24px;
+  /* Keyboard focus: a solid ring, kept in forced-colours mode */
+  --focus: var(--accent);
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Motion (motion.ts): short and calm, nothing under reduced motion */
+  --motion-fast: 120ms;
+  --motion: 160ms;
+  --motion-slow: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+
+  /* Control heights: rows and toolbars, default, forms */
+  --control-sm: 24px;
+  --control: 28px;
+  --control-lg: 32px;
+
+  /* Frame and islands: the frame sits behind the sidebar; the page and the right panel are solid islands on it, at least
+     1.20:1 apart. The frame is a tint of --frame-bg with a glow of the accent; see-through where the app's window blurs
+     what's behind it (data-frost, desktop.ts), solid elsewhere. Text on the frame uses --frame-muted or stronger. */
+  --frame-bg: light-dark(#e4e8ee, #262d38);
+  --frame-opacity: 100%;
+  --frame-tint: color-mix(in srgb, var(--frame-bg) var(--frame-opacity), transparent);
+  --frame-glow: light-dark(color-mix(in srgb, var(--accent) 12%, transparent), color-mix(in srgb, var(--accent-fill) 25%, transparent));
+  --frame-glow-far: color-mix(in srgb, var(--frame-glow) 55%, transparent);
+  --frame-muted: color-mix(in srgb, var(--fg-2) 65%, var(--muted));
+  --titlebar-h: 0px;
+  --island: light-dark(#ffffff, #141a23);
+  --island-radius: 10px;
+  --island-gap: 4px;
+  --header-h: 44px;
+  --row-selected: color-mix(in srgb, var(--accent) 14%, transparent);
+  --row-selected-quiet: var(--active);
+  --tab-underline: 2px solid var(--accent);
+  /* Project initials tiles: solid, white initials at least 4.5:1 */
+
+  font-family: var(--font);
+  font-size: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+/* The app's window blurs what's behind it (vibrancy, Mica): the frame lets it through, unless the system asks for less transparency */
+:root[data-frost] {
+  --frame-opacity: var(--look-opacity, 50%);
+}
+
+:root[data-frost],
+:root[data-frost] body,
+:root[data-frost] #root {
+  background: transparent;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-frost] {
+    --frame-opacity: 100%;
+  }
+}
+
+/* A Mac window without a title bar of its own: the frame's top strip holds the window buttons and moves the window */
+:root[data-titlebar] {
+  --titlebar-h: 28px;
+}
+
+.lk-titlebar {
+  position: fixed;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--titlebar-h);
+  pointer-events: none;
+  app-region: drag;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible,
+  input:focus,
+  select:focus,
+  textarea:focus,
+  .row:has(.row-link:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+/* Read by screen readers, not shown */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: var(--text-small);
+}
+
+.pad {
+  padding: 8px 12px;
+}
+
+/* Buttons: one pattern in three heights (.small 24 for rows and toolbars, default 28, .large 32 for forms);
+   kinds: default, .primary, .ghost, .danger. Icon buttons: .icon 24, .icon.large 28. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--fg-2);
+  font-size: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.btn.primary {
+  border-color: transparent;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--accent-fill-strong);
+  color: var(--accent-fg);
+}
+
+.btn.ghost {
+  border-color: transparent;
+  background: none;
+}
+
+.btn.small {
+  height: var(--control-sm);
+  padding: 0 8px;
+  font-size: var(--text-small);
+}
+
+.btn.large {
+  height: var(--control-lg);
+  padding: 0 14px;
+}
+
+.btn.danger {
+  color: var(--danger);
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+  color: var(--danger);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Split button: an action, then ▾ for its siblings */
+.split-btn {
+  display: inline-flex;
+}
+
+.split-btn > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-btn > .btn + .btn {
+  justify-content: center;
+  width: var(--control);
+  margin-left: 1px;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.split-btn > .btn.small + .btn.small {
+  width: var(--control-sm);
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.icon.large {
+  width: var(--control);
+  height: var(--control);
+}
+
+.icon:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.icon.danger:hover {
+  color: var(--danger);
+}
+
+/* Fields: inputs and selects at the default control height (.large for forms); ui/Field.tsx adds the label,
+   hint and error */
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.bare),
+select {
+  height: var(--control);
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+input.large:not(.bare),
+select.large {
+  height: var(--control-lg);
+  padding: 0 11px;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.bare):hover,
+select:hover {
+  border-color: var(--line-strong);
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.bare):focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[aria-invalid='true']:not(.bare),
+textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+}
+
+/* Text areas: the field look, several lines high */
+textarea:not(.bare) {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  line-height: 1.45;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+textarea:not(.bare):hover {
+  border-color: var(--line-strong);
+}
+
+textarea:not(.bare):focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* A bare input sits inside a box that draws the field (and its focus) */
+input.bare {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.pe-search input:focus-visible,
+.msg-filter input:focus-visible {
+  outline: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.field > label {
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.field .form-error {
+  font-size: var(--text-small);
+}
+
+/* Switch: a checkbox drawn as an on/off toggle (<input type="checkbox" role="switch" class="switch">) */
+input.switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+input.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s;
+}
+
+input.switch:checked {
+  background: var(--accent-fill);
+}
+
+input.switch:checked::after {
+  transform: translateX(12px);
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-min);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: white;
+  font-size: var(--text-min);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  flex: none;
+}
+
+/* Avatar with an online dot (ui/PersonAvatar.tsx) */
+.avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.online-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.badge.is-offline {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+/* App shell */
+
+/* Registered so getComputedStyle gives pixels (focus mode centres between the panels) */
+@property --inset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --rinset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.app {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+/* The mark (ui/Logo.tsx): the tile's radius is 22 % of its size */
+.brand-mark {
+  display: block;
+  flex: none;
+  border-radius: 22%;
+  box-shadow: var(--shadow-sm);
+}
+
+.brand-word {
+  display: block;
+  flex: none;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 0 12px;
+}
+
+.section-title {
+  margin: 16px 18px 3px;
+  color: var(--muted);
+  font-size: var(--text);
+  font-weight: 400;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  margin: 1px 8px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-lg);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.row-active,
+.row-active:hover {
+  background: color-mix(in srgb, var(--fg) 11%, transparent);
+  color: var(--fg);
+}
+
+.row-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.1;
+  color: var(--fg-2);
+}
+
+/* A long title fades out instead of ending in dots */
+.row-title {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-right: 22px;
+  font-size: var(--text-note);
+  mask-image: linear-gradient(to left, transparent, #000 22px);
+}
+
+/* A canvas holding others: the caret follows its name, and the rest stays at the row's end */
+.has-kids .row-main {
+  flex: 0 1 auto;
+}
+.row-grow {
+  flex: 1;
+}
+.row-caret {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -28px;
+  border-radius: var(--radius-sm);
+}
+.row-tall .row-caret {
+  margin-left: 0;
+}
+.row-caret:hover {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.caret path {
+  fill: currentColor;
+}
+.caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.row-caret.is-folded .caret {
+  transform: rotate(-90deg);
+}
+
+/* What a canvas holds: a guide line down to its last one, turning in */
+.row-kids {
+  position: relative;
+  margin-left: 26px;
+}
+.row-kids > .row-branch {
+  position: relative;
+}
+.row-kids > .row-branch::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  border-left: 1.5px solid var(--line-strong);
+  content: '';
+  pointer-events: none;
+}
+.row-kids > .row-branch:last-child::before {
+  bottom: auto;
+  height: 18px;
+  border-bottom: 1.5px solid var(--line-strong);
+  border-bottom-left-radius: 8px;
+}
+.row-kid {
+  margin-left: 12px;
+  padding-left: 8px;
+}
+/* Deep down the indent stops growing, so names keep their room */
+.row-kids .row-kids .row-kids {
+  margin-left: 6px;
+}
+.row-kids .row-kids .row-kids .row-kid {
+  margin-left: 6px;
+  padding-left: 6px;
+}
+.row-kids .row-kids .row-kids .row-kids .row-kids {
+  margin-left: 2px;
+}
+.row-kids .row-kids .row-kids .row-kids .row-kids .row-kid {
+  margin-left: 2px;
+  padding-left: 4px;
+}
+@media (hover: hover) {
+  .row-kids .row-kids .row-kids .row.has-kids .row-link {
+    padding-right: 0;
+  }
+}
+
+.rim-meter {
+  flex: none;
+}
+.rim-meter circle {
+  fill: none;
+  stroke-width: 2px;
+}
+.rim-meter-track {
+  stroke: color-mix(in srgb, var(--fg) 14%, transparent);
+}
+.rim-meter-value {
+  stroke: color-mix(in srgb, var(--state-done) 55%, var(--fg));
+  stroke-linecap: round;
+}
+
+.row-input.bare {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  outline: none;
+}
+
+.row-actions {
+  display: none;
+  align-items: center;
+}
+
+.row-actions .icon {
+  width: var(--target);
+  height: var(--target);
+}
+
+.row:hover .row-actions,
+.row:focus-within .row-actions {
+  display: flex;
+}
+
+/* Over the row's end, so nothing else in it moves when they show */
+@media (hover: hover) {
+  .row:hover .row-actions,
+  .row:focus-within .row-actions {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    z-index: 2;
+    border-radius: var(--radius-sm);
+    background: var(--island);
+    transform: translateY(-50%);
+  }
+  .row.has-kids .row-link {
+    padding-right: 76px;
+  }
+  .row-trashed .row-actions {
+    position: static !important;
+    transform: none !important;
+  }
+}
+
+/* Nothing to focus in a row of the trash: its buttons are always there */
+.row-trashed .row-actions {
+  display: flex;
+}
+
+.row:has(.row-fold:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* The row's main part is a link (or the rename box) filling it */
+.row-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-tip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+}
+
+.row-link:focus-visible {
+  outline: none;
+}
+
+.row:has(.row-link:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.issue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 8px 6px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.issue:hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.issue-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.issue-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.issue:hover .issue-action {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+/* Broken canvas dialog */
+
+.issue-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.issue-dialog p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.issue-error {
+  color: var(--danger);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+
+.issue-dialog code {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+
+.json-editor {
+  height: min(420px, 55vh);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.issue-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.issue-msg {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-hint {
+  margin: 10px 14px;
+  color: var(--faint);
+  font-size: var(--text);
+}
+
+/* App-wide error (App.tsx); notification cards are .toast below */
+.error-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 62px;
+  z-index: 70;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 420px;
+  padding: 10px 8px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  color: var(--danger);
+  font-size: var(--text);
+}
+
+.error-toast span {
+  padding-top: 2px;
+}
+
+.error-toast button {
+  flex: none;
+}
+
+/* Account */
+
+.account {
+  position: relative;
+  flex: none;
+}
+
+/* At the right end of the header: the menu opens leftwards */
+.account > .menu {
+  right: 0;
+  left: auto;
+}
+
+.menu-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 7px 9px 9px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-small);
+}
+
+.menu-who b {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-who span {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-min);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Menus: rows at the default control height, an icon column, a right-aligned .menu-kbd shortcut;
+   .menu-sep between groups, .menu-group (or .popover-label) as a group header */
+.menu button,
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--menu-row-h);
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-sep {
+  flex: none;
+  height: 1px;
+  margin: var(--space-2) var(--space-1);
+  background: var(--line);
+}
+
+.menu-group,
+.popover-label {
+  margin: 6px 8px 2px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.menu button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* The item the tour points at (Tour.tsx) */
+.menu button.is-pointed {
+  background: var(--accent-soft);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.menu button svg {
+  color: var(--muted);
+}
+
+/* A row that opens a submenu beside it (ui/Submenu.tsx) */
+.lk-sub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu .lk-sub-row.is-open {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.menu .lk-sub-row .lk-sub-chevron {
+  margin-left: auto;
+}
+
+.menu.lk-submenu {
+  top: -5px;
+  left: calc(100% + 4px);
+  width: 180px;
+}
+
+.menu.lk-submenu.is-left {
+  right: calc(100% + 4px);
+  left: auto;
+}
+
+.menu button[aria-checked='true'] .menu-check {
+  visibility: visible;
+}
+
+.menu .menu-check {
+  margin-left: auto;
+  visibility: hidden;
+  color: var(--accent);
+}
+
+/* Canvas page */
+
+.canvas-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.canvas-page.empty {
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  padding-left: var(--inset);
+  transition: padding-left 0.34s var(--ease-out);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Drag handles on the panels' inner edges (ui/ResizeHandle.tsx) */
+.resize-handle {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  z-index: 2;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle.is-right {
+  right: -5px;
+}
+
+.resize-handle.is-left {
+  left: -5px;
+}
+
+.resize-handle.is-top {
+  top: -5px;
+  right: 18px;
+  bottom: auto;
+  left: 18px;
+  width: auto;
+  height: 9px;
+  cursor: row-resize;
+}
+
+.resize-handle::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent-fill);
+  opacity: 0;
+  content: '';
+  transition: opacity 0.15s;
+}
+
+.resize-handle.is-top::after {
+  top: 4px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 2px;
+}
+
+.resize-handle:hover::after,
+body.is-resizing .resize-handle::after,
+body.is-resizing-rows .resize-handle.is-top::after {
+  opacity: 0.6;
+}
+
+body.is-resizing,
+body.is-resizing * {
+  cursor: col-resize !important;
+  transition: none !important;
+  user-select: none;
+}
+
+body.is-resizing-rows,
+body.is-resizing-rows * {
+  cursor: row-resize !important;
+  transition: none !important;
+  user-select: none;
+}
+
+.title-input.bare {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background 0.12s;
+}
+
+.title-input.bare:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.title-input.bare:focus {
+  border-color: var(--accent);
+  background: var(--panel);
+  outline: none;
+}
+
+.title-input.bare:disabled {
+  color: var(--fg);
+}
+
+.people {
+  display: flex;
+}
+
+.people .avatar {
+  margin-left: -6px;
+  outline: 2px solid var(--panel);
+}
+
+/* Sign-in */
+
+.auth {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+/* Launch screens: the first start and Join (ui/LaunchCard.tsx), one small card in the middle */
+.launch {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: 24px;
+  overflow: auto;
+}
+
+.launch.alone {
+  height: 100vh;
+  padding-top: calc(24px + var(--titlebar-h));
+}
+
+.canvas-page.launch {
+  display: grid;
+}
+
+.launch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(380px, 100%);
+  padding: 28px 28px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+}
+
+.launch-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.launch-head .brand-mark {
+  margin-bottom: 6px;
+}
+
+.launch-head :is(h1, h2) {
+  margin: 0;
+  font-size: var(--text-h1);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.launch-head p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.launch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.launch-body input {
+  height: var(--control-lg);
+}
+
+.launch-body .btn {
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.launch-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+/* Modals: native <dialog> in the top layer (ui/Modal.tsx) */
+
+dialog.modal {
+  padding: 0;
+  color: var(--fg);
+}
+
+dialog.modal:not([open]) {
+  display: none;
+}
+
+/* Dialogs: one surface (--elevated, a line, 12 px corners) over a plain scrim; footer buttons at the form height */
+dialog.modal::backdrop {
+  background: var(--scrim);
+}
+
+.modal {
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  color: var(--fg);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--space-6) 0 var(--modal-pad-x);
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 600;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--modal-gap);
+  padding: var(--modal-gap) var(--modal-pad-x) var(--modal-pad-b);
+}
+
+table.users {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.users td {
+  padding: var(--table-pad-y) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  font-size: var(--text);
+}
+
+table.users tr:last-child td {
+  border-bottom: none;
+}
+
+.row-buttons {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-buttons .btn + .btn {
+  margin-left: 4px;
+}
+
+.form-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.form-row:last-child {
+  margin-bottom: 0;
+}
+
+.form-row > input,
+.form-row > .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-row > .field:has(select) {
+  flex: none;
+}
+
+/* Projects: create prompt, share, members */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: var(--text);
+  font-weight: 500;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.choice legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--fg-2);
+  font-size: var(--text);
+  font-weight: 500;
+}
+
+.choice .check svg {
+  color: var(--muted);
+}
+
+.picker {
+  display: flex;
+  gap: 6px;
+}
+
+.picker select:first-child,
+.picker input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Person picker (ui/PersonPicker.tsx): a typeahead */
+.pk {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Floats: over the popover's edge too, and nothing below it moves */
+.pk-list.pk-float {
+  position: fixed;
+  z-index: 60;
+  max-height: 220px;
+  margin: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+}
+
+.pk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pk-field {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  cursor: text;
+}
+
+.pk-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pk-field.is-disabled {
+  opacity: 0.6;
+}
+
+.pk-field input {
+  flex: 1;
+  min-width: 140px;
+  height: calc(var(--control) - 6px);
+  font-size: var(--text);
+}
+
+.pk-field input:focus-visible {
+  outline: none;
+}
+
+.pk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 1px 0 8px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.pk-chip .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.pk-list {
+  max-height: 220px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.pk-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.pk-list li.is-on {
+  background: var(--row-selected);
+}
+
+.pk-list b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-list .pk-none {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A repo path (RepoPathField.tsx): the folder gives way first, so the file's name stays */
+/* The label picker (StateMenu.tsx LabelPicker): search on top, every label by name, ticks for the item's */
+.lk-plan-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lk-label-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.lk-label-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lk-label-list {
+  max-height: 200px;
+  box-shadow: none;
+}
+
+.lk-label-list li {
+  min-height: 26px;
+}
+
+.lk-label-list .lk-label {
+  max-width: 200px;
+}
+
+.lk-label-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.lk-label-check.is-picked {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+svg.lk-label-check {
+  border: none;
+}
+
+.lk-plan-file-path {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lk-plan-file-dir {
+  min-width: 1ch;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.lk-plan-file-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lk-plan-files-note {
+  margin: 0;
+}
+
+.lk-plan-files-note:empty {
+  display: none;
+}
+
+/* The Features filter by repo path: its suggestions float over the list below */
+.lk-path-filter {
+  position: relative;
+  flex: 0 1 320px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lk-path-filter .pk-field {
+  flex: none;
+  flex-wrap: nowrap;
+  color: var(--muted);
+}
+
+.lk-path-filter .pk-field input {
+  min-width: 0;
+  color: var(--fg);
+}
+
+.lk-path-icon {
+  flex: none;
+}
+
+.lk-path-filter .pk-list {
+  position: absolute;
+  top: calc(var(--control) + 4px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  min-width: 240px;
+}
+
+.lk-path-filter .pk-list li {
+  gap: 6px;
+  min-width: 0;
+}
+
+.lk-path-filter .pk-list li > svg,
+.lk-path-chip > svg {
+  flex: none;
+  color: var(--fg-2);
+}
+
+.lk-path-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--control);
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.lk-path-chip .lk-plan-file-dir {
+  color: var(--fg-2);
+}
+
+.lk-path-chip .icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.lk-path-none p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.lk-path-none code {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.pk-email {
+  flex: 0 1 45%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modal-foot:empty {
+  display: none;
+}
+
+.modal-foot .foot-start {
+  margin-right: auto;
+}
+
+/* Project settings (projects/ProjectDialog.tsx): sections under small headings; a row puts its label in one column */
+.pd {
+  display: grid;
+}
+
+.pd-section {
+  display: grid;
+  gap: 10px;
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--line);
+}
+
+.pd-section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.np-import {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.np-import p {
+  margin: 0;
+}
+
+.pd-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+.pd-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.pd-row.is-top {
+  align-items: start;
+}
+
+.pd-row.is-top > .pd-label {
+  padding-top: 5px;
+}
+
+.pd-label {
+  color: var(--muted);
+}
+
+.pd-row > select {
+  justify-self: start;
+}
+
+/* Checkboxes line up with the text of the rows above */
+.pd-checks {
+  display: grid;
+  gap: 2px;
+}
+
+.pd-checks .check {
+  margin-left: -4px;
+}
+
+.pd-checks .tree-choice-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.pd-checks .tree-choice-views .check svg {
+  color: var(--muted);
+}
+
+.pd-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pd-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pd-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pd-link code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.pd-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.pd-members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control-sm);
+}
+
+.pd-member-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Sidebar project sections */
+
+.project-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin: 16px 8px 3px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.project-head .project-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-head.is-folded .caret {
+  transform: rotate(-90deg);
+}
+
+.project-head .row-actions .icon {
+  width: var(--target);
+  height: var(--target);
+}
+
+.project-head:hover .row-actions,
+.project-head:focus-within .row-actions {
+  display: flex;
+}
+
+.project-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* New canvas in this project: always there, quiet until hovered */
+.project-head .project-add {
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+  color: var(--muted);
+}
+
+.project-head .project-add:hover {
+  color: var(--accent);
+}
+
+.row-private {
+  flex: none;
+  color: var(--faint);
+}
+
+/* Project view rows and their counts */
+
+.row-count {
+  position: relative;
+  flex: none;
+  min-width: 18px;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-size: var(--text-min);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* A count that grew since you last opened its view (projects/ViewCount.tsx) */
+.row-count.is-unseen::after,
+.pp-count.is-unseen::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--island);
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.pp-count.is-unseen::after {
+  border-color: var(--frame-bg);
+}
+
+/* A canvas you never opened: an outlined "New" (on the frame: --accent-strong) */
+.row-count.is-new {
+  background: transparent;
+  color: var(--accent-strong);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 500;
+}
+
+/* A folded project with changes inside */
+.row-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+}
+
+.row-dot.is-error {
+  margin-left: auto;
+  background: var(--danger);
+}
+
+.new-project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 8px 0;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.new-project:hover {
+  background: var(--hover);
+  color: var(--fg-2);
+}
+
+/* API tokens */
+
+.token-new {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.token-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.token-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.token-form .form-row {
+  margin: 0;
+}
+
+.token-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.token-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+tr.is-expired td:first-child > div:first-child {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.token-addresses {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.token-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--faint);
+  font-family: var(--font);
+  font-size: var(--text-min);
+}
+
+.icon.is-open {
+  background: var(--active);
+  color: var(--fg);
+}
+
+.popover-wrap {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -34px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 220px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+}
+
+/* A popover that is a menu keeps the .menu rhythm: 5 px padding, rows without gaps */
+.popover[role='menu'] {
+  gap: 0;
+  padding: 5px;
+}
+
+.menu-item svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.menu-item.danger,
+.menu-item.danger svg {
+  color: var(--danger);
+}
+
+.menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.popover-note {
+  max-width: 220px;
+  margin: 0 4px 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+/* One line per label: a long one is cut short rather than spilling out of the fixed height */
+.segmented button {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-sm);
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button.is-on {
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  color: var(--fg);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
+  font-size: var(--text);
+  cursor: pointer;
+}
+
+.check:hover {
+  background: var(--hover);
+}
+
+.check input {
+  accent-color: var(--accent);
+}
+
+.row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-tall {
+  height: auto;
+  min-height: 30px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.row-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.row-trashed {
+  cursor: default;
+}
+
+.row-trashed .row-title {
+  color: var(--muted);
+}
+
+.bell-window .link,
+.cm-panel .link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.bell-empty {
+  margin: 6px 4px 10px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.bell-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell-list button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bell-list button:hover {
+  background: var(--hover);
+}
+
+/* Unread: a tint, a bar at the start and a bold title, so they stand apart without reading each row */
+.bell-list button.is-unread {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.bell-list button.is-unread .bell-title {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.bell-list button.is-unread .bell-icon {
+  color: var(--accent);
+}
+
+/* On the tint in the bell's popover, --faint drops under 4.5:1 */
+.bell-list button.is-unread .bell-when {
+  color: var(--muted);
+}
+
+.bell-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.bell-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bell-title {
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+.bell-body {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bell-when {
+  color: var(--faint);
+  font-size: var(--text-min);
+}
+
+.bell-desktop {
+  height: auto;
+  margin-top: 6px;
+  padding: 6px 4px 2px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+/* Export menu */
+
+.popover.export-pop {
+  right: 0;
+  width: 240px;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.export-hint {
+  margin: 4px 8px 2px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.import-link {
+  align-self: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.import-link:hover {
+  color: var(--accent);
+}
+
+/* About Lanka (AboutDialog.tsx), laid out like macOS "About This Mac" */
+
+.modal.about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 400px;
+  padding: 34px 28px 22px;
+  text-align: center;
+}
+
+.about-close {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+
+.modal.about .brand-mark {
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+}
+
+.modal.about h2 {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 0;
+  color: var(--fg);
+}
+
+/* The brand on the empty page: mark, wordmark, tagline */
+.empty-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  color: var(--fg);
+}
+
+.empty-brand > span {
+  color: var(--muted);
+  font-size: var(--text);
+}
+
+.about-tag {
+  margin: 0 0 14px;
+  color: var(--faint);
+  font-size: var(--text-small);
+}
+
+.about-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 5px 12px;
+  width: 100%;
+  margin: 0 0 16px;
+  font-size: var(--text-small);
+}
+
+.about-facts > div {
+  display: contents;
+}
+
+.about-facts dt {
+  color: var(--fg-2);
+  text-align: right;
+}
+
+.about-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  text-align: left;
+}
+
+/* The app's own update: Restart to update, or where to get it */
+.about-update {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: var(--text-small);
+}
+
+.about-legal {
+  margin: 12px 0 0;
+  color: var(--faint);
+  font-size: var(--text-min);
+}
+
+.about-legal a {
+  color: var(--muted);
+}
+
+/* Are you sure? (ui/confirm.tsx), opened last so it sits above any other dialog */
+
+.modal.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 380px;
+  padding: 18px 20px 16px;
+}
+
+.modal.confirm p {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.modal.confirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modal-foot .btn:not(.small),
+.modal.confirm footer .btn {
+  height: var(--control-lg);
+  padding: 0 14px;
+}
+
+/* In-app notification cards (Bell.tsx), top right like macOS banners */
+
+.toasts {
+  position: fixed;
+  top: 60px;
+  right: 16px;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  transform-origin: 100% 0;
+  animation: lk-bubble 480ms cubic-bezier(0.3, 0, 0.3, 1);
+}
+
+.toast-main {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 6px 11px 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toast-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toast-title {
+  color: var(--fg);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.toast-body {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.toast-close {
+  flex: none;
+  margin: 6px 6px 0 0;
+  opacity: 0.6;
+}
+
+.toast:hover .toast-close {
+  opacity: 1;
+}
+
+/* --- Motion: things come in from a few px away (--from, --from-scale) and fade; motion.ts plays the rest --- */
+
+/* A notification pops up like a bubble: it swells past its size, then settles with a small wobble. */
+@keyframes lk-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.45);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.07);
+  }
+  70% {
+    transform: scale(0.975);
+  }
+  88% {
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lk-in {
+  from {
+    opacity: 0;
+    translate: var(--from, 0 0);
+    scale: var(--from-scale, 1);
+  }
+}
+
+@keyframes lk-out {
+  to {
+    opacity: 0;
+    translate: var(--from, 0 0);
+    scale: var(--from-scale, 1);
+  }
+}
+
+@keyframes lk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Menus and popovers grow briefly from where they were opened: the pointer, else their button (motion.ts `growFrom`
+   sets the origin; usePopover calls it) */
+.menu,
+.popover {
+  --from-scale: 0.92;
+  transform-origin: 50% 0;
+  animation: lk-in var(--motion) var(--ease-spring);
+}
+
+.popover .menu {
+  animation: none;
+}
+
+dialog.modal[open] {
+  --from: 0 6px;
+  --from-scale: 0.98;
+  animation: lk-in var(--motion) var(--ease-out);
+}
+
+dialog.modal[open]::backdrop {
+  animation: lk-fade var(--motion) ease-out;
+}
+
+/* Intent (motion.ts `data-intent`): a button that does something meaningful gives a small bubble and its icon moves with the
+   meaning. 260 ms, transform and opacity only; motion.ts plays none under reduced motion. */
+.lk-intent {
+  animation: lk-intent-bubble 260ms var(--ease-out);
+}
+
+.lk-intent svg {
+  animation: 260ms var(--ease-spring);
+}
+
+.lk-intent[data-intent='create'] svg {
+  animation-name: lk-intent-spin;
+}
+
+.lk-intent:is([data-intent='complete'], [data-intent='agree']) svg {
+  animation-name: lk-intent-pop;
+}
+
+.lk-intent[data-intent='send'] svg {
+  animation-name: lk-intent-fly;
+  animation-timing-function: var(--ease-out);
+}
+
+.lk-intent[data-intent='join'] svg {
+  animation-name: lk-intent-hop;
+}
+
+.lk-intent[data-intent='delete'] svg {
+  animation-name: lk-intent-shake;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes lk-intent-bubble {
+  40% {
+    scale: 0.94;
+  }
+  75% {
+    scale: 1.03;
+  }
+}
+
+@keyframes lk-intent-spin {
+  from {
+    rotate: -90deg;
+    scale: 0.6;
+  }
+}
+
+@keyframes lk-intent-pop {
+  from {
+    scale: 0.5;
+    opacity: 0.4;
+  }
+  60% {
+    scale: 1.25;
+    opacity: 1;
+  }
+}
+
+@keyframes lk-intent-fly {
+  45% {
+    translate: 4px -4px;
+    opacity: 0;
+  }
+  46% {
+    translate: -4px 4px;
+  }
+}
+
+@keyframes lk-intent-hop {
+  40% {
+    translate: 0 -4px;
+  }
+  70% {
+    translate: 0 1px;
+  }
+}
+
+@keyframes lk-intent-shake {
+  25% {
+    rotate: -14deg;
+  }
+  50% {
+    rotate: 12deg;
+  }
+  75% {
+    rotate: -6deg;
+  }
+}
+
+/* Reduced motion: things fade in place instead of sliding or growing; the camera and scrolls jump (motion.ts) */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes lk-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes lk-bubble {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes lk-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* Only colour and opacity ease; nothing that moves or resizes */
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color, outline-color, fill, stroke, box-shadow !important;
+  }
+
+  /* None in SVGs: diagrams measure shapes right after moving them */
+  svg * {
+    transition: none !important;
+  }
+}
+
+/* Detail popovers (ui/Detail.tsx): what a piece of info means, in full. Not a target: the pointer passes through */
+
+:where(.lk-detail) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lk-detail[tabindex]:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.lk-tip {
+  --from-scale: 0.96;
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 300px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+  animation: lk-in var(--motion-fast) var(--ease-out);
+}
+
+/* Its neighbour was just showing: no grow, it is simply there */
+.lk-tip.is-quick {
+  animation: none;
+}
+
+.lk-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+}
+
+.lk-tip-head b {
+  font-weight: 600;
+}
+
+.lk-tip-head svg {
+  flex: none;
+}
+
+.lk-tip-aside {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.lk-tip-aside .is-late {
+  color: var(--danger);
+}
+
+.lk-tip-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lk-tip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.lk-tip-presence.is-on .lk-tip-dot {
+  background: var(--success);
+}
+
+.lk-tip-sub {
+  color: var(--muted);
+}
+
+.lk-tip-rows {
+  display: grid;
+  gap: 2px;
+  margin: 3px 0 0;
+}
+
+.lk-tip-rows > div {
+  display: flex;
+  gap: 12px;
+}
+
+.lk-tip-rows dt {
+  min-width: 64px;
+  color: var(--muted);
+}
+
+.lk-tip-rows dd {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.lk-tip-note {
+  margin: 3px 0 0;
+  color: var(--muted);
+}
+
+.lk-tip-bar {
+  display: block;
+  height: 4px;
+  margin: 4px 0 1px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.lk-tip-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+/* A crash caught by an error boundary (ui/ErrorBoundary.tsx) */
+
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 24px;
+}
+
+.crash h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.crash p {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.crash details {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.crash pre {
+  white-space: pre-wrap;
+  font-family: var(--mono);
+}
+
+/* Uploads in flight (ui/UploadsNote.tsx) */
+.uploads-note {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 300px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-small);
+  transform: translateX(-50%);
+}
+
+.uploads-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.uploads-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploads-row progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.uploads-pct {
+  color: var(--muted);
+  font-family: var(--mono);
+  text-align: right;
+}
+
+/* Help dialog */
+.help-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.help-start > span {
+  flex: 1 1 200px;
+}
+
+.help-tabs {
+  margin-bottom: 12px;
+}
+
+.help-group h3 {
+  margin: 12px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.help-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.help-list > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text);
+}
+
+.help-syntax > div {
+  grid-template-columns: 220px 1fr;
+}
+
+.help-list dt {
+  margin: 0;
+}
+
+.help-list dd {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.help-list kbd,
+.menu-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+
+.menu-kbd {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* Something on its way: three dots bubbling up in turn (ui/Throbber.tsx) */
+.lk-throbber {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  height: 1em;
+  font-size: 13px;
+  vertical-align: -0.12em;
+}
+
+.lk-throbber.is-large {
+  font-size: 22px;
+}
+
+.lk-throbber i {
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: lk-throb 1.15s ease-in-out infinite;
+}
+
+.lk-throbber i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.lk-throbber i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes lk-throb {
+  0%,
+  62%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0.08em) scale(0.74);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(-0.26em) scale(1.14);
+  }
+  44% {
+    opacity: 0.9;
+    transform: translateY(0.02em) scale(0.92);
+  }
+}
+
+.lk-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.lk-progress {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--chart-track);
+}
+
+.lk-progress > span {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  min-width: 8px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-fill);
+  transition: width 420ms var(--ease-spring);
+}
+
+/* Bubbles drifting along the fill */
+.lk-progress > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle 2.5px at 12px 3px, color-mix(in srgb, var(--island) 55%, transparent) 98%, transparent),
+    radial-gradient(circle 1.5px at 27px 6px, color-mix(in srgb, var(--island) 45%, transparent) 98%, transparent);
+  background-size: 40px 8px;
+  animation: lk-bubbles 1.3s linear infinite;
+}
+
+@keyframes lk-bubbles {
+  to {
+    background-position: 40px 0;
+  }
+}
+
+.lk-progress.is-busy > span {
+  width: 36%;
+  animation: lk-progress-busy 1.25s cubic-bezier(0.45, 0, 0.3, 1) infinite alternate;
+}
+
+@keyframes lk-progress-busy {
+  from {
+    transform: translateX(-12%) scaleX(0.82);
+  }
+  to {
+    transform: translateX(190%) scaleX(1.06);
+  }
+}
+
+.lk-progress.is-done {
+  animation: lk-bump 320ms var(--ease-spring);
+}
+
+@keyframes lk-bump {
+  40% {
+    transform: scaleY(1.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-throbber i {
+    animation-name: lk-throb-calm;
+  }
+  .lk-progress > span::after,
+  .lk-progress.is-done {
+    animation: none;
+  }
+  .lk-progress > span {
+    transition: width 120ms linear;
+  }
+  .lk-progress.is-busy > span {
+    width: 100%;
+    animation: lk-throb-calm 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes lk-throb-calm {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+
+/* A hosted project's members and invite links (hosting/HostProject.tsx) */
+.pd-members {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pd-member-who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}

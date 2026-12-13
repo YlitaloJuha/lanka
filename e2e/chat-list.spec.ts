@@ -1,0 +1,143 @@
+// The Assistant's chat list (agents/AskList.tsx, front-chat.ts remembers the chat in front) and a turn as initd shows it (agents/ChatTurn.tsx):
+// the list is the only switcher: New chat (its top) adds a row and opens an empty chat, the old one keeps its row; ↑ ↓ move along the rows and Enter
+// opens one; the chat in front is remembered; archiving a row folds its chat under Archived chats; an answer's steps fold into one line that
+// opens. A run's steps come from Lanka's own Claude Code, which tests never start: the answer's run facts are stood in for here.
+
+import { randomBytes } from 'node:crypto';
+import { expect, test } from './test.ts';
+import { chatRow, clickCanvas, newCanvas, newChat, openAgents, ownAgent, stateOf, widePanel } from './people.ts';
+
+test.use({ storageState: stateOf('ann') });
+test.beforeEach(({ page }) => widePanel(page));
+
+const TAG = randomBytes(3).toString('hex');
+
+test('New chat adds a row and an empty chat; the list switches with keys, remembers the chat in front, and archives to Archived', async ({ page, request }) => {
+  const AGENT = `E2E list agent ${TAG}`;
+  await page.goto('/');
+  const { auth } = await ownAgent(page, AGENT);
+  await newCanvas(page, 'E2E Chat list');
+  await clickCanvas(page);
+  const region = await openAgents(page);
+  await newChat(page).click();
+  const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
+  await chat.getByLabel(`Message to ${AGENT}`).fill('Sketch the sync flow');
+  await chat.getByLabel(`Message to ${AGENT}`).press('Enter');
+  await expect(chatRow(page, 'Sketch the sync flow', AGENT)).toHaveAttribute('aria-current', 'true');
+  const [first] = ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: { id: string }[] }).requests;
+  await request.post(`/api/v1/requests/${first!.id}/reply`, { headers: auth, data: { text: 'Here is the flow.' } });
+  await expect(chat.getByText('Here is the flow.')).toBeVisible();
+  // No tabs and no header bar: the list is the switcher
+  await expect(page.getByRole('tablist', { name: 'Open chats' })).toHaveCount(0);
+  await expect(region.getByRole('heading', { name: 'Assistant' })).toHaveCount(0);
+
+  // New chat: a new empty chat in front; the old chat keeps its row
+  await newChat(page).click();
+  await expect(chatRow(page, /^New chat/, AGENT)).toHaveAttribute('aria-current', 'true');
+  await expect(chatRow(page, 'Sketch the sync flow', AGENT)).toBeVisible();
+  await expect(chat.getByText('Here is the flow.')).toHaveCount(0);
+  await expect(chat.locator('.chat-group')).toHaveCount(0);
+  await expect(chat.getByLabel(`Message to ${AGENT}`)).toHaveValue('');
+  await chat.getByLabel(`Message to ${AGENT}`).fill('Plan the offline case');
+  await chat.getByLabel(`Message to ${AGENT}`).press('Enter');
+  await expect(chatRow(page, 'Plan the offline case', AGENT)).toHaveAttribute('aria-current', 'true');
+  // Both are open for the agent: two chats, two requests
+  await expect.poll(async () => ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests.length).toBe(1);
+
+  // ↑ ↓ move between the filter and the rows, Enter opens the row in focus
+  const filter = page.getByLabel('Filter chats and asks');
+  await filter.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.msg-list .msg-row').first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(filter).toBeFocused();
+  await chatRow(page, 'Sketch the sync flow', AGENT).focus();
+  await page.keyboard.press('Enter');
+  await expect(chatRow(page, 'Sketch the sync flow', AGENT)).toHaveAttribute('aria-current', 'true');
+  await expect(chat.getByText('Here is the flow.')).toBeVisible();
+
+  // Remembered in my own doc: after a reload, the same chat in front
+  await page.reload();
+  await openAgents(page);
+  await expect(chatRow(page, 'Sketch the sync flow', AGENT)).toHaveAttribute('aria-current', 'true');
+  await expect(chat.getByText('Here is the flow.')).toBeVisible();
+
+  // Archiving a row folds its chat under Archived chats, and takes it off the agent's queue
+  const list = page.getByRole('navigation', { name: 'Chats and asks' });
+  await list.locator('.msg-li').filter({ hasText: AGENT }).filter({ hasText: 'Plan the offline case' }).getByRole('button', { name: /^Archive/ }).click();
+  await expect(chatRow(page, 'Plan the offline case', AGENT).locator('visible=true')).toHaveCount(0);
+  await expect(list.locator('.ask-archived').getByRole('button', { name: /Plan the offline case/, includeHidden: true })).toHaveCount(1);
+  await expect.poll(async () => ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests.length).toBe(0);
+});
+
+test('an answer’s steps fold into one line that opens; its footer and the notes it changed show under it', async ({ page, request }) => {
+  const AGENT = `E2E steps agent ${TAG}`;
+  await page.goto('/');
+  const { auth } = await ownAgent(page, AGENT);
+  await newCanvas(page, 'E2E Steps');
+  await clickCanvas(page);
+  await openAgents(page);
+  await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
+  const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
+  await chat.getByLabel(`Message to ${AGENT}`).fill('Add the offline case');
+  await chat.getByLabel(`Message to ${AGENT}`).press('Enter');
+  const [ask] = ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: { id: string }[] }).requests;
+  // The run behind the answer, as Lanka's own Claude Code reports it
+  const run = {
+    ms: 165_000,
+    costUsd: 0.06,
+    tokens: 119_000,
+    model: 'claude-opus-5-5',
+    steps: [
+      { tool: 'Lanka: read_canvas', target: 'E2E Steps' },
+      { tool: 'Lanka: edit_note', target: 'Sync flow' },
+      { tool: 'Lanka: add_note', target: 'Offline case', failed: true },
+    ],
+    changes: [{ kind: 'note', name: 'Sync flow', added: 12, removed: 3 }],
+  };
+  await page.route(`**/api/agent-chats/${ask!.id}`, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { messages: { byAgent?: boolean }[] };
+    await route.fulfill({ response: res, json: { ...body, messages: body.messages.map((m) => (m.byAgent ? { ...m, run } : m)) } });
+  });
+  await request.post(`/api/v1/requests/${ask!.id}/reply`, { headers: auth, data: { text: 'Added it to Sync flow.' } });
+  await expect(chat.getByText('Added it to Sync flow.')).toBeVisible();
+
+  const line = chat.getByRole('button', { name: '3 steps · 1 note · 1 failed · 2 min 45 s' });
+  await expect(line).toHaveAttribute('aria-expanded', 'false');
+  await expect(chat.getByRole('list', { name: 'Steps' })).toHaveCount(0);
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  const steps = chat.getByRole('list', { name: 'Steps' }).getByRole('listitem');
+  await expect(steps).toHaveText([/Lanka: read_canvas\s*E2E Steps/, /Lanka: edit_note\s*Sync flow/, /Lanka: add_note\s*Offline case/]);
+  await expect(steps.nth(2).getByLabel('Failed')).toBeVisible();
+  await line.click();
+  await expect(chat.getByRole('list', { name: 'Steps' })).toHaveCount(0);
+
+  // The footer: time · duration · cost; the card: what it changed, lines added and removed
+  await expect(chat.locator('.chat-group:not(.is-mine) .chat-time')).toHaveText(/^\d\d:\d\d · 2 min 45 s · \$0\.06$/);
+  const card = chat.getByRole('region', { name: '1 note changed' });
+  await expect(card).toContainText('Sync flow');
+  await expect(card.getByLabel('12 lines added, 3 removed').first()).toBeVisible();
+});
+
+test('Plan first goes with the next message only, and Shift-Tab turns it on', async ({ page, request }) => {
+  const AGENT = `E2E plan agent ${TAG}`;
+  await page.goto('/');
+  const { auth } = await ownAgent(page, AGENT);
+  await newCanvas(page, 'E2E Plan first');
+  await clickCanvas(page);
+  await openAgents(page);
+  await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
+  const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
+  const box = chat.getByLabel(`Message to ${AGENT}`);
+  const plan = chat.getByRole('button', { name: 'Plan first' });
+  await box.fill('Rework the checkout');
+  await box.press('Shift+Tab');
+  await expect(plan).toHaveAttribute('aria-pressed', 'true');
+  await box.press('Enter');
+  await expect(plan).toHaveAttribute('aria-pressed', 'false');
+  await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('plan first');
+  const [ask] = ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: { message: string; planFirst?: boolean }[] }).requests;
+  expect(ask).toMatchObject({ message: 'Rework the checkout', planFirst: true });
+});

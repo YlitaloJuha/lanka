@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Lanka: plan, spec and track engineering projects on one live canvas</title>
+  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080c14">
+  <link rel="canonical" href="https://ylitalojuha.github.io/lanka/">
+  <link rel="icon" href="../docs/brand/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../docs/brand/mark-512.png">
+  <link rel="stylesheet" href="site.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lanka">
+  <meta property="og:description" content="Plan, spec and track engineering projects on one live canvas.">
+  <meta property="og:url" content="https://ylitalojuha.github.io/lanka/">
+  <meta property="og:image" content="https://ylitalojuha.github.io/lanka/social-preview.png">
+  <meta property="og:image:alt" content="Lanka: plan, spec and track engineering projects on one live canvas">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol>
+    <symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></symbol>
+  </svg>
+
+  <header class="top wrap">
+    <a class="brand" href="./">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/brand/lockup-white.svg">
+        <img src="../docs/brand/lockup.svg" alt="Lanka" width="124" height="30">
+      </picture>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#teams">Teams</a>
+      <a href="#connect-ai">Your AI</a>
+      <a href="#docs">Docs</a>
+    </nav>
+    <a class="btn github" href="https://github.com/YlitaloJuha/lanka">GitHub<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+  </header>
+
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-words">
+        <p class="pill">Desktop app for Mac and Windows</p>
+        <h1 id="hero-title">Plan, spec and track engineering projects on one live canvas.</h1>
+        <p class="pitch">Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use.</p>
+        <div class="actions">
+          <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a class="btn large" href="https://github.com/YlitaloJuha/lanka">View on GitHub<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+        </div>
+      </div>
+      <div class="wrap hero-shot">
+        <div class="glass frame">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="../docs/images/canvas-dark.png">
+            <img src="../docs/images/canvas-light.png" width="1800" height="1050" fetchpriority="high" alt="A feature on a Lanka canvas: Markdown notes with checklists, a flowchart with icons whose shapes carry states, a sequence diagram and a table">
+          </picture>
+        </div>
+      </div>
+    </section>
+
+    <section class="why wrap" aria-labelledby="why-title">
+      <h2 id="why-title" class="eyebrow">Why do I need Lanka?</h2>
+      <p class="statement">Specs hide in branches, tasks drift in a tracker, and the diagram in the drawing tool stopped matching both a month ago. In Lanka they are one thing, and the whole team, people and agents, edits it live.</p>
+      <p>The spec is a canvas of Markdown notes and diagrams; the plan is the states, owners and dates on those notes. Git and your AI sit beside it, not in another tab. It stays small on purpose: one app per person, one host per team, plain files on disk, and no subscription of its own.</p>
+    </section>
+
+    <section id="features" class="features wrap" aria-labelledby="features-title">
+      <h2 id="features-title" class="center">The spec, the plan and the work, on one canvas</h2>
+
+      <article class="feature" id="live" aria-labelledby="live-title">
+        <div class="words">
+          <h3 id="live-title">Live specs</h3>
+          <p>Markdown notes on a canvas that everyone edits at once, with comments that quote the words they mean.</p>
+          <ul class="tags" aria-label="Also">
+            <li>Markdown files</li><li>Comments</li><li>What changed</li><li>History</li><li>Templates</li>
+          </ul>
+          <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#notes">Notes in the manual<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-live-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
+          <img src="../docs/images/feature-live.jpg" srcset="../docs/images/feature-live.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Write the spec together, live: a spec note with a line a teammate just typed and her pointer beside it, the header saying who changed it, and her comment quoting the words it means">
+        </picture>
+      </article>
+
+      <article class="feature" id="diagrams" aria-labelledby="diagrams-title">
+        <div class="words">
+          <h3 id="diagrams-title">Diagrams from text</h3>
+          <p>Flowcharts and sequence diagrams in Mermaid's syntax, drawn by Lanka with icons, owners and states. The text stays the source.</p>
+          <ul class="tags" aria-label="Also">
+            <li>Flowcharts</li><li>Sequence diagrams</li><li>Icons and pictures</li><li>Click to edit</li>
+          </ul>
+          <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#diagrams">Diagrams in the manual<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-diagrams-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
+          <img src="../docs/images/feature-diagrams.jpg" srcset="../docs/images/feature-diagrams.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Diagrams you write as text: a flowchart's Mermaid text, the same flowchart drawn with icons, owners and states, and a sequence diagram">
+        </picture>
+      </article>
+
+      <article class="feature" id="plan" aria-labelledby="plan-title">
+        <div class="words">
+          <h3 id="plan-title">The plan is the spec</h3>
+          <p>Any note or shape is an item with a state, dates and an owner. Milestones and a Kanban board gather them from every canvas.</p>
+          <ul class="tags" aria-label="Also">
+            <li>Milestones</li><li>Kanban</li><li>Timeline</li><li>My tasks</li><li>Import issues</li>
+          </ul>
+          <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#plans-states-owners-and-dates">Plans in the manual<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-plan-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
+          <img src="../docs/images/feature-plan.jpg" srcset="../docs/images/feature-plan.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="The spec is the plan: milestones with progress and days left, a Kanban board of items from every canvas, and a note's state, assignee and dates">
+        </picture>
+      </article>
+
+      <article class="feature" id="git" aria-labelledby="git-title">
+        <div class="words">
+          <h3 id="git-title">Git beside it</h3>
+          <p>Link a repository on GitHub, GitLab, Gitea or Forgejo, and its pull requests, CI and releases sit next to the items they build.</p>
+          <ul class="tags" aria-label="Also">
+            <li>Pull requests</li><li>CI</li><li>Releases</li><li>Branches from items</li>
+          </ul>
+          <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/GUIDE.md#git-board">The Git board in the guide<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-git-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
+          <img src="../docs/images/feature-git.jpg" srcset="../docs/images/feature-git.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Git beside the spec: a repository's pull requests with their CI, and a Kanban card whose item links its pull request">
+        </picture>
+      </article>
+
+      <article class="feature" id="ai" aria-labelledby="ai-title">
+        <div class="words">
+          <h3 id="ai-title">Catch a gap before the field test</h3>
+          <p>The checklist says alerts pause until 06:00. The diagram sends them straight to the phone. Ask Codex CLI to spot the gap and add the missing step.</p>
+          <ul class="tags" aria-label="Also">
+            <li>The Assistant</li><li>MCP tools</li><li>MCP Apps</li><li>REST API</li>
+          </ul>
+          <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/GUIDE.md#connect-ai-claude-code-and-codex-cli">Connect AI in the guide<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-ai-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
+          <img src="../docs/images/feature-ai.jpg" srcset="../docs/images/feature-ai.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Codex CLI compares a frost alert diagram with the field test checklist and spots a missing snooze check.">
+        </picture>
+      </article>
+    </section>
+
+    <div class="pair wrap">
+      <section id="teams" class="glass card" aria-labelledby="teams-title">
+        <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
+        <h2 id="teams-title">A small host for your team</h2>
+        <p>Your Lanka runs on your computer, with no account and no password there. A team shares projects through <code>lanka-host</code>: one program it runs and looks after itself, behind HTTPS, with no Docker. People join with an invite link; members edit, viewers read, and it works offline.</p>
+        <pre class="code" tabindex="0" role="region" aria-label="Build and start a host"><code>cargo build --release -p lanka-host
+LANKA_HOST_DATA=/srv/lanka-host \
+LANKA_HOST_URL=https://lanka.example.com \
+./target/release/lanka-host</code></pre>
+        <p class="links">
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a host<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/ADMIN.md">Look after it<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </p>
+      </section>
+
+      <section id="connect-ai" class="glass card" aria-labelledby="connect-title">
+        <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
+        <h2 id="connect-title">From your terminal to the canvas</h2>
+        <p>Choose Codex CLI or Claude Code in <strong>Connect AI</strong>. Ask about a project in your terminal or chat in Lanka’s Assistant using your existing subscription.</p>
+        <p>Get text answers in the terminal. In clients that support <strong>MCP Apps</strong>, explore a canvas, move a task or check a milestone. When your agent edits a spec, review the changed lines and compare diagrams side by side and undo an edit if needed.</p>
+        <p>Claude Code also comes with three shortcuts for project work.</p>
+        <dl class="skills">
+          <div><dt><code>/lanka:spec</code></dt><dd>keeps the task's spec current while it codes</dd></div>
+          <div><dt><code>/lanka:bring</code></dt><dd>brings a repo's docs and plans into Lanka as canvases</dd></div>
+          <div><dt><code>/lanka:listen</code></dt><dd>answers asks from Lanka in a session you keep open</dd></div>
+        </dl>
+        <p class="links">
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/CLAUDE-CODE.md">How it works<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </p>
+      </section>
+    </div>
+
+    <section class="yours wrap" aria-labelledby="yours-title">
+      <h2 id="yours-title" class="center">Yours, all the way down</h2>
+      <ul class="grid four">
+        <li class="glass card small">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-drive"/></svg></span>
+          <h3>Plain files</h3>
+          <p>Every canvas is a folder of Markdown and JSON on your disk, readable by people, scripts and agents.</p>
+        </li>
+        <li class="glass card small">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+          <h3>Your machines</h3>
+          <p>Your data stays on your computer and your team's host, with no cloud service in between.</p>
+        </li>
+        <li class="glass card small">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-scale"/></svg></span>
+          <h3>Open source</h3>
+          <p>MIT licensed, built only on openly licensed code, fonts and images.</p>
+        </li>
+        <li class="glass card small">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-sun-moon"/></svg></span>
+          <h3>Made for long days</h3>
+          <p>Choose light or dark mode and an accent for the frosted frame. Navigate with the keyboard, zoom the canvas or read one note at a time.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="docs" class="docs wrap" aria-labelledby="docs-title">
+      <h2 id="docs-title" class="center">Read the docs</h2>
+      <ul class="grid four">
+        <li><a class="glass card small doc" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/GUIDE.md">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-book"/></svg></span>
+          <h3>Guide</h3>
+          <p>Everything Lanka does, by topic.</p>
+        </a></li>
+        <li><a class="glass card small doc" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+          <h3>Manual</h3>
+          <p>Notes, Lanka's syntax, diagrams, plans and what changed.</p>
+        </a></li>
+        <li><a class="glass card small doc" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-download"/></svg></span>
+          <h3>Install</h3>
+          <p>The desktop app, a team host, and running Lanka from source.</p>
+        </a></li>
+        <li><a class="glass card small doc" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/ADMIN.md">
+          <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
+          <h3>Admin</h3>
+          <p>Looking after a team's host, from day one.</p>
+        </a></li>
+      </ul>
+    </section>
+
+    <section class="cta wrap" aria-labelledby="cta-title">
+      <div class="glass cta-card">
+        <h2 id="cta-title">Get Lanka</h2>
+        <p>The desktop app for Mac and Windows, and a small host for your team. Open source under the MIT License, with no subscription of its own.</p>
+        <div class="actions">
+          <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a class="btn large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a team host<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot wrap">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../docs/brand/lockup-white.svg">
+      <img src="../docs/brand/lockup.svg" alt="Lanka" width="99" height="24">
+    </picture>
+    <p>Open source under the <a href="https://github.com/YlitaloJuha/lanka/blob/main/LICENSE">MIT License</a>. Copyright (c) 2026 Juha Ylitalo. <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/THIRD_PARTY_NOTICES.md">Third-party notices</a> · <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/SECURITY.md">Security</a> · <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/CHANGELOG.md">Changelog</a></p>
+    <p>This page sets no cookies and loads nothing from other sites.</p>
+  </footer>
+</body>
+</html>

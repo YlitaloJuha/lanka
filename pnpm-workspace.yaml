@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  # Its script only checks the platform's binary, which comes as an optional dependency
+  esbuild: false

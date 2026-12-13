@@ -1,0 +1,26 @@
+{
+  "repo": { "id": 3, "full_name": "ann/widget", "default_branch": "trunk", "private": false, "html_url": "https://gitea.example.test/ann/widget" },
+  "runs": { "workflow_runs": [
+    { "id": 21, "name": "", "path": ".gitea/workflows/ci.yml@refs/heads/trunk", "display_title": "Ship it", "event": "push", "status": "success", "head_branch": "trunk", "head_sha": "aaaa111111111111111111111111111111111111", "html_url": "https://gitea.example.test/ann/widget/actions/runs/21", "actor": { "login": "ann" }, "created_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:02:00Z" },
+    { "id": 20, "name": "lint", "display_title": "Add gizmo", "event": "pull_request", "status": "running", "head_branch": "gizmo", "head_sha": "bbbb222222222222222222222222222222222222", "html_url": "https://gitea.example.test/ann/widget/actions/runs/20", "actor": { "login": "bea" }, "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-01T09:01:00Z" }
+  ] },
+  "pulls": [
+    { "number": 5, "title": "WIP: Add gizmo", "state": "open", "merged": false, "merged_at": null, "closed_at": null, "user": { "login": "bea" }, "head": { "ref": "gizmo", "sha": "bbbb222222222222222222222222222222222222" }, "base": { "ref": "trunk" }, "updated_at": "2026-12-01T09:00:00Z", "html_url": "https://gitea.example.test/ann/widget/pulls/5", "body": "" },
+    { "number": 4, "title": "Fix it", "state": "closed", "merged": true, "merged_at": "2026-11-29T09:00:00Z", "closed_at": "2026-11-29T09:00:00Z", "user": { "login": "ann" }, "head": { "ref": "fix", "sha": "cccc333333333333333333333333333333333333" }, "base": { "ref": "trunk" }, "updated_at": "2026-11-29T09:00:00Z", "html_url": "https://gitea.example.test/ann/widget/pulls/4", "body": null }
+  ],
+  "issues": [
+    { "number": 7, "title": "Crash", "state": "open", "user": { "login": "ann" }, "updated_at": "2026-12-02T08:00:00Z", "closed_at": null, "html_url": "https://gitea.example.test/ann/widget/issues/7", "body": "Steps", "pull_request": null, "labels": [{ "name": "bug" }], "assignees": [{ "login": "bea" }], "milestone": { "title": "v1", "due_on": "2026-12-31T00:00:00Z" } },
+    { "number": 5, "title": "WIP: Add gizmo", "state": "open", "user": { "login": "bea" }, "updated_at": "2026-12-01T09:00:00Z", "html_url": "https://gitea.example.test/ann/widget/pulls/5", "body": "", "pull_request": { "merged": false, "merged_at": null } }
+  ],
+  "commits": [
+    { "sha": "aaaa111111111111111111111111111111111111", "html_url": "https://gitea.example.test/ann/widget/commit/aaaa111111111111111111111111111111111111", "commit": { "message": "Ship it\n\nmore", "author": { "name": "Ann", "email": "ann@example.test", "date": "2026-12-01T09:59:00Z" } }, "author": { "login": "ann" } }
+  ],
+  "statuses": { "state": "error", "total_count": 2 },
+  "releases": [
+    { "tag_name": "v1.0.0", "name": "First", "published_at": "2026-11-02T00:00:00Z", "created_at": "2026-11-01T00:00:00Z", "prerelease": false, "html_url": "https://gitea.example.test/ann/widget/releases/tag/v1.0.0" }
+  ],
+  "tags": [ { "name": "v1.0.0", "id": "e1", "commit": { "sha": "eeee555555555555555555555555555555555555" } } ],
+  "branches": [
+    { "name": "trunk", "protected": true, "commit": { "id": "aaaa111111111111111111111111111111111111" } }
+  ]
+}

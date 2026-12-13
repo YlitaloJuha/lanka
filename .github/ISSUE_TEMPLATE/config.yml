@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: An idea
+    url: https://github.com/YlitaloJuha/lanka/discussions/categories/ideas
+    about: A loose idea others can upvote. A clear request goes in a feature request.
+  - name: A question
+    url: https://github.com/YlitaloJuha/lanka/discussions/categories/q-a
+    about: How to do something in Lanka, or how to run it.
+  - name: A security problem
+    url: https://github.com/YlitaloJuha/lanka/blob/main/docs/SECURITY.md
+    about: Report it privately, never in a public issue.

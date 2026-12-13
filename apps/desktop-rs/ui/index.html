@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lanka</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#f4f5f7, #0e1015);
+        --card: light-dark(#ffffff, #171a21);
+        --line: light-dark(#dcdfe5, #2a2f3a);
+        --fg: light-dark(#17181b, #eceef2);
+        --muted: light-dark(#5d6170, #9aa0ad);
+        --accent: light-dark(#2456d6, #6f97ff);
+        --accent-fill: #2456d6;
+        --danger: light-dark(#c62828, #ff7a7a);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        width: min(520px, calc(100vw - 32px));
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 6px;
+        font-size: 22px;
+      }
+      .mark {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: var(--accent-fill);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      button.btn {
+        height: 32px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--card);
+        color: var(--fg);
+        font: inherit;
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: var(--accent-fill);
+        background: var(--accent-fill);
+        color: #fff;
+      }
+      .error {
+        color: var(--danger);
+      }
+      /* A Mac window without a title bar of its own: this strip moves it */
+      .titlebar {
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: 0;
+        height: 28px;
+        app-region: drag;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="titlebar" aria-hidden="true"></div>
+    <main>
+      <h1><span class="mark" aria-hidden="true">KA</span> Lanka</h1>
+      <p id="starting">Starting Lanka…</p>
+      <section id="failed" hidden>
+        <p class="error" id="failed-text" role="alert"></p>
+        <div class="row">
+          <button class="btn primary" id="again">Try again</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const error = new URLSearchParams(location.search).get('error');
+      if (error) {
+        document.getElementById('starting').hidden = true;
+        document.getElementById('failed').hidden = false;
+        document.getElementById('failed-text').textContent = error;
+      }
+      document.getElementById('again').addEventListener('click', () => window.lankaApp.retry());
+    </script>
+  </body>
+</html>

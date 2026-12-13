@@ -1,0 +1,1524 @@
+.md {
+  color: var(--fg);
+  font-size: var(--text-note);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md pre,
+.md table,
+.md blockquote,
+.md aside,
+.md .mermaid,
+.md .mermaid-frame,
+.md .mermaid-error {
+  margin: 0 0 0.65em;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: 0.9em 0 0.35em;
+  color: var(--fg);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.md h1 {
+  font-size: 1.5em;
+  letter-spacing: -0.02em;
+}
+
+.md h2 {
+  font-size: 1.25em;
+}
+
+.md h3 {
+  font-size: 1.08em;
+}
+
+.md h4,
+.md h5,
+.md h6 {
+  font-size: 1em;
+}
+
+.md strong {
+  font-weight: 600;
+}
+
+.md ul,
+.md ol {
+  padding-left: 1.35em;
+}
+
+.md li {
+  margin: 0.1em 0;
+}
+
+.md li::marker {
+  color: var(--faint);
+}
+
+.md li > p {
+  margin: 0;
+}
+
+.md li.task-list-item {
+  margin-left: -1.3em;
+  list-style: none;
+}
+
+.md li.task-list-item input {
+  margin: 0 0.5em 0 0;
+  accent-color: var(--accent);
+  vertical-align: -1px;
+}
+
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.md .md-mention {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
+}
+
+.md a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.md code {
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.md pre {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  overflow-x: auto;
+  line-height: 1.5;
+}
+
+.md pre code {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.md blockquote {
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.md hr {
+  margin: 1em 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+.md img {
+  max-width: 100%;
+  border-radius: var(--radius);
+}
+
+.md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+
+.md th,
+.md td {
+  padding: var(--space-3) 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  /* A word never breaks letter by letter to make room for its neighbours */
+  overflow-wrap: break-word;
+}
+
+.md :is(th, td) :is(a, code) {
+  overflow-wrap: anywhere;
+}
+
+/* A computed value in a table wraps with the cell */
+.md :is(th, td) .lk-math {
+  white-space: normal;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.md th {
+  color: var(--muted);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+
+/* Callouts (Weave's kinds, softened) */
+
+.md .callout {
+  --c: var(--accent);
+  position: relative;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+}
+
+.md .callout-icon {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--c);
+}
+
+.md .callout-title {
+  padding-left: 24px;
+  color: color-mix(in srgb, var(--c) 75%, var(--fg));
+  font-weight: 600;
+}
+
+.md .callout-body {
+  margin: 3px 0 0;
+  padding: 0;
+  border: none;
+  color: var(--fg-2);
+}
+
+.md .callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+.md .callout-note { --c: var(--accent); }
+.md .callout-tip { --c: var(--success); }
+.md .callout-important { --c: var(--syntax); }
+.md .callout-warning { --c: var(--warning); }
+.md .callout-caution { --c: var(--danger); }
+.md .callout-info { --c: var(--info); }
+.md .callout-success { --c: var(--success); }
+.md .callout-question { --c: var(--syntax); }
+.md .callout-example { --c: var(--muted); }
+.md .callout-quote { --c: var(--faint); }
+
+/* Diagrams (Mermaid fences Lanka draws) */
+
+.md .mermaid {
+  display: flex;
+  justify-content: center;
+}
+
+.md .mermaid-frame {
+  position: relative;
+}
+
+.md .mermaid-frame > .mermaid {
+  margin: 0;
+}
+
+.md .mermaid svg {
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The picture before a re-render, fading out over the new one (Mermaid.tsx fadeOut); what's inside a picture is styled under :is(.mermaid, .mermaid-leaving), so it keeps its look outside the box */
+.md .mermaid-frame > svg.mermaid-leaving {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* The text doesn't render yet: the last picture that did stays, faded, with the error under it */
+.md .mermaid.is-stale > svg {
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+
+.md .mermaid-stale-msg {
+  margin-top: 4px;
+  color: var(--danger);
+  font-size: var(--text-small);
+}
+
+.md .mermaid-loading {
+  padding: 14px;
+  color: var(--faint);
+  font-size: var(--text-small);
+}
+
+.md .mermaid-error {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius);
+}
+
+.md .mermaid-error-msg {
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
+  font-size: var(--text-small);
+}
+
+.md .mermaid-error pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+/* Lanka syntax */
+
+.md .lk-var {
+  padding: 0.05em 0.35em;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
+}
+
+.md .lk-var.is-undefined {
+  background: var(--hover);
+  color: var(--muted);
+}
+
+.md .lk-math,
+.md .lk-row {
+  padding: 0.1em 0.4em;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.84em;
+  white-space: nowrap;
+}
+
+.md .lk-math {
+  --m: var(--syntax);
+  background: color-mix(in srgb, var(--m) 10%, transparent);
+}
+
+.md .lk-math.is-assign {
+  --m: var(--success);
+}
+
+.md .lk-math.is-error {
+  --m: var(--warning);
+}
+
+.md .lk-math-lhs {
+  color: var(--m);
+}
+
+.md .lk-math-sep {
+  color: var(--faint);
+}
+
+.md .lk-math.is-error .lk-math-val {
+  color: var(--m);
+}
+
+.md .lk-row {
+  margin-left: 4px;
+  background: var(--hover);
+  color: var(--muted);
+}
+
+.md .lk-row.is-error {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}
+
+/* Diagram editing */
+
+.md .mermaid.is-editable :is(g.node, g.icon-shape, g.image-shape),
+.md .mermaid.is-editable g.edgeLabel {
+  cursor: pointer;
+}
+
+.md .mermaid.is-editable :is(g.node, g.icon-shape, g.image-shape):hover {
+  opacity: 0.8;
+}
+
+/* !important: Mermaid's own `#id line` rules (sequence diagrams) would thin the band to 2 px */
+.md :is(.mermaid, .mermaid-leaving) .lk-edge-hit {
+  fill: none !important;
+  stroke: transparent !important;
+  stroke-width: 24px !important;
+  stroke-dasharray: none !important;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-edge-hit:hover {
+  stroke: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+}
+
+.md .mermaid.is-picking :is(g.node, g.icon-shape, g.image-shape) {
+  cursor: crosshair;
+}
+
+.md .mermaid.is-picking :is(g.node, g.icon-shape, g.image-shape):hover {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+
+.md .mermaid.is-editable :is(g.node, g.icon-shape, g.image-shape) {
+  user-select: none;
+}
+
+/* Arrows out of a hovered shape, nudging outwards. !important: Mermaid's own #id rules paint every path inside a shape */
+.md :is(.mermaid, .mermaid-leaving) .lk-node-handle {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-node-handle circle {
+  fill: transparent !important;
+  stroke: none !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-node-handle path {
+  fill: none !important;
+  stroke: var(--accent) !important;
+  stroke-width: 2px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: lk-handle-nudge 1.1s ease-in-out infinite;
+}
+
+@keyframes lk-handle-nudge {
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md :is(.mermaid, .mermaid-leaving) .lk-node-handle path {
+    animation: none;
+  }
+}
+
+.md .mermaid.is-editable :is(g.node, g.icon-shape, g.image-shape):hover .lk-node-handle,
+.md :is(.mermaid, .mermaid-leaving) :is(g.node, g.icon-shape, g.image-shape).is-source .lk-node-handle {
+  opacity: 1;
+}
+
+.md .mermaid.is-wiring,
+.md .mermaid.is-wiring :is(g.node, g.icon-shape, g.image-shape) {
+  cursor: crosshair;
+}
+
+.md :is(.mermaid, .mermaid-leaving) :is(g.node, g.icon-shape, g.image-shape).is-source,
+.md :is(.mermaid, .mermaid-leaving) :is(g.node, g.icon-shape, g.image-shape).is-target {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+
+.dg-wire {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dg-wire line,
+.dg-wire .dg-loop {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+  opacity: 0.7;
+}
+
+.dg-wire.is-hit line,
+.dg-wire.is-hit .dg-loop {
+  opacity: 1;
+}
+
+.dg-wire marker path {
+  fill: var(--accent);
+}
+
+.dg-wire .dg-new rect {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+}
+
+.dg-wire .dg-new text {
+  fill: var(--accent);
+  font-family: var(--font);
+  font-size: var(--text-small);
+  text-anchor: middle;
+}
+
+.dg-title {
+  margin: 2px 2px 0;
+  color: var(--fg);
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+.dg-tip {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+}
+
+.md .dg-hint {
+  margin: -4px 0 8px;
+  color: var(--accent);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+/* Rows stack with one gap; a labelled row is .dg-field (label, then the control), so more rows fit without
+   new layout */
+.dg-pop {
+  --from: 0 -4px;
+  --from-scale: 0.94;
+  transform-origin: 50% 0;
+  animation: lk-in 220ms var(--ease-spring);
+  position: fixed;
+  z-index: 60;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 304px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--elevated);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text);
+}
+
+/* A tall popover scrolls; its parts keep their height */
+.dg-pop > * {
+  flex-shrink: 0;
+}
+
+.dg-row {
+  display: flex;
+  gap: 6px;
+}
+
+.dg-row .dg-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-trace {
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.dg-trace .btn {
+  margin-right: auto;
+}
+
+.dg-trace .btn:enabled {
+  color: var(--accent-strong);
+}
+
+/* Long labels wrap instead of running out of the button */
+.dg-btn {
+  max-width: 100%;
+}
+
+.dg-pop > .dg-btn,
+.dg-row .dg-btn {
+  height: auto;
+  min-height: var(--control);
+  padding: 5px 8px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.mermaid.is-editable g.cluster > rect {
+  cursor: pointer;
+}
+
+/* Mermaid that Lanka doesn't draw (not a flowchart or sequence diagram): its text, and why */
+.md-mermaid-note {
+  margin: -6px 0 10px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.mermaid.is-editable g.cluster.is-target > rect {
+  stroke: var(--accent) !important;
+  stroke-width: 2px !important;
+  stroke-dasharray: 5 4;
+}
+
+.dg-swatches {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.dg-swatch {
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.dg-swatch.is-on {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dg-swatch.is-none {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: var(--text);
+  line-height: 1;
+}
+
+textarea.dg-label {
+  resize: none;
+  font: inherit;
+  line-height: 1.35;
+}
+
+.dg-row select.dg-btn {
+  flex: 1;
+  min-width: 0;
+  height: var(--control);
+  padding: 0 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dg-shapes {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+/* An arrow's type (DiagramPopover.tsx ArrowTypeRow): Flow and the nine types, the chosen one's meaning below */
+.dg-arrow-types {
+  display: grid;
+  gap: 6px;
+}
+
+.dg-arrow-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.dg-arrow-grid .dg-btn.icon {
+  width: 100%;
+}
+
+/* Icons: a framed icon sits on a light tile in both themes (iconTiles.ts; "Match theme" keeps the shape colour);
+   one-colour icons (Material, Carbon, team SVGs in currentColor) are dark on a light tile and the text colour
+   otherwise */
+html:not([data-icon-tiles='theme']) .md :is(.mermaid, .mermaid-leaving) g.icon-shape > g.icon-shape2 :is(path, rect, circle) {
+  fill: light-dark(#f3f4f6, #e4e7ec) !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) g.icon-shape > g[style^='color'] {
+  color: var(--fg-2) !important;
+}
+
+html:not([data-icon-tiles='theme']) .md :is(.mermaid, .mermaid-leaving) g.icon-shape:has(> g.icon-shape2) > g[style^='color'] {
+  color: #30343b !important;
+}
+
+/* Paths without a fill of their own (Fastify's mark) take the icon's colour */
+.md :is(.mermaid, .mermaid-leaving) g.icon-shape > g[style^='color'] svg {
+  fill: currentColor;
+}
+
+/* A picture shape's frame (pictureFrames.ts) */
+.md :is(.mermaid, .mermaid-leaving) .lk-pic-frame {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 1.5px;
+}
+
+/* Icon and picture shapes (IconPicker.tsx) */
+.dg-icons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dg-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-height: 172px;
+  overflow-y: auto;
+}
+
+.dg-icon-grid .dg-btn img,
+.dg-asset-pic img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.dg-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/* The picker shows icons as shapes do (iconTiles.ts): on a light tile, or in the text colour */
+.dg-icon-grid.is-icons {
+  color: var(--fg-2);
+}
+
+html:not([data-icon-tiles='theme']) .dg-icon-grid.is-icons .dg-btn img {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: light-dark(#f3f4f6, #e4e7ec);
+}
+
+.dg-icon-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-asset {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-asset-pic {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.dg-asset-name {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-seg {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.dg-seg .dg-btn {
+  flex: 1;
+}
+
+/* Popover buttons: the default .btn pattern (28 px, 6 px corners), toggles marked .is-on */
+.dg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--fg-2);
+  font: inherit;
+  font-size: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+
+.dg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.dg-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.dg-btn.icon {
+  width: auto;
+  padding: 0;
+}
+
+.dg-btn.is-on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.dg-btn.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
+}
+
+.dg-input {
+  width: 100%;
+}
+
+.dg-field {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.dg-field select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* Arrow types (trackBadges.ts paintArrowTypes): each type's line, a sleeve under a data line, and the type's symbol.
+   !important: Mermaid's own `#id` rules set the line */
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type] {
+  stroke-dasharray: none !important;
+  stroke-linecap: round;
+}
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='call'] { stroke-width: 2.25px !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='event'] { stroke-dasharray: 6 4 !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='trigger'] { stroke-dasharray: 9 3 2 3 !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='depends'] { stroke-dasharray: 0.5 4.5 !important; stroke-width: 1.75px !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='blocks'] { stroke-dasharray: 0.5 6 !important; stroke-width: 3px !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='error'] { stroke: var(--danger) !important; }
+.md :is(.mermaid, .mermaid-leaving) path[data-arrow-type='physical'] { stroke-width: 3.5px !important; }
+
+.md :is(.mermaid, .mermaid-leaving) .lk-arrow-sleeve {
+  fill: none;
+  stroke: color-mix(in srgb, var(--fg-2) 22%, transparent);
+  stroke-width: 7px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-arrow-symbol > circle {
+  fill: var(--elevated) !important;
+  stroke: var(--line-strong) !important;
+  stroke-width: 1.25px !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-arrow-symbol > g > * {
+  fill: none !important;
+  stroke: var(--fg-2) !important;
+  stroke-width: 2px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-arrow-symbol.is-error > circle { stroke: color-mix(in srgb, var(--danger) 55%, transparent) !important; }
+.md :is(.mermaid, .mermaid-leaving) .lk-arrow-symbol.is-error > g > * { stroke: var(--danger) !important; }
+.md .mermaid.is-editable .lk-arrow-symbol { cursor: pointer; }
+
+/* Spec tracking in diagrams (trackBadges.ts): a tracked shape's outline in its state's colour (dashed when not
+   planned) and fill, a badge with the state's icon, the owner's initials, and late Gantt bars. */
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tracked { --lk-state: var(--state-planned); }
+.md :is(.mermaid, .mermaid-leaving) .lk-tracked.is-not-planned { --lk-state: var(--state-none); }
+.md :is(.mermaid, .mermaid-leaving) .lk-tracked.is-in-progress { --lk-state: var(--state-progress); }
+.md :is(.mermaid, .mermaid-leaving) .lk-tracked.is-done { --lk-state: var(--state-done); }
+.md :is(.mermaid, .mermaid-leaving) .lk-tracked.is-late { --lk-state: var(--state-late); }
+
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked[class*='is-'] > :is(.label-container, rect:first-child, path:first-child, polygon, circle:first-child),
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked[class*='is-'] > .label-container > path,
+.md :is(.mermaid, .mermaid-leaving) rect.lk-tracked.is-late {
+  stroke: var(--lk-state) !important;
+  stroke-width: 2px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked.is-not-planned > :is(.label-container, rect:first-child, path:first-child, polygon, circle:first-child),
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked.is-not-planned > .label-container > path,
+.md :is(.mermaid, .mermaid-leaving) rect.lk-tracked.is-late {
+  stroke-dasharray: 5 3 !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked[class*='is-'] > :is(.label-container, rect:first-child, path:first-child, polygon, circle:first-child),
+.md :is(.mermaid, .mermaid-leaving) g.lk-tracked[class*='is-'] > .label-container > path {
+  fill: color-mix(in srgb, var(--lk-state) 16%, var(--island)) !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-badge {
+  pointer-events: none;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-state { --lk-state: var(--state-planned); }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-state.is-not-planned { --lk-state: var(--state-none); }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-state.is-in-progress { --lk-state: var(--state-progress); }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-state.is-done { --lk-state: var(--state-done); }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-state.is-late { --lk-state: var(--state-late); }
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-bg {
+  fill: var(--island) !important;
+  stroke: var(--line-strong) !important;
+  stroke-width: 1px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-ring {
+  fill: none !important;
+  stroke: var(--lk-state) !important;
+  stroke-width: 1.6px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-ring.is-dashed {
+  stroke-dasharray: 2.2 1.7;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-ring.is-filled {
+  fill: var(--lk-state) !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-mark {
+  fill: none !important;
+  stroke: var(--lk-state) !important;
+  stroke-width: 1.6px !important;
+  stroke-linecap: round;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-mark-fill {
+  fill: var(--lk-state) !important;
+  stroke: none !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-tb-check {
+  fill: none !important;
+  stroke: var(--island) !important;
+  stroke-width: 1.6px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-owner circle {
+  stroke: var(--island) !important;
+  stroke-width: 1.5px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-owner text {
+  fill: var(--accent-fg) !important;
+  font-family: var(--font);
+  font-size: 7.5px !important;
+  font-weight: 600;
+}
+
+/* The highlighter on words: ==words==, ==pink:words== (lanka.ts) */
+.md mark.lk-marked {
+  border-radius: 2px;
+  padding: 0 0.1em;
+  background: var(--marker-yellow);
+  color: inherit;
+  box-decoration-break: clone;
+}
+.md mark.lk-marked.is-green { background: var(--marker-green); }
+.md mark.lk-marked.is-pink { background: var(--marker-pink); }
+.md mark.lk-marked.is-blue { background: var(--marker-blue); }
+.md mark.lk-marked code { background: transparent; }
+
+/* The highlighter on a shape or subgraph (trackBadges.ts paintMarks) and its row in the popover */
+.md :is(.mermaid, .mermaid-leaving) rect.lk-mark {
+  stroke: none !important;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .md :is(.mermaid, .mermaid-leaving) rect.lk-mark {
+  mix-blend-mode: normal;
+}
+.md :is(.mermaid, .mermaid-leaving) rect.lk-mark.is-yellow { fill: var(--marker-yellow) !important; }
+.md :is(.mermaid, .mermaid-leaving) rect.lk-mark.is-green { fill: var(--marker-green) !important; }
+.md :is(.mermaid, .mermaid-leaving) rect.lk-mark.is-pink { fill: var(--marker-pink) !important; }
+.md :is(.mermaid, .mermaid-leaving) rect.lk-mark.is-blue { fill: var(--marker-blue) !important; }
+
+/* On an arrow: along its path, under its line and the shapes it joins */
+.md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark {
+  fill: none !important;
+  stroke-width: 13px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: none !important;
+  animation: none !important;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark {
+  mix-blend-mode: normal;
+}
+.md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark.is-yellow { stroke: var(--marker-yellow) !important; }
+.md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark.is-green { stroke: var(--marker-green) !important; }
+.md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark.is-pink { stroke: var(--marker-pink) !important; }
+.md :is(.mermaid, .mermaid-leaving) path.lk-arrow-mark.is-blue { stroke: var(--marker-blue) !important; }
+
+.dg-markers {
+  align-items: center;
+  gap: 6px;
+}
+.dg-markers-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.dg-marker {
+  display: grid;
+  place-items: center;
+  width: var(--target);
+  height: var(--target);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--island);
+  color: var(--fg);
+  cursor: pointer;
+}
+.dg-marker.is-yellow { background-image: linear-gradient(var(--marker-yellow), var(--marker-yellow)); }
+.dg-marker.is-green { background-image: linear-gradient(var(--marker-green), var(--marker-green)); }
+.dg-marker.is-pink { background-image: linear-gradient(var(--marker-pink), var(--marker-pink)); }
+.dg-marker.is-blue { background-image: linear-gradient(var(--marker-blue), var(--marker-blue)); }
+.dg-marker:is([aria-pressed='true'], [aria-checked='true']) {
+  border-color: var(--fg);
+}
+
+/* The state row in a shape's popover */
+.dg-track {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.dg-track summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dg-track[open] summary {
+  margin-bottom: 6px;
+}
+
+/* A proposal's votes on its shape (trackBadges.ts voteBadge) */
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes rect {
+  fill: var(--island) !important;
+  stroke: var(--line-strong) !important;
+  stroke-width: 1px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes path {
+  fill: none !important;
+  stroke: var(--fg-2) !important;
+  stroke-width: 2.4px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes text {
+  fill: var(--fg-2) !important;
+  font-family: var(--font);
+  font-size: 9px !important;
+  font-weight: 600;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes.is-mine rect {
+  fill: color-mix(in srgb, var(--accent) 14%, var(--island)) !important;
+  stroke: var(--accent) !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes.is-mine path {
+  stroke: var(--accent) !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-votes.is-mine text {
+  fill: var(--accent) !important;
+}
+
+.dg-vote {
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+/* "What changed": shapes added since you last looked (trackBadges.ts paintNew) */
+.md :is(.mermaid, .mermaid-leaving) .lk-new-badge rect {
+  fill: var(--accent-fill) !important;
+  stroke: var(--island) !important;
+  stroke-width: 1px !important;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-new-badge text {
+  fill: var(--accent-fg) !important;
+  font-family: var(--font);
+  font-size: 8px !important;
+  font-weight: 700;
+}
+
+/* A shape's priority (beside its state) and a blocked sign (trackBadges.ts) */
+.md :is(.mermaid, .mermaid-leaving) .lk-track-priority path,
+.md :is(.mermaid, .mermaid-leaving) .lk-track-blocked :is(path, circle:not(.lk-tb-bg)) {
+  fill: none !important;
+  stroke-width: 3px !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.md :is(.mermaid, .mermaid-leaving) .lk-track-priority path { stroke: var(--fg-2) !important; }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-priority:is(.is-very-high, .is-high) path { stroke: var(--danger) !important; }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-priority:is(.is-low, .is-very-low) path { stroke: var(--info) !important; }
+.md :is(.mermaid, .mermaid-leaving) .lk-track-blocked :is(path, circle:not(.lk-tb-bg)) { stroke: var(--danger) !important; }
+
+/* Frosted glass: a shape that holds a canvas, the canvas fuzzy behind it. the picture's own rules on .node rect win without !important */
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host {
+  cursor: pointer;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host > rect.label-container {
+  fill: none !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host:not(.lk-tracked) > .label-container,
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host > .label-container:not(rect) {
+  stroke: none !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host > .label-container:not(rect),
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host.cluster > rect {
+  fill: none !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens rect {
+  stroke: none;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens {
+  outline: none;
+  filter: drop-shadow(0 6px 14px var(--glass-shadow));
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-base {
+  fill: var(--panel) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-back {
+  fill: var(--glass-back) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-note {
+  fill: color-mix(in srgb, var(--fg) 8%, var(--elevated)) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-note.is-diagram {
+  fill: color-mix(in srgb, var(--accent) 62%, var(--panel)) !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-frame {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-frost {
+  fill: var(--glass-frost) !important;
+  stroke: none !important;
+  transition: opacity var(--motion) var(--ease-out);
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host:hover .lk-glass-frost {
+  opacity: 0.45;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-sheen-on {
+  stop-color: var(--glass-sheen);
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-sheen-off {
+  stop-color: var(--glass-sheen);
+  stop-opacity: 0;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-rim {
+  fill: none !important;
+  stroke: var(--glass-rim) !important;
+  stroke-width: 1px !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-edge {
+  fill: none !important;
+  stroke: var(--glass-edge) !important;
+  stroke-width: 1px !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens:focus-visible .lk-glass-edge {
+  stroke: var(--focus) !important;
+  stroke-width: 2.5px !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-track {
+  fill: color-mix(in srgb, var(--fg) 18%, transparent) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-done {
+  fill: var(--state-done) !important;
+  stroke: none !important;
+}
+:is(.md :is(.mermaid, .mermaid-leaving), .cv-glass) .lk-glass-icon path {
+  fill: none !important;
+  stroke: var(--muted) !important;
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-glass-more {
+  cursor: pointer;
+  outline: none;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host:hover .lk-glass-more,
+.md :is(.mermaid, .mermaid-leaving) .lk-lens-host:focus-within .lk-glass-more {
+  opacity: 1;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-glass-more > circle {
+  fill: var(--elevated) !important;
+  stroke: var(--line) !important;
+  stroke-width: 1px !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-glass-more:focus-visible > circle:first-of-type {
+  stroke: var(--focus) !important;
+  stroke-width: 2px !important;
+}
+.md :is(.mermaid, .mermaid-leaving) .lk-glass-more > .lk-glass-dot {
+  fill: var(--fg-2) !important;
+  stroke: none !important;
+}
+.dg-lens-row {
+  align-items: center;
+}
+.dg-lens-name {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-small);
+}
+
+/* Lanka's flowcharts (flowSvg.ts): Mermaid's old element names, Lanka's tokens */
+.lk-flow-label {
+  font: 400 var(--text)/1.5 var(--font);
+  color: var(--fg);
+  text-align: center;
+  overflow-wrap: break-word;
+  width: max-content;
+}
+.lk-flow-label.is-edge {
+  font-size: var(--text-small);
+  color: var(--fg-2);
+}
+.lk-flow-label.is-group {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--fg-2);
+}
+.lk-flow-label :is(p, span) {
+  margin: 0;
+}
+.lk-flow-ruler {
+  position: absolute;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.lk-flow-ruler > .lk-flow-label {
+  display: block;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) foreignObject {
+  overflow: visible;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .label-container,
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-back > * {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--elevated));
+  stroke: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  stroke-width: 1.25px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-detail {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  stroke-width: 1.25px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-group {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-edge.is-dotted {
+  stroke-dasharray: 3 4;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-edge.is-thick {
+  stroke-width: 3px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-head path {
+  fill: var(--muted);
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-edge-label {
+  fill: var(--elevated);
+  stroke: var(--line);
+  stroke-width: 1px;
+}
+
+.lk-flow-label.is-title {
+  font-size: var(--text-h2);
+  font-weight: 600;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .is-filled {
+  fill: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-detail.is-shape {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--elevated));
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .label-container.is-bare {
+  fill: transparent;
+  stroke: none;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-dots circle {
+  fill: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-head circle {
+  fill: var(--elevated);
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-head.is-cross path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-missing {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-dasharray: 3 3;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) g[data-href] {
+  cursor: pointer;
+}
+/* Arrows set to move (`e1@{ animate: true }`): dashes run along them */
+.md .mermaid > svg.lk-flow .lk-flow-edge.is-animated {
+  stroke-dasharray: 9 5;
+  animation: lk-flow-dash 0.9s linear infinite;
+}
+.md .mermaid > svg.lk-flow .lk-flow-edge.is-animated.is-slow {
+  animation-duration: 2.4s;
+}
+@keyframes lk-flow-dash {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md .mermaid > svg.lk-flow .lk-flow-edge.is-animated {
+    animation: none;
+  }
+}
+
+/* Sequence diagrams (sequenceSvg.ts): the flowcharts' look */
+.lk-flow-label.is-seq-actor {
+  font-weight: 500;
+}
+.lk-flow-label.is-seq-message {
+  color: var(--fg-2);
+}
+.lk-flow-label.is-seq-note {
+  text-align: left;
+}
+.lk-flow-label:is(.is-seq-label, .is-seq-tag) {
+  font-size: var(--text-small);
+  color: var(--fg-2);
+}
+.lk-flow-label.is-seq-tag {
+  font-weight: 600;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) foreignObject {
+  overflow: visible;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-actor > rect {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--elevated));
+  stroke: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  stroke-width: 1.25px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-symbol :is(circle, path, rect) {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--elevated));
+  stroke: color-mix(in srgb, var(--accent) 50%, var(--line-strong));
+  stroke-width: 1.5px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-life {
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-bar {
+  fill: color-mix(in srgb, var(--accent) 12%, var(--elevated));
+  stroke: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  stroke-width: 1px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-message {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-message.is-dotted {
+  stroke-dasharray: 3 4;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-head path {
+  fill: var(--muted);
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-head:is(.is-open, .is-cross) path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-number circle {
+  fill: var(--accent-fill);
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-number text {
+  fill: #fff;
+  font: 600 10px var(--font);
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-note-box > path {
+  fill: color-mix(in srgb, var(--warning) 14%, var(--elevated));
+  stroke: color-mix(in srgb, var(--warning) 45%, var(--line-strong));
+  stroke-width: 1px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-frame-box {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-frame-box.is-rect {
+  stroke: none;
+  fill-opacity: 0.16;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-frame-box.is-rect:not([style]) {
+  fill: var(--accent);
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-tag {
+  fill: color-mix(in srgb, var(--accent) 8%, var(--elevated));
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-divider {
+  stroke: var(--line-strong);
+  stroke-dasharray: 4 3;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-box {
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  fill-opacity: 1;
+  stroke: var(--line);
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-box[style] {
+  fill-opacity: 0.16;
+}
+.md :is(.mermaid > svg.lk-seq, svg.lk-seq.mermaid-leaving) .lk-seq-destroy {
+  stroke: var(--danger);
+  stroke-width: 2px;
+}
+
+/* A Freeflow shape on the move: what is painted along arrows waits for the release */
+.md .mermaid.is-moving,
+.md .mermaid.is-moving g.node {
+  cursor: grabbing;
+}
+.md .mermaid.is-moving :is(.lk-edge-hit, .lk-arrow-symbol, .lk-arrow-sleeve) {
+  visibility: hidden;
+}
+
+/* Ordered or Freeflow, in the popover on a Lanka flowchart's empty space */
+.dg-layout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dg-layout-name {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.dg-layout > .dg-row {
+  flex: 1;
+}
+.dg-layout .dg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.dg-layout-info {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) .lk-flow-icon-box {
+  fill: transparent;
+  stroke: none;
+}
+.md :is(.mermaid > svg.lk-flow, svg.lk-flow.mermaid-leaving) g.icon-shape > g.icon-shape2 :is(rect, circle) {
+  fill: color-mix(in srgb, var(--accent) 6%, var(--elevated));
+  stroke: color-mix(in srgb, var(--accent) 38%, var(--line-strong));
+  stroke-width: 1.25px;
+}

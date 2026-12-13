@@ -1,0 +1,50 @@
+[package]
+name = "lanka-desktop"
+version = "1.0.0"
+description = "Lanka's desktop app: the web UI in the system's webview, beside your own Lanka engine"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lanka-desktop"
+path = "src/main.rs"
+
+[features]
+# A control port for the desktop e2e (e2e/desktop-rs): never in a release build
+e2e = []
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+# Chromium's safe storage on a Mac (vault.rs); its tests run everywhere
+aes = "0.9"
+base64 = "0.23"
+cbc = { version = "0.2", features = ["alloc"] }
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha1 = "0.10"
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-deep-link = "2.6"
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-updater = "2.14"
+tokio = { version = "1", features = ["time"] }
+url = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
+[target.'cfg(windows)'.dependencies]
+aes-gcm = "0.10"
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

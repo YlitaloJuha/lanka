@@ -1,0 +1,12 @@
+Summary,Issue key,Issue id,Issue Type,Status,Status Category,Priority,Assignee,Created,Due date,Labels,Labels,Sprint,Sprint,Fix versions,Custom field (Story Points),Parent,Parent summary,Inward issue link (Blocks),Outward issue link (Blocks),Description
+Checkout v2,ATL-1,10001,Epic,In Progress,In Progress,High,Ann Admin,12/Oct/26 9:00 AM,,checkout,,,,2.0,,,,,,"h2. Goal
+Pay in *two* clicks."
+Card form,ATL-2,10002,Story,To Do,To Do,Medium,bea@example.com,13/Oct/26 10:15 AM,20/Nov/26,ui,payments,Sprint 13,Sprint 14,2.0,3,10001,Checkout v2,ATL-3,,"* Number, expiry, CVC
+* Show errors _inline_
+{code:js}
+validate(card)
+{code}"
+Payment API,ATL-3,10003,Story,In Review,In Progress,Highest,Cai Builder,13/Oct/26 11:00 AM,,api,,Sprint 14,,2.0,5,10001,Checkout v2,,ATL-2,"See [the spec|https://example.com/spec] and {{POST /pay}}."
+Old coupon flow,ATL-4,10004,Bug,Won't Do,Done,Low,,14/Oct/26 8:00 AM,,,,,,,,,,,,Dropped.
+Receipts by email,ATL-5,10005,Bug,Done,Done,Lowest,Dee Outsider,15/Oct/26 8:00 AM,,email,,Sprint 13,,1.9,2,,,,,"||Field||Value||
+|From|shop|"

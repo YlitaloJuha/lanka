@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-me"
+description = "Enables the show_me command without any pre-configured scope."
+commands.allow = ["show_me"]
+
+[[permission]]
+identifier = "deny-show-me"
+description = "Denies the show_me command without any pre-configured scope."
+commands.deny = ["show_me"]

@@ -1,0 +1,1172 @@
+[
+ {
+  "id": "feature-spec",
+  "title": "Feature spec",
+  "description": "The problem, a tracked flow, its interface, acceptance checks and the plan.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Why",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "LANKANAMEPLACEHOLDER",
+         "body": "# LANKANAMEPLACEHOLDER\nExample: frost alerts. The app warns a grower on their phone when their station expects frost tonight, early enough to cover the crop.\n\n| | |\n|---|---|\n| Status | Draft |\n| Decide by | Friday |\n| Next | Open questions · Plan |"
+        }
+       ],
+       [
+        {
+         "w": 340,
+         "title": "Problem",
+         "body": "Growers check the app at breakfast, after the frost has already hit. \"I only learn about it when the leaves are black.\"\n\n- Who has it: the 1,200 growers with a station, every spring and autumn\n- What it costs them: a night of frost can take a whole seedling bed\n- How they get by: a paper thermometer and a phone alarm at 3 am"
+        },
+        {
+         "w": 340,
+         "title": "Goals and non-goals",
+         "body": "**Goals**\n- An alert 3 hours before the forecast low drops under the grower's threshold\n- One tap to snooze until tomorrow\n\n**Not this time**\n- Wind, rain or heat alerts\n- Text messages: push only"
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Design",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "w": 560,
+         "title": "Flow",
+         "body": "```mermaid\nflowchart LR\n  Station@{ icon: \"mdi:thermometer\", form: \"circle\", label: \"Station\" } --> Gateway[Gateway]\n  Gateway --> Forecast[Forecast check]\n  Forecast --> Push[Push alert]\n  Push --> Grower[Grower's phone]\n  %% lanka Forecast: planned\n  %% lanka Push: planned, blocked by #Forecast\n  %% lanka Grower: not-planned\n```\n\nWhen the forecast drops below the grower’s threshold, send one alert three hours before the low. Skip stations that are offline."
+        },
+        {
+         "w": 560,
+         "title": "Interface",
+         "body": "What the app and the forecast service agree on, before the build.\n\n- `getFrostRisk(stationId)` returns the forecast low and the hour it falls under 0 °C, or \"no data\"\n- `setThreshold(stationId, celsius)` returns the saved threshold (default 1 °C)\n- A push carries the station name, the forecast low and a snooze link"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Done when",
+      "accent": "22c55e",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "Acceptance",
+         "track": {
+          "state": "planned"
+         },
+         "body": "- [ ] A station forecast to hit -1 °C sends one alert, 3 hours ahead (give or take 15 minutes)\n- [ ] Snoozing silences it until noon the next day\n- [ ] A station offline for 6 hours sends none and shows \"no data\"\n- [ ] 10,000 stations are checked within 5 minutes"
+        }
+       ],
+       [
+        {
+         "w": 340,
+         "title": "Open questions",
+         "body": "- [ ] Do we alert at the forecast low, or at the hour it crosses the threshold?\n- [ ] Does a grower with five stations get five alerts or one?\n\nComment on a note (the speech bubble in its header) to discuss one; type @ to ask someone."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Plan",
+      "accent": "f59e0b",
+      "columns": [
+       [
+        {
+         "w": 260,
+         "title": "Build it",
+         "track": {
+          "state": "planned"
+         },
+         "body": "Forecast check, alert rules and the push. Link the pull request here: Lanka shows its state and CI."
+        }
+       ],
+       [
+        {
+         "w": 260,
+         "title": "Test and release",
+         "track": {
+          "state": "planned"
+         },
+         "body": "Replay last April's frost nights through it; then switch it on for 50 growers."
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1488,
+   "h": 1016,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 420,
+     "h": 296,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 14,
+     "w": 340,
+     "h": 250,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 399,
+     "w": 340,
+     "h": 206,
+     "kind": "note"
+    },
+    {
+     "x": 914,
+     "y": 14,
+     "w": 560,
+     "h": 336,
+     "kind": "diagram"
+    },
+    {
+     "x": 914,
+     "y": 430,
+     "w": 560,
+     "h": 184,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 796,
+     "w": 420,
+     "h": 176,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 474,
+     "y": 796,
+     "w": 340,
+     "h": 206,
+     "kind": "note"
+    },
+    {
+     "x": 914,
+     "y": 796,
+     "w": 260,
+     "h": 132,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 1214,
+     "y": 796,
+     "w": 260,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 828,
+     "h": 619,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 900,
+     "y": 0,
+     "w": 588,
+     "h": 628,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 0,
+     "y": 782,
+     "w": 828,
+     "h": 234,
+     "accent": "22c55e"
+    },
+    {
+     "x": 900,
+     "y": 782,
+     "w": 588,
+     "h": 160,
+     "accent": "f59e0b"
+    }
+   ]
+  }
+ },
+ {
+  "id": "design-doc",
+  "title": "Design doc",
+  "description": "Context, proposal, alternatives and rollout, for review before the build (an RFC).",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Summary",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "LANKANAMEPLACEHOLDER",
+         "body": "# LANKANAMEPLACEHOLDER\nExample: a queue in front of reading ingest. Stations send a reading every minute and the ingest API writes each one straight to the database, so a slow write drops readings. A queue between them turns a bad minute into a short delay.\n\n| | |\n|---|---|\n| Status | Draft |\n| Reviewers | Platform and firmware leads |\n| Review by | End of next week |"
+        }
+       ],
+       [
+        {
+         "title": "Context",
+         "body": "The ingest API takes about 20 readings a second and writes each before it answers. When the database is slow, the station times out after 10 s and discards the reading. Last month we lost 4% of readings in one night.\n\n- Constraints: stations retry once, then drop; firmware cannot change before 2.4\n- Assumptions: growth to 10,000 stations (170 readings a second) within a year"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Proposal",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "w": 560,
+         "title": "Design",
+         "body": "```mermaid\nflowchart LR\n  Station[Station] --> Ingest[Ingest API]\n  Ingest --> Queue[[Reading queue]]\n  Queue --> Worker[Writer]\n  Worker --> Store[(Readings database)]\n```\n\nThe API checks the reading and answers in under 50 ms; the writer batches 500 readings per write. Click a shape or an arrow to change it."
+        }
+       ],
+       [
+        {
+         "title": "Details",
+         "body": "- **Data:** readings stay in the queue up to 24 hours; the database keeps them for 2 years\n- **Interfaces:** the API answers 202 instead of 201; stations ignore the difference\n- **Failure:** if the writer is down, the queue grows and an alert fires at 10 minutes of lag\n- **Security and privacy:** station ids only, no names or locations in the queue\n- **Cost:** about 40 euros a month for a managed queue"
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Alternatives",
+      "accent": "64748b",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "Alternatives considered",
+         "body": "| Option | Good | Bad |\n|---|---|---|\n| Do nothing | No work | Another night like last month |\n| Faster database | One fewer part | Pays for the peak all day; still drops at the limit |\n| Stations buffer longer | No server cost | Needs firmware 2.4; a station that dies loses its buffer |\n\nThe queue wins: it fixes the cause and needs no firmware change."
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Rollout",
+      "accent": "f59e0b",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "Risks",
+         "body": "| Risk | Likely | Mitigation |\n|---|---|---|\n| Readings arrive out of order | Medium | The writer sorts by station time, not arrival |\n| Queue fills during a long outage | Low | Alert at 10 minutes of lag; 24 hours leaves room |\n| Duplicates after a retry | Medium | The database ignores a repeated station and minute |"
+        }
+       ],
+       [
+        {
+         "title": "Rollout plan",
+         "body": "1. Shadow mode: the queue runs beside the old path for a week, and we compare counts\n2. Ten percent of stations\n3. All stations; remove the old path after two quiet weeks\n\n**Backing out:** one flag sends the API back to writing directly."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Review",
+      "accent": "ec4899",
+      "columns": [
+       [
+        {
+         "title": "Open questions",
+         "body": "- [ ] Managed queue, or the one we already run for notifications?\n- [ ] Is 24 hours of retention enough for a long weekend outage?\n\nReviewers: comment on the words you mean (select them, then Comment)."
+        },
+        {
+         "title": "Decision",
+         "track": {
+          "state": "planned"
+         },
+         "body": "Not decided yet. When it is, write: approved, changed or dropped, and by whom. Set this note Done."
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1448,
+   "h": 1549,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 420,
+     "h": 340,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 14,
+     "w": 300,
+     "h": 316,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 552,
+     "w": 560,
+     "h": 336,
+     "kind": "diagram"
+    },
+    {
+     "x": 614,
+     "y": 552,
+     "w": 300,
+     "h": 352,
+     "kind": "note"
+    },
+    {
+     "x": 1014,
+     "y": 552,
+     "w": 420,
+     "h": 244,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 1092,
+     "w": 420,
+     "h": 192,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 1092,
+     "w": 300,
+     "h": 228,
+     "kind": "note"
+    },
+    {
+     "x": 874,
+     "y": 1092,
+     "w": 300,
+     "h": 184,
+     "kind": "note"
+    },
+    {
+     "x": 874,
+     "y": 1425,
+     "w": 300,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 788,
+     "h": 368,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 0,
+     "y": 538,
+     "w": 928,
+     "h": 380,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 1000,
+     "y": 538,
+     "w": 448,
+     "h": 272,
+     "accent": "64748b"
+    },
+    {
+     "x": 0,
+     "y": 1078,
+     "w": 788,
+     "h": 256,
+     "accent": "f59e0b"
+    },
+    {
+     "x": 860,
+     "y": 1078,
+     "w": 328,
+     "h": 471,
+     "accent": "ec4899"
+    }
+   ]
+  }
+ },
+ {
+  "id": "engineering-review",
+  "title": "Engineering review",
+  "description": "Mechanical and electrical dependencies, acceptance checks and an inspection record.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Design brief",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "title": "LANKANAMEPLACEHOLDER",
+         "w": 570,
+         "body": "# LANKANAMEPLACEHOLDER\nThe new weather station board needs to fit the existing enclosure. Keep the lid, mounting posts and cable entry unchanged.\n\n**Review decision**  Can we build the first five units with this board revision?"
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Verification",
+      "accent": "22c55e",
+      "columns": [
+       [
+        {
+         "title": "Board fit",
+         "w": 235,
+         "track": {
+          "state": "planned"
+         },
+         "body": "## Requirements\n- [ ] All four holes align with the posts.\n- [ ] The lid closes without touching the board."
+        }
+       ],
+       [
+        {
+         "title": "Cable access",
+         "w": 235,
+         "track": {
+          "state": "planned"
+         },
+         "body": "## Acceptance criteria\n- [ ] The plug seats fully.\n- [ ] The cable clears the lid seal."
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Design dependencies",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "title": "Mechanical and electrical interfaces",
+         "w": 570,
+         "body": "```mermaid\nflowchart LR\n  Case[Enclosure dimensions] --> Board[PCB layout] --> Fit[Fit check]\n  %% lanka Case: planned\n  %% lanka Board: planned, blocked by #Case\n  %% lanka Fit: planned, blocked by #Board\n```\n\nConfirm the mounting pattern before releasing the board drawing."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Review record",
+      "accent": "f59e0b",
+      "columns": [
+       [
+        {
+         "title": "Prototype inspection",
+         "w": 510,
+         "body": "## Evidence\nLink the marked-up drawing, fit photos and inspection report here. Record the enclosure and PCB revisions with each result.\n\n## Decision\nPending inspection. Record who reviewed the assembly and which changes still need a follow-up."
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1208,
+   "h": 587,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 570,
+     "h": 170,
+     "kind": "note"
+    },
+    {
+     "x": 684,
+     "y": 14,
+     "w": 235,
+     "h": 162,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 959,
+     "y": 14,
+     "w": 235,
+     "h": 140,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 349,
+     "w": 570,
+     "h": 224,
+     "kind": "diagram"
+    },
+    {
+     "x": 684,
+     "y": 349,
+     "w": 510,
+     "h": 200,
+     "kind": "note"
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 598,
+     "h": 198,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 670,
+     "y": 0,
+     "w": 538,
+     "h": 190,
+     "accent": "22c55e"
+    },
+    {
+     "x": 0,
+     "y": 335,
+     "w": 598,
+     "h": 252,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 670,
+     "y": 335,
+     "w": 538,
+     "h": 228,
+     "accent": "f59e0b"
+    }
+   ]
+  }
+ },
+ {
+  "id": "decision-record",
+  "title": "Decision record",
+  "description": "One decision: its forces, the options as proposals to vote on, and the outcome.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Context",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "LANKANAMEPLACEHOLDER",
+         "body": "# LANKANAMEPLACEHOLDER\nExample: which database should the station sync service use for readings and station settings?\n\n| | |\n|---|---|\n| Status | Proposed |\n| Decide by | Friday |\n| Deciders | Platform lead, firmware lead |"
+        }
+       ],
+       [
+        {
+         "title": "Forces",
+         "body": "Today the service keeps one JSON file per station on disk. It works at 300 stations and will not at 10,000.\n\n- Must: survive a server restart without losing readings; answer \"last 24 hours of one station\" in under 200 ms\n- Should: run on what the two-person platform team already knows\n- Nice to have: cheap to keep two years of readings"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Options",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "title": "PostgreSQL with a time extension",
+         "track": {
+          "state": "planned"
+         },
+         "body": "One Postgres, readings in a table partitioned by month.\n\n**Good:** the team knows it; one system for readings and settings; plain SQL for reports\n\n**Bad:** we run backups and upgrades ourselves; the table needs care past a billion rows"
+        }
+       ],
+       [
+        {
+         "title": "A managed time-series database",
+         "track": {
+          "state": "not-planned"
+         },
+         "body": "A hosted store built for readings.\n\n**Good:** fast ranges, automatic downsampling, no servers to run\n\n**Bad:** nobody here knows its query language; settings still need a second database; about 400 euros a month"
+        }
+       ],
+       [
+        {
+         "title": "Do nothing",
+         "track": {
+          "state": "not-planned"
+         },
+         "body": "Keep a JSON file per station.\n\n**Good:** no migration, no cost\n\n**Bad:** a restart reads every file (6 minutes at 1,000 stations); two writers can corrupt one file"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Outcome",
+      "accent": "22c55e",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "Decision",
+         "body": "Each option is a proposal: vote with 👍 in its header.\n\nWe chose **PostgreSQL** because it meets both musts and the team can run it from day one. Votes: 4 for Postgres, 1 for the managed database, none for doing nothing.\n\nThen set the chosen option Planned and this record Accepted."
+        }
+       ],
+       [
+        {
+         "title": "Consequences",
+         "body": "- Easier: one database to learn, back up and query\n- Harder: we own upgrades and backups; plan a nightly restore test\n- Follow-ups: move the JSON files over; revisit if readings pass a billion rows"
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1008,
+   "h": 1166,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 420,
+     "h": 274,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 14,
+     "w": 300,
+     "h": 294,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 512,
+     "w": 300,
+     "h": 236,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 354,
+     "y": 512,
+     "w": 300,
+     "h": 214,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 694,
+     "y": 512,
+     "w": 300,
+     "h": 170,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 916,
+     "w": 420,
+     "h": 236,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 916,
+     "w": 300,
+     "h": 198,
+     "kind": "note"
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 788,
+     "h": 322,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 0,
+     "y": 498,
+     "w": 1008,
+     "h": 264,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 0,
+     "y": 902,
+     "w": 788,
+     "h": 264,
+     "accent": "22c55e"
+    }
+   ]
+  }
+ },
+ {
+  "id": "release-plan",
+  "title": "Release plan",
+  "description": "Dated milestones, the work as tracked notes, and the release-day checklist.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Release",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "LANKANAMEPLACEHOLDER",
+         "body": "# LANKANAMEPLACEHOLDER\nExample: station firmware 2.4. Every station keeps readings through a longer outage, and can still roll back if an update fails on a mountainside.\n\n| | |\n|---|---|\n| Release day | In three weeks, a Tuesday |\n| Release lead | Firmware lead |"
+        }
+       ],
+       [
+        {
+         "title": "Scope",
+         "body": "**In**\n- Store 72 hours of readings when offline (was 6)\n- Safer update: the old version stays until the new one has reported in\n\n**Out**\n- The new battery gauge (2.5)\n- Anything that changes the radio"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Dates",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "title": "Scope frozen",
+         "track": {
+          "state": "planned",
+          "due": "2000-01-01"
+         },
+         "body": "Nothing new goes in after this. A late request waits for 2.5."
+        },
+        {
+         "title": "Build",
+         "track": {
+          "state": "planned",
+          "start": "2000-01-01",
+          "due": "2000-01-14"
+         },
+         "body": "Firmware built and flashed on the 12 bench stations."
+        }
+       ],
+       [
+        {
+         "title": "Test and fix",
+         "track": {
+          "state": "planned",
+          "start": "2000-01-15",
+          "due": "2000-01-21"
+         },
+         "body": "A week on the roof test rig, with a power cut and an interrupted update. Done when none of the 12 loses a reading."
+        },
+        {
+         "title": "Release",
+         "track": {
+          "state": "planned",
+          "due": "2000-01-22"
+         },
+         "body": "Change the dates in the state menu (select a note, press S). The Overview page draws them on a timeline."
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Work",
+      "accent": "f59e0b",
+      "columns": [
+       [
+        {
+         "title": "Write the release notes",
+         "track": {
+          "state": "planned"
+         },
+         "body": "What changed for growers: \"Your station now keeps three days of readings if the signal drops.\""
+        },
+        {
+         "title": "Update the field manual",
+         "track": {
+          "state": "planned"
+         },
+         "body": "The installers' pages on offline behaviour and the update light."
+        },
+        {
+         "title": "Tell support and sales",
+         "track": {
+          "state": "planned"
+         },
+         "body": "A 10-line brief; the Tasks board shows this work by state."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Release day",
+      "accent": "22c55e",
+      "columns": [
+       [
+        {
+         "title": "Checklist",
+         "body": "- [ ] Signing key and the 2.3 image stored for rollback\n- [ ] Update tried on a bench station, with the power pulled halfway\n- [ ] Release notes and manual out\n- [ ] First 100 stations updated; watch check-ins for an hour"
+        },
+        {
+         "title": "Rollback",
+         "body": "If more than 2% of updated stations miss a check-in for an hour, the release lead stops the rollout.\n\n1. Pause the update server\n2. Tell updated stations to boot the 2.3 image they still hold"
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 788,
+   "h": 1528,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 420,
+     "h": 259,
+     "kind": "note"
+    },
+    {
+     "x": 474,
+     "y": 14,
+     "w": 300,
+     "h": 228,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 490,
+     "w": 300,
+     "h": 88,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 653,
+     "w": 300,
+     "h": 88,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 354,
+     "y": 490,
+     "w": 300,
+     "h": 132,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 354,
+     "y": 706,
+     "w": 300,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 982,
+     "w": 300,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 1172,
+     "w": 300,
+     "h": 88,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 14,
+     "y": 1335,
+     "w": 300,
+     "h": 88,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 414,
+     "y": 982,
+     "w": 300,
+     "h": 198,
+     "kind": "note"
+    },
+    {
+     "x": 414,
+     "y": 1330,
+     "w": 300,
+     "h": 184,
+     "kind": "note"
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 788,
+     "h": 287,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 0,
+     "y": 476,
+     "w": 668,
+     "h": 354,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 0,
+     "y": 968,
+     "w": 328,
+     "h": 469,
+     "accent": "f59e0b"
+    },
+    {
+     "x": 400,
+     "y": 968,
+     "w": 328,
+     "h": 560,
+     "accent": "22c55e"
+    }
+   ]
+  }
+ },
+ {
+  "id": "incident-review",
+  "title": "Incident review",
+  "description": "A blameless look back: what happened when, why, and tracked actions.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Summary",
+      "accent": "ef4444",
+      "columns": [
+       [
+        {
+         "w": 420,
+         "title": "LANKANAMEPLACEHOLDER",
+         "body": "# LANKANAMEPLACEHOLDER\nExample: a hardware fault. Batch 7 stations let water into the enclosure after the first hard frost, and 31 stopped reporting. Blameless: about the process, not the people.\n\n| | |\n|---|---|\n| Severity | 2: customers lost data, no one hurt |\n| Started | Day 0, 06:40 |\n| Resolved | Day 6, 16:00 |\n| Impact | 31 of 220 batch 7 stations; 5 growers without readings for up to 6 days |"
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Timeline",
+      "accent": "8b5cf6",
+      "columns": [
+       [
+        {
+         "w": 520,
+         "title": "What happened",
+         "body": "| When (UTC) | What happened |\n|---|---|\n| Day 0, 06:40 | Detected: 12 stations in one region stop reporting overnight |\n| Day 1, 11:00 | Cause suspected: a returned unit has water on the circuit board |\n| Day 2, 15:30 | Contained: batch 7 shipments stopped; growers told |\n| Day 6, 16:00 | Resolved: all affected stations swapped for ones with a new gasket |"
+        }
+       ]
+      ]
+     }
+    ],
+    [
+     {
+      "title": "Causes",
+      "accent": "f59e0b",
+      "columns": [
+       [
+        {
+         "title": "Root cause",
+         "body": "1. Why did stations fail? Water reached the board.\n2. Why? The gasket shrank at -5 °C and left a gap.\n3. Why? Batch 7 used a new rubber that was tested at 20 °C only.\n4. Why? The supplier change was approved without a cold test."
+        }
+       ],
+       [
+        {
+         "title": "What went well",
+         "body": "- Support spotted the pattern on day 0, from the map of silent stations\n- Growers got a swap within 3 days"
+        },
+        {
+         "title": "What went badly",
+         "body": "- Nobody owned the supplier change, so no one asked for a cold test\n- It took a day to learn which batch each station came from"
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Actions",
+      "accent": "22c55e",
+      "columns": [
+       [
+        {
+         "title": "Cold-test every material change",
+         "track": {
+          "state": "planned"
+         },
+         "body": "24 hours at -20 °C, then a water spray. Select a note and press S to give it an owner and a due date."
+        },
+        {
+         "title": "Alert on a silent cluster",
+         "track": {
+          "state": "planned"
+         },
+         "body": "Page the person on call when 5 stations in one region go quiet within an hour."
+        },
+        {
+         "title": "Record the batch on every station",
+         "track": {
+          "state": "planned"
+         },
+         "body": "Show it in the admin page, so a recall takes minutes and not a day."
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1068,
+   "h": 1069,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 420,
+     "h": 355,
+     "kind": "note"
+    },
+    {
+     "x": 534,
+     "y": 14,
+     "w": 520,
+     "h": 229,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 561,
+     "w": 300,
+     "h": 220,
+     "kind": "note"
+    },
+    {
+     "x": 354,
+     "y": 561,
+     "w": 300,
+     "h": 110,
+     "kind": "note"
+    },
+    {
+     "x": 354,
+     "y": 803,
+     "w": 300,
+     "h": 132,
+     "kind": "note"
+    },
+    {
+     "x": 754,
+     "y": 561,
+     "w": 300,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 754,
+     "y": 777,
+     "w": 300,
+     "h": 110,
+     "kind": "note",
+     "tracked": true
+    },
+    {
+     "x": 754,
+     "y": 967,
+     "w": 300,
+     "h": 88,
+     "kind": "note",
+     "tracked": true
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 448,
+     "h": 383,
+     "accent": "ef4444"
+    },
+    {
+     "x": 520,
+     "y": 0,
+     "w": 548,
+     "h": 257,
+     "accent": "8b5cf6"
+    },
+    {
+     "x": 0,
+     "y": 547,
+     "w": 668,
+     "h": 402,
+     "accent": "f59e0b"
+    },
+    {
+     "x": 740,
+     "y": 547,
+     "w": 328,
+     "h": 522,
+     "accent": "22c55e"
+    }
+   ]
+  }
+ }
+]

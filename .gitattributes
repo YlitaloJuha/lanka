@@ -1,0 +1,2 @@
+# Shell scripts run on every system, so every checkout keeps LF, Windows' too
+* text=auto eol=lf

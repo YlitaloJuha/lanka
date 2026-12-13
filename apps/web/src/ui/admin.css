@@ -1,0 +1,633 @@
+/* Admin and dashboard parts (ui/PageHeader, Tabs, Summary, Pill, DataTable) */
+
+/* Page header */
+
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.page-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.page-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.page-crumb a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.page-crumb a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-title-row h1,
+.page-title-row h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-h1);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.page-action {
+  display: flex;
+  gap: 8px;
+}
+
+.page-help {
+  margin-left: 4px;
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.page-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text);
+  line-height: 1.45;
+}
+
+.popover.admin-menu {
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 200px;
+  width: auto;
+  padding: 5px;
+}
+
+.admin-menu .menu-item.danger {
+  color: var(--danger);
+}
+
+/* Tabs with counts */
+
+.seg-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.seg-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.seg-tabs button:hover {
+  color: var(--fg);
+}
+
+.seg-tabs button.is-on {
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  color: var(--fg);
+}
+
+.seg-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Summaries (Summary.tsx): a hero number, its bar or meter, smaller facts */
+
+.sum {
+  container: sum / inline-size;
+  display: grid;
+  grid-template-columns: minmax(150px, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 32px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.sum-hero {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sum-value {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sum-label {
+  margin-top: 2px;
+  color: var(--fg-2);
+  font-size: var(--text);
+  font-weight: 500;
+}
+
+.sum-note {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.sum-body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+@container sum (max-width: 520px) {
+  .sum-hero,
+  .sum-body {
+    grid-column: 1 / -1;
+  }
+}
+
+.sum-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+}
+
+.sum-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sum-fact dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.sum-fact dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text);
+}
+
+.sum-fact dd b {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sum-fact dd .sum-warn {
+  color: var(--warning);
+}
+
+.sum-fact dd .sum-ok {
+  color: var(--success);
+}
+
+.sum-fact dd span {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.sum-split {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.sum-bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 12px;
+}
+
+.sum-bar > span:not(.sum-tip) {
+  min-width: 3px;
+  transition: opacity var(--motion-fast);
+}
+
+.sum-bar > span:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.sum-bar > span:nth-last-child(1 of :not(.sum-tip)) {
+  border-radius: 0 4px 4px 0;
+}
+
+.sum-bar > span:only-child,
+.sum-bar > span:first-child:nth-last-child(1 of :not(.sum-tip)) {
+  border-radius: 4px;
+}
+
+.sum-bar.has-on > span:not(.is-on, .sum-tip, .sum-rest) {
+  opacity: 0.35;
+}
+
+.sum-rest {
+  background: var(--chart-track);
+}
+
+.sum-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sum-tip b {
+  color: var(--fg);
+}
+
+.sum-tip small {
+  color: var(--muted);
+  font-size: var(--text-min);
+}
+
+.sum-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sum-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+}
+
+.sum-legend li i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.sum-legend li b {
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sum-legend li.is-zero {
+  color: var(--muted);
+}
+
+.sum-legend li.is-zero i {
+  opacity: 0.4;
+}
+
+.sum-legend li.is-on span {
+  color: var(--fg);
+}
+
+/* A summary's bar with its Details button beside it (SummaryDetails) */
+.sum-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sum-line > .sum-split {
+  flex: 1;
+  min-width: 0;
+}
+
+.sum-line > .sum-meter {
+  flex: 1;
+}
+
+.sum-more {
+  flex: none;
+  margin-left: auto;
+}
+
+.popover.sum-details {
+  right: 0;
+  gap: 12px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px 14px;
+}
+
+.sum-details h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.sum-details dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.sum-details dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sum-details dt {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--fg-2);
+  font-size: var(--text);
+}
+
+.sum-details dt > svg {
+  flex: none;
+  align-self: center;
+}
+
+.sum-details dt i {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.sum-details dt small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.sum-details dd {
+  margin: 0;
+  color: var(--fg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sum-details .is-zero dt,
+.sum-details .is-zero dd {
+  color: var(--muted);
+}
+
+.sum-details .is-zero dt i {
+  opacity: 0.4;
+}
+
+.sum-meter {
+  --meter: var(--accent-fill);
+  display: grid;
+  gap: 6px;
+}
+
+.sum-meter.is-warning {
+  --meter: var(--warning);
+}
+
+.sum-meter.is-danger {
+  --meter: var(--danger);
+}
+
+.sum-meter-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--meter) 18%, var(--chart-track));
+}
+
+.sum-meter-track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--meter);
+}
+
+.sum-meter-text {
+  color: var(--fg-2);
+  font-size: var(--text-small);
+}
+
+.sum-meter-text b {
+  color: var(--fg);
+}
+
+/* Pills */
+
+.lk-pill {
+  --tone: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  color: var(--tone);
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lk-pill.is-ok {
+  --tone: var(--success);
+}
+
+.lk-pill.is-warn {
+  --tone: var(--warning);
+}
+
+.lk-pill.is-error {
+  --tone: var(--danger);
+}
+
+.lk-pill.is-info,
+.lk-pill.is-running {
+  --tone: var(--accent);
+}
+
+.lk-pill.is-neutral {
+  color: var(--fg-2);
+}
+
+/* Data table */
+
+/* No scroll box of its own: it would clip the row menus (narrow screens drop the `wide` columns) */
+.dt-wrap {
+  min-width: 0;
+}
+
+.dt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text);
+}
+
+.dt th {
+  height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dt td {
+  height: 44px;
+  padding: var(--space-2) 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-2);
+  vertical-align: middle;
+}
+
+.dt tbody tr:hover,
+.dt tbody tr.is-selected {
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+}
+
+.dt .is-end {
+  text-align: right;
+}
+
+.dt .is-end .dt-th {
+  justify-content: flex-end;
+}
+
+.dt td.is-mono {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dt-sort:hover {
+  color: var(--fg);
+}
+
+.dt-sort-idle {
+  opacity: 0;
+}
+
+.dt-sort:hover .dt-sort-idle,
+.dt-sort:focus-visible .dt-sort-idle {
+  opacity: 0.5;
+}
+
+.dt-info {
+  display: inline-grid;
+  color: var(--muted);
+  cursor: help;
+}
+
+.dt .dt-check {
+  width: 36px;
+  padding-right: 0;
+}
+
+.dt .dt-check input {
+  accent-color: var(--accent);
+}
+
+.dt .dt-menu-col {
+  width: 44px;
+  padding: 0 6px;
+  text-align: right;
+}
+
+.popover.dt-row-menu {
+  right: 0;
+  left: auto;
+}
+
+.dt-empty {
+  padding: 28px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* A cell that opens its row's item */
+.dt-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dt-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}

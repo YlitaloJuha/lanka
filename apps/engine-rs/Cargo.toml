@@ -1,0 +1,60 @@
+[package]
+name = "lanka-engine"
+version = "1.0.0"
+description = "Lanka's engine in Rust: the desktop app's engine, bundled as its sidecar"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lanka-engine"
+path = "src/main.rs"
+
+[dependencies]
+aes-gcm = "0.10"
+axum = { version = "0.8", features = ["ws", "multipart"] }
+base64 = "0.23"
+ed25519-dalek = "3"
+http-body-util = "0.1"
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+libc = "0.2"
+flate2 = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+iana-time-zone = "0.1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+webp = { version = "0.3", default-features = false }
+avif-parse = "2"
+rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
+resvg = "0.50"
+regex = "1"
+url = "2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+notify = "9"
+rustls-platform-verifier = "0.7"
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+sha1 = "0.10"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+serde_json = { version = "1", features = ["preserve_order"] }
+subtle = "2"
+getrandom = "0.4"
+lanka-sync = { path = "../../crates/lanka-sync" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tower = { version = "0.5", features = ["util"] }
+uuid = { version = "1", features = ["v4"] }
+yrs = "0.28"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect", "__rustls-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs", "io-util", "io-std", "process"] }
+lopdf = { version = "0.48.0", default-features = false }
+toml_edit = "0.25"
+
+fancy-regex = "0.21.0"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }

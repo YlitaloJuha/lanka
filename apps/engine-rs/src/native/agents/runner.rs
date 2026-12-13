@@ -1,0 +1,862 @@
+//! Your own Lanka's Claude Code without a terminal (`agents/agent-runner.ts`): when something waits for it and no session is
+//! listening, one `claude -p` run picks it up through Lanka's tools and answers. Nothing runs between messages, so quiet
+//! time costs nothing. The prompt is fixed (`headless-prompt.txt`, the earlier engine's `HEADLESS_PROMPT`), goes in
+//! through stdin, and carries none of the person's words: those come from the tools, as for a listening session.
+//! `claude` is found as `findClaude` does.
+
+use super::chats::{LANKA_TOOLS_RULE, read_run};
+use super::claude::{claude_path, thinking_flags};
+use super::{Event, now_ms};
+use crate::native::Engine;
+use crate::native::text::{js_trim, slice16};
+use serde_json::{Map as JMap, Value, json};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt};
+use tokio::task::JoinHandle;
+
+pub const HEADLESS_PROMPT: &str = include_str!("headless-prompt.txt");
+/// What an unattended run never uses, even where the person allows it at their desk.
+const UNATTENDED_DENY: [&str; 7] = ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "AskUserQuestion", "EnterPlanMode"];
+const ASK_FIRST_TOOLS: [&str; 11] = [
+    "undo_agent_edit",
+    "delete_node",
+    "trash_canvas",
+    "create_canvas",
+    "duplicate_canvas",
+    "set_template",
+    "import_markdown",
+    "import_tracker",
+    "create_issue",
+    "start_branch",
+    "set_code_folder",
+];
+/// Messages sent together go in one run.
+const QUIET_MS: u64 = 300;
+const RUN_MS: u64 = 10 * 60_000;
+/// After Claude Code exits, how long something it started may keep its pipes open.
+const LEFT_OPEN_MS: u64 = 2000;
+/// After a usage limit with no reset time said, when to try again.
+const LIMIT_RETRY_MS: i64 = 15 * 60_000;
+const STEPS_MAX: usize = 60;
+const STEP_CHARS: usize = 200;
+const CHANGES_MAX: usize = 40;
+/// Lanka's MCP tool that answers this run's permission prompts.
+pub const PROMPT_TOOL: &str = "mcp__plugin_lanka_lanka__permission_prompt";
+
+/// What the runner keeps between runs.
+#[derive(Default)]
+pub struct Runner {
+    /// Tokens with a run going, and whether more arrived since it began.
+    running: Mutex<HashMap<String, bool>>,
+    soon: Mutex<HashMap<String, JoinHandle<()>>>,
+    failed: Mutex<HashSet<String>>,
+    /// Tokens on their usage limit, and when to try again.
+    limited: Mutex<HashMap<String, i64>>,
+    stopping: std::sync::atomic::AtomicBool,
+    stop: Arc<tokio::sync::Notify>,
+    going: Mutex<Vec<JoinHandle<()>>>,
+}
+
+/// Connect's permission rules, brought by each run (`--settings`): a file, since Windows quotes each argument of a .cmd.
+fn settings_file(dir: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(dir)?;
+    let file = dir.join("lanka-settings.json");
+    let ask: Vec<String> = ASK_FIRST_TOOLS.iter().map(|t| format!("{LANKA_TOOLS_RULE}__{t}")).collect();
+    std::fs::write(&file, json!({ "permissions": { "allow": [LANKA_TOOLS_RULE], "ask": ask } }).to_string())?;
+    Ok(file)
+}
+
+// --- A run's steps and changes, as its chat folds them ---
+
+fn lanka_prefix() -> String {
+    format!("{LANKA_TOOLS_RULE}__")
+}
+
+/// How a run picks work up and answers: not steps anyone needs to see.
+fn plumbing(name: &str) -> bool {
+    name == "ToolSearch"
+        || [
+            "wait_for_requests",
+            "list_requests",
+            "reply_to_request",
+            "permission_prompt",
+            "ring_key",
+            "ack_events",
+        ]
+        .iter()
+        .any(|t| name == format!("{}{t}", lanka_prefix()))
+}
+
+fn line_count(v: Option<&Value>) -> i64 {
+    match v.and_then(Value::as_str) {
+        Some(s) if !s.is_empty() => s.strip_suffix('\n').unwrap_or(s).split('\n').count() as i64,
+        _ => 0,
+    }
+}
+
+fn str_of(v: Option<&Value>) -> Option<String> {
+    let t = js_trim(v?.as_str()?);
+    (!t.is_empty()).then(|| t.to_string())
+}
+
+/// A path's last three parts: enough to know it, short enough for a line.
+fn short_path(p: &str) -> String {
+    let parts: Vec<&str> = p.split(['/', '\\']).filter(|s| !s.is_empty()).collect();
+    parts[parts.len().saturating_sub(3)..].join("/")
+}
+
+fn first_line(v: &str) -> String {
+    v.split('\n')
+        .map(|l| js_trim(l.trim_start_matches('#').trim_start()).to_string())
+        .find(|l| !l.is_empty())
+        .unwrap_or_else(|| v.to_string())
+}
+
+fn cut(v: &str) -> String {
+    if v.encode_utf16().count() > STEP_CHARS {
+        format!("{}…", slice16(v, STEP_CHARS - 1))
+    } else {
+        v.to_string()
+    }
+}
+
+/// Ids and titles anywhere in a tool's JSON answer (read_canvas's canvas and notes), to name what later steps touch.
+fn learn_titles(text: &str, titles: &mut HashMap<String, String>) {
+    let Ok(v) = serde_json::from_str::<Value>(text) else { return };
+    fn walk(x: &Value, depth: usize, titles: &mut HashMap<String, String>) {
+        if depth > 6 {
+            return;
+        }
+        match x {
+            Value::Array(a) => a.iter().for_each(|y| walk(y, depth + 1, titles)),
+            Value::Object(r) => {
+                if let (Some(id), Some(t)) = (r.get("id").and_then(Value::as_str), str_of(r.get("title"))) {
+                    titles.insert(id.to_string(), t);
+                }
+                r.values().for_each(|y| walk(y, depth + 1, titles));
+            }
+            _ => {}
+        }
+    }
+    walk(&v, 0, titles);
+}
+
+struct ToolUse {
+    name: String,
+    input: JMap<String, Value>,
+}
+
+/// The tool as people read it, and what it worked on.
+fn step_of(u: &ToolUse, titles: &HashMap<String, String>) -> JMap<String, Value> {
+    let i = &u.input;
+    let prefix = lanka_prefix();
+    let lanka = u.name.strip_prefix(&prefix);
+    let mcp = regex::Regex::new(r"^mcp__(.+?)__(.+)$")
+        .expect("regex")
+        .captures(&u.name)
+        .map(|c| format!("{}: {}", &c[1], &c[2]));
+    let tool = match (lanka, &mcp) {
+        (Some(l), _) => format!("Lanka: {l}"),
+        (None, Some(m)) => m.clone(),
+        _ => u.name.clone(),
+    };
+    let path = str_of(i.get("file_path")).or_else(|| str_of(i.get("notebook_path")));
+    let named = |id: Option<&Value>| id.and_then(Value::as_str).and_then(|i| titles.get(i).cloned());
+    let target = if let Some(p) = path {
+        Some(short_path(&p))
+    } else if lanka.is_some() {
+        str_of(i.get("title"))
+            .or_else(|| named(i.get("noteId")))
+            .or_else(|| i.get("text").and_then(Value::as_str).map(first_line))
+            .or_else(|| named(i.get("canvasId")))
+            .or_else(|| str_of(i.get("query")))
+    } else {
+        str_of(i.get("command"))
+            .map(|c| c.split('\n').next().unwrap_or("").to_string())
+            .or_else(|| str_of(i.get("pattern")))
+            .or_else(|| str_of(i.get("url")))
+            .or_else(|| str_of(i.get("query")))
+            .or_else(|| str_of(i.get("description")))
+    };
+    let mut o = JMap::new();
+    o.insert("tool".into(), json!(cut(&tool)));
+    if let Some(t) = target {
+        o.insert("target".into(), json!(cut(&t)));
+    }
+    o
+}
+
+/// What a tool that worked changed, if it changes notes or files.
+fn change_of(u: &ToolUse, step: &JMap<String, Value>) -> Option<(String, String, i64, i64)> {
+    let i = &u.input;
+    let name = step.get("target").and_then(Value::as_str).unwrap_or("A note").to_string();
+    let file = |a: i64, r: i64| Some(("file".to_string(), name.clone(), a, r));
+    let note = |a: i64, r: i64| Some(("note".to_string(), name.clone(), a, r));
+    let lanka = lanka_prefix();
+    match u.name.as_str() {
+        "Edit" => file(line_count(i.get("new_string")), line_count(i.get("old_string"))),
+        "MultiEdit" => {
+            let edits = i.get("edits").and_then(Value::as_array).cloned().unwrap_or_default();
+            file(
+                edits.iter().map(|e| line_count(e.get("new_string"))).sum(),
+                edits.iter().map(|e| line_count(e.get("old_string"))).sum(),
+            )
+        }
+        "Write" => file(line_count(i.get("content")), 0),
+        "NotebookEdit" => file(line_count(i.get("new_source")), 0),
+        n if n == format!("{lanka}add_note") => note(line_count(i.get("text")), 0),
+        n if n == format!("{lanka}edit_note") => {
+            let pairs = i.get("replace").and_then(Value::as_array).cloned().unwrap_or_default();
+            note(
+                pairs.iter().map(|p| line_count(p.get("new"))).sum::<i64>() + line_count(i.get("append")) + line_count(i.get("text")),
+                pairs.iter().map(|p| line_count(p.get("old"))).sum(),
+            )
+        }
+        _ => None,
+    }
+}
+
+fn content_of(line: &Value) -> Vec<Value> {
+    line.get("message")
+        .and_then(|m| m.get("content"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn result_text(c: Option<&Value>) -> String {
+    match c {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|p| p.get("text").and_then(Value::as_str).unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
+fn count(v: Option<&Value>) -> f64 {
+    v.and_then(Value::as_f64).filter(|n| n.is_finite() && *n >= 0.0).unwrap_or(0.0)
+}
+
+fn usage_of(u: Option<&Value>) -> (f64, f64) {
+    let g = |k: &str| count(u.and_then(|u| u.get(k)));
+    (
+        g("input_tokens") + g("cache_read_input_tokens") + g("cache_creation_input_tokens"),
+        g("output_tokens"),
+    )
+}
+
+fn num(n: f64) -> Value {
+    crate::native::canvas::format::jnum(n)
+}
+
+/// Claude Code's stream of JSON lines, read forgivingly: its last turn says how full the context was, its result what the
+/// run took, its tool calls the steps it took and what they changed. The run's facts, without the time.
+pub fn read_run_stream(text: &str) -> JMap<String, Value> {
+    let mut facts = JMap::new();
+    let mut uses: HashMap<String, ToolUse> = HashMap::new();
+    let mut steps: Vec<(String, JMap<String, Value>)> = vec![];
+    let mut titles: HashMap<String, String> = HashMap::new();
+    let mut changes: Vec<(String, String, i64, i64)> = vec![];
+    for raw in text.split('\n') {
+        if !raw.trim().starts_with('{') {
+            continue;
+        }
+        let Ok(line) = serde_json::from_str::<Value>(raw) else { continue };
+        match line.get("type").and_then(Value::as_str) {
+            Some("user") => {
+                for part in content_of(&line) {
+                    let (Some("tool_result"), Some(id)) = (part.get("type").and_then(Value::as_str), part.get("tool_use_id").and_then(Value::as_str)) else {
+                        continue;
+                    };
+                    let at = steps.iter().position(|s| s.0 == id);
+                    if part.get("is_error") == Some(&json!(true)) {
+                        if let Some(a) = at {
+                            steps[a].1.insert("failed".into(), json!(true));
+                        }
+                        continue;
+                    }
+                    learn_titles(&result_text(part.get("content")), &mut titles);
+                    let (Some(u), Some(a)) = (uses.get(id), at) else { continue };
+                    // What it read names itself in its answer
+                    if !steps[a].1.contains_key("target") {
+                        let failed = steps[a].1.contains_key("failed");
+                        let mut s = step_of(u, &titles);
+                        if failed {
+                            s.insert("failed".into(), json!(true));
+                        }
+                        steps[a].1 = s;
+                    }
+                    if let Some((kind, name, added, removed)) = change_of(u, &steps[a].1) {
+                        if let Some(same) = changes.iter_mut().find(|c| c.0 == kind && c.1 == name) {
+                            same.2 += added;
+                            same.3 += removed;
+                        } else if changes.len() < CHANGES_MAX {
+                            changes.push((kind, name, added, removed));
+                        }
+                    }
+                }
+            }
+            Some("assistant") => {
+                for part in content_of(&line) {
+                    let (Some("tool_use"), Some(id), Some(name)) = (
+                        part.get("type").and_then(Value::as_str),
+                        part.get("id").and_then(Value::as_str),
+                        part.get("name").and_then(Value::as_str),
+                    ) else {
+                        continue;
+                    };
+                    if plumbing(name) {
+                        continue;
+                    }
+                    let input = part.get("input").and_then(Value::as_object).cloned().unwrap_or_default();
+                    let u = ToolUse { name: name.to_string(), input };
+                    if steps.len() < STEPS_MAX {
+                        steps.push((id.to_string(), step_of(&u, &titles)));
+                    }
+                    uses.insert(id.to_string(), u);
+                }
+                let message = line.get("message");
+                let (read, _) = usage_of(message.and_then(|m| m.get("usage")));
+                if read > 0.0 {
+                    facts.insert("context".into(), num(read));
+                }
+                if let Some(m) = message.and_then(|m| m.get("model")).and_then(Value::as_str) {
+                    facts.insert("model".into(), json!(m));
+                }
+            }
+            Some("result") => {
+                let (read, wrote) = usage_of(line.get("usage"));
+                if read + wrote > 0.0 {
+                    facts.insert("tokens".into(), num(read + wrote));
+                }
+                if count(line.get("total_cost_usd")) > 0.0 {
+                    facts.insert("costUsd".into(), num(count(line.get("total_cost_usd"))));
+                }
+                let models = line.get("modelUsage").and_then(Value::as_object);
+                let own = facts.get("model").and_then(Value::as_str).and_then(|m| models?.get(m));
+                let size = match own {
+                    Some(m) => count(m.get("contextWindow")),
+                    None => models.map_or(0.0, |ms| ms.values().map(|m| count(m.get("contextWindow"))).fold(0.0, f64::max)),
+                };
+                if size > 0.0 {
+                    facts.insert("contextWindow".into(), num(size));
+                }
+            }
+            _ => {}
+        }
+    }
+    if !steps.is_empty() {
+        facts.insert("steps".into(), json!(steps.into_iter().map(|s| Value::Object(s.1)).collect::<Vec<_>>()));
+    }
+    if !changes.is_empty() {
+        facts.insert(
+            "changes".into(),
+            json!(
+                changes
+                    .into_iter()
+                    .map(|(k, n, a, r)| json!({ "kind": k, "name": n, "added": a, "removed": r }))
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+    facts
+}
+
+/// A time from the stream: its docs don't give the unit, so seconds and milliseconds both read right.
+fn time_of(v: Option<&Value>) -> Option<String> {
+    let n = count(v);
+    (n > 0.0).then(|| crate::native::git::iso_ms(if n < 1e12 { (n * 1000.0) as i64 } else { n as i64 }))
+}
+
+/// One line of the stream, for what it says while it runs: compaction beginning or ending.
+pub fn compacting_in(raw: &str) -> Option<bool> {
+    if !raw.trim().starts_with('{') {
+        return None;
+    }
+    let line: Value = serde_json::from_str(raw).ok()?;
+    if line.get("type").and_then(Value::as_str) != Some("system") {
+        return None;
+    }
+    match line.get("subtype").and_then(Value::as_str) {
+        Some("compact_boundary") => Some(false),
+        Some("status") => Some(line.get("status").and_then(Value::as_str) == Some("compacting")),
+        _ => None,
+    }
+}
+
+/// The stream, for whether the run stopped on a usage limit: `Some(resetsAt)` (None inside: no time said).
+pub fn limit_in(text: &str) -> Option<Option<String>> {
+    let mut limit: Option<Option<String>> = None;
+    for raw in text.split('\n') {
+        if !raw.trim().starts_with('{') {
+            continue;
+        }
+        let Ok(line) = serde_json::from_str::<Value>(raw) else { continue };
+        let t = line.get("type").and_then(Value::as_str);
+        let info = line.get("rate_limit_info");
+        let status = info.and_then(|i| i.get("status")).and_then(Value::as_str);
+        if t == Some("rate_limit_event") && status == Some("rejected") {
+            let resets = time_of(info.and_then(|i| i.get("resetsAt")));
+            limit = Some(resets.or_else(|| limit.clone().flatten()));
+        } else if t == Some("rate_limit_event") && status == Some("allowed") {
+            limit = None;
+        } else if (t == Some("assistant")
+            && (line.get("error") == Some(&json!("rate_limit")) || line.get("message").and_then(|m| m.get("error")) == Some(&json!("rate_limit"))))
+            || (t == Some("result") && line.get("api_error_status") == Some(&json!(429)))
+        {
+            limit.get_or_insert(None);
+        }
+    }
+    limit
+}
+
+/// A run's result: its exit code, what it said on stderr, its facts and a usage limit.
+pub struct Ran {
+    pub code: i32,
+    pub message: Option<String>,
+    pub facts: Option<JMap<String, Value>>,
+    pub limit: Option<Option<String>>,
+}
+
+/// One run of `claude` with Node on the PATH for an npm-installed one, tool calls that may wait as long as the
+/// run (an approval waits for its person), and a mark that tells the plugin's hooks it is Lanka's own run.
+async fn run_headless(
+    claude: &Path,
+    args: &[String],
+    input: &str,
+    dir: &Path,
+    compacting: impl Fn(bool) + Send + Sync + 'static,
+    stop: Arc<tokio::sync::Notify>,
+) -> Ran {
+    let _ = std::fs::create_dir_all(dir);
+    let mut cmd = tokio::process::Command::new(claude);
+    cmd.args(args)
+        .current_dir(dir)
+        .env("PATH", claude_path(claude, std::env::var("PATH").ok().as_deref()))
+        .env("MCP_TOOL_TIMEOUT", RUN_MS.to_string())
+        .env("LANKA_UNATTENDED", "1")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    #[cfg(unix)]
+    cmd.process_group(0);
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            return Ran {
+                code: 1,
+                message: Some(e.to_string()),
+                facts: None,
+                limit: None,
+            };
+        }
+    };
+    let job = RunJob::around(&child);
+    let out = Arc::new(Mutex::new(String::new()));
+    let errors = Arc::new(Mutex::new(String::new()));
+    let stdout = child.stdout.take().expect("stdout");
+    let stderr = child.stderr.take().expect("stderr");
+    let (o2, e2) = (out.clone(), errors.clone());
+    let read_out = tokio::spawn(async move {
+        let mut lines = tokio::io::BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Some(on) = compacting_in(&line) {
+                compacting(on);
+            }
+            let mut o = o2.lock().expect("out");
+            o.push_str(&line);
+            o.push('\n');
+            if o.len() > 400_000 {
+                let cut = o.len() - 400_000;
+                let at = (cut..o.len()).find(|i| o.is_char_boundary(*i)).unwrap_or(o.len());
+                o.drain(..at);
+            }
+        }
+    });
+    let read_err = tokio::spawn(async move {
+        let mut s = stderr;
+        let mut buf = vec![];
+        let _ = s.read_to_end(&mut buf).await;
+        let text = String::from_utf8_lossy(&buf).into_owned();
+        let tail: Vec<char> = text.chars().collect();
+        *e2.lock().expect("err") = tail[tail.len().saturating_sub(400)..].iter().collect();
+    });
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes()).await;
+        let _ = stdin.shutdown().await;
+    }
+    let code = tokio::select! {
+        r = child.wait() => r.ok().and_then(|s| s.code()).unwrap_or(1),
+        () = tokio::time::sleep(Duration::from_millis(RUN_MS)) => { end_run(&mut child, &job).await; 1 }
+        () = stop.notified() => { end_run(&mut child, &job).await; 1 }
+    };
+    let _ = tokio::time::timeout(Duration::from_millis(LEFT_OPEN_MS), async {
+        let _ = read_out.await;
+        let _ = read_err.await;
+    })
+    .await;
+    let text = out.lock().expect("out").clone();
+    let facts = read_run_stream(&text);
+    let limit = limit_in(&text);
+    let message = errors.lock().expect("err").trim().to_string();
+    Ran {
+        code,
+        message: (!message.is_empty()).then_some(message),
+        facts: (!facts.is_empty()).then_some(facts),
+        limit,
+    }
+}
+
+/// Ends a run with everything it started (its MCP servers, `Lanka --mcp`): asked first, then forced.
+async fn end_run(child: &mut tokio::process::Child, job: &RunJob) {
+    job.end();
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        let group = pid as i32;
+        unsafe { libc::killpg(group, libc::SIGTERM) };
+        let _ = tokio::time::timeout(Duration::from_secs(1), child.wait()).await;
+        unsafe { libc::killpg(group, libc::SIGKILL) };
+    }
+    let _ = child.kill().await;
+}
+
+/// A Windows run's job object: ending the run or closing it kills the run and everything it started (unix uses a process group).
+#[cfg(not(windows))]
+struct RunJob;
+
+#[cfg(not(windows))]
+impl RunJob {
+    fn around(_: &tokio::process::Child) -> RunJob {
+        RunJob
+    }
+
+    fn end(&self) {}
+}
+
+#[cfg(windows)]
+struct RunJob(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+unsafe impl Send for RunJob {}
+#[cfg(windows)]
+unsafe impl Sync for RunJob {}
+
+#[cfg(windows)]
+impl RunJob {
+    fn around(child: &tokio::process::Child) -> RunJob {
+        use windows_sys::Win32::System::JobObjects::*;
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if !job.is_null() {
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                SetInformationJobObject(
+                    job,
+                    JobObjectExtendedLimitInformation,
+                    &info as *const _ as *const _,
+                    std::mem::size_of_val(&info) as u32,
+                );
+                if let Some(h) = child.raw_handle() {
+                    AssignProcessToJobObject(job, h as _);
+                }
+            }
+            RunJob(job)
+        }
+    }
+
+    fn end(&self) {
+        if !self.0.is_null() {
+            unsafe { windows_sys::Win32::System::JobObjects::TerminateJobObject(self.0, 1) };
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for RunJob {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+        }
+    }
+}
+
+impl Engine {
+    /// The token's person's own Claude Code token (made by Connect), if it still works.
+    fn runner_agent_of(&self, token_id: &str) -> bool {
+        crate::native::tokens::list(&self.db.lock().expect("db"), &self.person_id())
+            .iter()
+            .any(|t| t["id"] == json!(token_id) && t["local"] == json!(true))
+    }
+
+    /// Something may wait for this token.
+    pub fn runner_poke(self: &Arc<Self>, token_id: &str) {
+        let r = &self.agents_around.runner;
+        if r.stopping.load(std::sync::atomic::Ordering::SeqCst) || !self.runner_agent_of(token_id) {
+            return;
+        }
+        {
+            let mut running = r.running.lock().expect("running");
+            if let Some(more) = running.get_mut(token_id) {
+                *more = true;
+                return;
+            }
+        }
+        let (e, t) = (self.clone(), token_id.to_string());
+        let handle = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(QUIET_MS)).await;
+            let run = tokio::spawn({
+                let (e, t) = (e.clone(), t.clone());
+                async move { e.runner_go(&t).await }
+            });
+            e.agents_around.runner.going.lock().expect("going").push(run);
+        });
+        if let Some(old) = r.soon.lock().expect("soon").insert(token_id.to_string(), handle) {
+            old.abort();
+        }
+    }
+
+    /// Once every run started so far has wrapped up (tests wait on it instead of a time).
+    pub async fn runner_settled(&self) {
+        loop {
+            let run = self.agents_around.runner.going.lock().expect("going").pop();
+            match run {
+                Some(h) => {
+                    let _ = h.await;
+                }
+                None => return,
+            }
+        }
+    }
+
+    async fn runner_go(self: &Arc<Self>, token_id: &str) {
+        let r = &self.agents_around.runner;
+        r.soon.lock().expect("soon").remove(token_id);
+        if r.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        let claude = self.claude_find();
+        let Some(claude) = claude.filter(|_| self.runner_agent_of(token_id) && self.claude_here() && !self.agent_listening(token_id)) else {
+            return;
+        };
+        if r.running.lock().expect("running").contains_key(token_id) {
+            return;
+        }
+        if now_ms() < r.limited.lock().expect("limited").get(token_id).copied().unwrap_or(0) {
+            return;
+        }
+        r.limited.lock().expect("limited").remove(token_id);
+        r.running.lock().expect("running").insert(token_id.to_string(), false);
+        let started = now_ms();
+        let started_iso = crate::native::git::iso_ms(started);
+        let result = if self.new_asks(token_id) > 0 {
+            let dir = self.claude_agent_dir();
+            let folders: Vec<String> = self
+                .code_folders_of()
+                .into_iter()
+                .filter_map(|f| f["folder"].as_str().map(str::to_string))
+                .flat_map(|f| ["--add-dir".to_string(), f])
+                .collect();
+            let (model, effort) = self.agent_thinking();
+            let mut args: Vec<String> = [
+                "-p",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--permission-mode",
+                "default",
+                "--settings",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+            match settings_file(&dir) {
+                Ok(f) => args.push(f.to_string_lossy().into_owned()),
+                Err(e) => {
+                    r.running.lock().expect("running").remove(token_id);
+                    eprintln!("Lanka: no settings file for a headless run: {e}");
+                    return;
+                }
+            }
+            args.extend(folders);
+            args.extend([
+                "--disallowedTools".to_string(),
+                UNATTENDED_DENY.join(","),
+                "--permission-prompt-tool".to_string(),
+                PROMPT_TOOL.to_string(),
+            ]);
+            args.extend(thinking_flags(&model, &effort));
+            let (t, en) = (token_id.to_string(), self.clone());
+            run_headless(
+                &claude,
+                &args,
+                HEADLESS_PROMPT,
+                &dir,
+                move |on| {
+                    super::attention::set_compacting_token(&t, on);
+                    en.to_me("asks", &json!({}));
+                },
+                r.stop.clone(),
+            )
+            .await
+        } else {
+            r.running.lock().expect("running").remove(token_id);
+            return;
+        };
+        let more = r.running.lock().expect("running").remove(token_id).unwrap_or(false);
+        // Lanka is quitting: what the run picked up waits for the next start
+        if r.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+            self.comments_unpick(token_id);
+            self.chat_unpick(token_id);
+            return;
+        }
+        let mut facts = JMap::new();
+        facts.insert("ms".into(), json!(now_ms() - started));
+        facts.extend(result.facts.clone().unwrap_or_default());
+        if let Some(run) = read_run(&Value::Object(facts)) {
+            self.chat_note_run(token_id, &started_iso, &run);
+        }
+        // Whatever it picked up and left unanswered waits again, a clean end too: its own text reaches nobody
+        self.comments_unpick(token_id);
+        self.chat_unpick(token_id);
+        super::attention::set_compacting_token(token_id, false);
+        if let Some(resets) = result.limit {
+            let at = resets
+                .as_deref()
+                .and_then(crate::native::canvas::format::js_date_ms)
+                .unwrap_or(now_ms() + LIMIT_RETRY_MS);
+            r.limited.lock().expect("limited").insert(token_id.to_string(), at);
+            let (e, t) = (self.clone(), token_id.to_string());
+            let wake = (at - now_ms() + 2000).max(1000) as u64;
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(wake)).await;
+                e.runner_poke(&t);
+            });
+            self.comments_unpick(token_id);
+            self.chat_unpick(token_id);
+            super::attention::raise_limit(token_id, resets.as_deref());
+            self.to_me("asks", &json!({}));
+            return;
+        }
+        let left = self.new_asks(token_id);
+        // It ended with its work untouched: say so, and try again on the next message
+        if left > 0 && !more {
+            r.failed.lock().expect("failed").insert(token_id.to_string());
+            let why = result.message.unwrap_or_else(|| {
+                if result.code == 0 {
+                    "Claude Code ended without answering in Lanka".to_string()
+                } else {
+                    format!("Claude Code ended with code {} and didn't pick the work up", result.code)
+                }
+            });
+            eprintln!("Lanka: A headless Claude Code run left its work untouched: {why}");
+        } else {
+            r.failed.lock().expect("failed").remove(token_id);
+        }
+        self.to_me("asks", &json!({}));
+        if more && left > 0 {
+            self.runner_poke(token_id);
+        }
+    }
+
+    /// A run of Lanka's own is at work on this token.
+    pub fn runner_running(&self, token_id: &str) -> bool {
+        self.agents_around.runner.running.lock().expect("running").contains_key(token_id)
+    }
+
+    /// Lanka can answer on this token by itself.
+    pub fn runner_ready(&self, token_id: &str) -> bool {
+        self.runner_agent_of(token_id) && self.claude_here() && self.claude_find().is_some()
+    }
+
+    pub fn runner_troubled(&self, token_id: &str) -> bool {
+        self.agents_around.runner.failed.lock().expect("failed").contains(token_id)
+    }
+
+    pub fn runner_stop(&self) {
+        let r = &self.agents_around.runner;
+        r.stopping.store(true, std::sync::atomic::Ordering::SeqCst);
+        r.stop.notify_waiters();
+        for (_, h) in r.soon.lock().expect("soon").drain() {
+            h.abort();
+        }
+    }
+
+    /// Starts listening for what wakes the runner: a message to an agent, an ask on a comment.
+    pub fn start_agents(self: &Arc<Self>) {
+        // After an update: the plugin Connect wrote here follows this Lanka's
+        let me = self.clone();
+        tokio::task::spawn_blocking(move || {
+            me.refresh_local_plugin();
+            me.upgrade_cli_entries();
+        });
+        let mut events = self.agents_around.subscribe();
+        let me = Arc::downgrade(self);
+        tokio::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(Event::Pending(token)) => {
+                        let Some(e) = me.upgrade() else { return };
+                        e.runner_poke(&token);
+                    }
+                    Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                }
+            }
+        });
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn alive(pid: i32) -> bool {
+        unsafe { libc::kill(pid, 0) == 0 }
+    }
+
+    #[test]
+    fn unattended_runs_ask_before_saving_a_code_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let rules: Value = serde_json::from_str(&std::fs::read_to_string(settings_file(dir.path()).unwrap()).unwrap()).unwrap();
+        assert_eq!(rules["permissions"]["allow"], json!([LANKA_TOOLS_RULE]));
+        let ask = rules["permissions"]["ask"].as_array().unwrap();
+        for t in ["undo_agent_edit", "delete_node", "start_branch", "set_code_folder"] {
+            assert!(ask.contains(&json!(format!("{LANKA_TOOLS_RULE}__{t}"))), "{t}");
+        }
+    }
+
+    #[tokio::test]
+    async fn stopping_ends_a_run_and_everything_it_started() {
+        let dir = tempfile::tempdir().unwrap();
+        let pids = dir.path().join("pids");
+        let stub = dir.path().join("claude");
+        std::fs::write(&stub, format!("#!/bin/sh\nsleep 60 &\necho $$ $! > {}\nwait\n", pids.display())).unwrap();
+        std::fs::set_permissions(&stub, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let stop = Arc::new(tokio::sync::Notify::new());
+        let (s2, d2, st) = (stub.clone(), dir.path().to_path_buf(), stop.clone());
+        let run = tokio::spawn(async move { run_headless(&s2, &[], "", &d2, |_| {}, st).await });
+        let mut seen = vec![];
+        for _ in 0..100 {
+            if let Ok(t) = std::fs::read_to_string(&pids) {
+                seen = t.split_whitespace().filter_map(|p| p.parse::<i32>().ok()).collect();
+                if seen.len() == 2 {
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(seen.len(), 2, "the stub started");
+        stop.notify_waiters();
+        tokio::time::timeout(Duration::from_secs(10), run).await.unwrap().unwrap();
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!alive(seen[0]), "claude is gone");
+        assert!(!alive(seen[1]), "what claude started is gone");
+    }
+}

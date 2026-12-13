@@ -1,0 +1,77 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "react",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/preserve-manual-memoization": "off",
+    "no-control-regex": "off",
+    "unicorn/no-useless-spread": "off"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "apps/web/public/**",
+    "apps/host-rs/assets/admin/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "apps/web/**"
+      ],
+      "rules": {
+        "react-hooks/rules-of-hooks": "error",
+        "react-hooks/exhaustive-deps": "warn",
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "confirm",
+            "message": "Use askConfirm (ui/confirm.tsx): the browser pane dismisses confirm()."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "window",
+            "property": "confirm",
+            "message": "Use askConfirm (ui/confirm.tsx): the browser pane dismisses confirm()."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/**",
+        "scripts/**",
+        "e2e/**"
+      ],
+      "rules": {
+        "react-hooks/rules-of-hooks": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/markdown/DiagramPopover.tsx"
+      ],
+      "rules": {
+        "react/jsx-key": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/ui/confirm.tsx"
+      ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    }
+  ]
+}

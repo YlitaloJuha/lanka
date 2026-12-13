@@ -1,0 +1,47 @@
+/* My tasks (MyTasks.tsx): Features-style rows (.ft-*) with a tick circle and an Undo strip */
+
+.mt-tick {
+  flex: none;
+  color: var(--muted);
+}
+
+.mt-tick:hover:not(:disabled) {
+  color: var(--state-done);
+}
+
+.mt-item.is-done .mt-tick {
+  color: var(--state-done);
+}
+
+.mt-item.is-done .ft-text b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.mt-item .lucide-circle-dot {
+  color: var(--state-progress);
+}
+
+.mt-error {
+  margin: 0 10px 6px;
+}
+
+.mt-undo {
+  margin: 0 8px 8px;
+}
+
+.mt-undo .btn {
+  gap: 4px;
+}
+
+/* The group's class is built at run time: `mt-${group}` */
+.mt-late h3 {
+  color: var(--state-late);
+}
+
+/* A row's detail popover holds its button: the button fills it */
+.mt-tip {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}

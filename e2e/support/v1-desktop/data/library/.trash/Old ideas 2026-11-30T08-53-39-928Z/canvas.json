@@ -1,0 +1,39 @@
+{
+  "blocks": [
+    {
+      "content": "text/N1.md",
+      "createdAt": "2026-11-01T10:00:00Z",
+      "h": 0,
+      "id": "N1",
+      "markdownMode": "auto",
+      "pinnedToFront": false,
+      "style": {
+        "hideHeader": false,
+        "isCollapsed": false,
+        "isLocked": false
+      },
+      "text": {
+        "title": "Scratch"
+      },
+      "type": "smartNode",
+      "updatedAt": "2026-11-01T10:00:00Z",
+      "w": 480,
+      "x": 0,
+      "y": 0,
+      "z": 1
+    }
+  ],
+  "createdAt": "2026-11-01T10:00:00Z",
+  "format": 1,
+  "groups": [],
+  "id": "C-OLD",
+  "isPinned": false,
+  "overrides": {},
+  "title": "Old ideas",
+  "updatedAt": "2026-11-01T10:00:00Z",
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  }
+}

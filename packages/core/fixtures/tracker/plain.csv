@@ -1,0 +1,3 @@
+Ticket;Name;Notes;State;Who;Tags;Effort;Deadline
+T-1;Write the guide;"<p>First <b>draft</b></p><ul><li>intro</li><li>setup</li></ul>";Open;Ann Admin;docs;2;2026-12-01
+T-2;Review the guide;;Doing;Unknown Person;docs, review;1,5;

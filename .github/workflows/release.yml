@@ -1,0 +1,194 @@
+name: Release
+
+# A pushed v<version> tag (scripts/release.ts makes one): check it, build the Tauri desktop app (apps/desktop-rs) for Mac and
+# Windows, then publish a GitHub release with its changelog notes and every file, latest.json among them: installed apps
+# update from it (once the repository is public).
+#
+# Its updates are signed with the owner's minisign key (`tauri signer generate`), from these:
+#   TAURI_SIGNING_PRIVATE_KEY           secret: the private key's text
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  secret: its password
+#   LANKA_UPDATER_PUBKEY                variable: the public key's text, built into the app
+# The Mac app is signed and notarized with the owner's Developer ID, from these repository secrets; without MAC_CSC_LINK it
+# is ad-hoc signed.
+#   MAC_CSC_LINK            the Developer ID Application certificate and key, a .p12 in base64 (base64 -i cert.p12)
+#   MAC_CSC_KEY_PASSWORD    the .p12's password
+#   Notarization, either an App Store Connect API key (preferred):
+#     APPLE_API_KEY         the .p8 key's text
+#     APPLE_API_KEY_ID      its key ID
+#     APPLE_API_ISSUER      its issuer ID
+#   or an Apple ID:
+#     APPLE_ID              the Apple ID's email
+#     APPLE_APP_SPECIFIC_PASSWORD  an app-specific password for it
+#     APPLE_TEAM_ID         the team ID
+# Windows stays unsigned for now (NSIS).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Versions match the tag
+        run: node scripts/release.ts --check "${GITHUB_REF_NAME#v}"
+      # The Rust crates (apps/engine-rs, apps/host-rs, apps/desktop-rs): the toolchain rust-toolchain.toml pins, and its build cache;
+      # the Tauri app builds on Linux's WebKitGTK
+      - run: rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  # The browser tests, beside check (as in ci.yml): on the Rust engine and host
+  e2e:
+    # Two halves side by side: one runner took about 40 of its 45 minutes, so a retry or two ran it out of time
+    name: e2e (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Rust engine and host: the toolchain rust-toolchain.toml pins, and its build cache
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test --shard=${{ matrix.shard }}/2
+
+  # The Tauri app: the Rust engine bundled for this platform, then `tauri build`
+  desktop-rs:
+    needs: [check, e2e]
+    strategy:
+      matrix:
+        include:
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-latest
+            target: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # Tauri's names for the owner's secrets; none set: unsigned, and the app never updates itself
+      - name: Signing, when the secrets are set
+        shell: bash
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          LANKA_UPDATER_PUBKEY: ${{ vars.LANKA_UPDATER_PUBKEY }}
+        run: |
+          put() { { echo "$1<<LANKA_EOF"; printf '%s\n' "$2"; echo "LANKA_EOF"; } >> "$GITHUB_ENV"; }
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$LANKA_UPDATER_PUBKEY" ]; then
+            put TAURI_SIGNING_PRIVATE_KEY "$TAURI_SIGNING_PRIVATE_KEY"
+            put TAURI_SIGNING_PRIVATE_KEY_PASSWORD "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+            put LANKA_UPDATER_PUBKEY "$LANKA_UPDATER_PUBKEY"
+          else
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY or LANKA_UPDATER_PUBKEY: the app won't update itself"
+          fi
+          if [ "$RUNNER_OS" != "macOS" ]; then exit 0; fi
+          if [ -z "$MAC_CSC_LINK" ]; then
+            echo "::warning::No MAC_CSC_LINK: the Mac app is ad-hoc signed and not notarized"
+            exit 0
+          fi
+          put APPLE_CERTIFICATE "$MAC_CSC_LINK"
+          put APPLE_CERTIFICATE_PASSWORD "$MAC_CSC_KEY_PASSWORD"
+          if [ -n "$APPLE_API_KEY" ]; then
+            printf '%s\n' "$APPLE_API_KEY" > "$RUNNER_TEMP/apple-api-key.p8"
+            put APPLE_API_KEY_PATH "$RUNNER_TEMP/apple-api-key.p8"
+            put APPLE_API_KEY "$APPLE_API_KEY_ID"
+            put APPLE_API_ISSUER "$APPLE_API_ISSUER"
+          elif [ -n "$APPLE_ID" ]; then
+            put APPLE_ID "$APPLE_ID"
+            put APPLE_PASSWORD "$APPLE_APP_SPECIFIC_PASSWORD"
+            put APPLE_TEAM_ID "$APPLE_TEAM_ID"
+          fi
+      # The DMG without Finder's window layout (CI), as a runner can't script Finder
+      - run: node scripts/desktop-rs.ts build
+        env:
+          CI: 'true'
+      - name: Release files
+        shell: bash
+        run: |
+          mkdir out
+          v="${GITHUB_REF_NAME#v}"
+          b=target/release/bundle
+          cp $b/dmg/*.dmg out/ 2>/dev/null || true
+          [ -f $b/macos/Lanka.app.tar.gz ] && cp $b/macos/Lanka.app.tar.gz "out/Lanka_${v}_aarch64.app.tar.gz"
+          [ -f $b/macos/Lanka.app.tar.gz.sig ] && cp $b/macos/Lanka.app.tar.gz.sig "out/Lanka_${v}_aarch64.app.tar.gz.sig"
+          cp $b/nsis/*-setup.exe $b/nsis/*-setup.exe.sig out/ 2>/dev/null || true
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.target }}
+          path: out/*
+          retention-days: 7
+
+  # Last, so a published release always has every file it names
+  publish:
+    needs: [desktop-rs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: out
+      - name: Notes from the changelog
+        run: node scripts/release.ts --notes "${GITHUB_REF_NAME#v}" > notes.md
+      # The Tauri app's update manifest, from its signed files (none: unsigned)
+      - name: latest.json
+        run: node scripts/latest-json.ts out "${GITHUB_REF_NAME#v}" > out/latest.json || rm -f out/latest.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Lanka ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag out/*

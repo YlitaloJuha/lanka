@@ -1,0 +1,267 @@
+/* Git chips in notes (ui/RepoChip.tsx) */
+
+.lk-repo-chip {
+  --rc: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--rc) 30%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--rc) 7%, transparent);
+  color: var(--fg);
+  font-size: 0.92em;
+  line-height: 1.55;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+:is(.md, .lk-live) a.lk-repo-chip {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.lk-repo-chip:hover {
+  border-color: var(--rc);
+  background: color-mix(in srgb, var(--rc) 13%, transparent);
+}
+
+.lk-repo-chip.is-merged {
+  --rc: var(--syntax);
+}
+
+.lk-repo-chip.is-closed,
+.lk-repo-chip.is-draft {
+  --rc: var(--muted);
+}
+
+.lk-repo-chip.is-failure {
+  --rc: var(--danger);
+}
+
+.lk-repo-chip.is-success {
+  --rc: var(--success);
+}
+
+.lk-repo-chip .rc-kind {
+  flex: none;
+  color: var(--rc);
+}
+
+.lk-repo-chip .rc-label {
+  flex: none;
+  color: var(--fg-2);
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.lk-repo-chip .rc-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lk-repo-chip .rc-state {
+  flex: none;
+  color: var(--rc);
+  font-size: 0.88em;
+  font-weight: 500;
+}
+
+.rc-ci {
+  flex: none;
+}
+
+.rc-ci.is-success {
+  color: var(--success);
+}
+
+.rc-ci.is-failure {
+  color: var(--danger);
+}
+
+.rc-ci.is-pending {
+  color: var(--accent);
+}
+
+/* Items and the code (ui/StateBadge.tsx): an item's pull request, and what is out of step */
+.lk-code-badge {
+  flex: none;
+  font-size: var(--text-min);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.lk-drift {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--warning);
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lk-drift svg {
+  flex: none;
+}
+
+.lk-drift-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An item's priority, blocked sign, children's progress, labels and estimate (StateBadge.tsx) */
+.lk-priority {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  vertical-align: -2px;
+  color: var(--muted);
+}
+
+.lk-priority:is(.is-very-high, .is-high) {
+  color: var(--danger);
+}
+
+.lk-priority:is(.is-low, .is-very-low) {
+  color: var(--info);
+}
+
+.lk-blocked,
+.lk-progress,
+.lk-estimate {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--text-min);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lk-blocked {
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 999px;
+  color: var(--danger);
+}
+
+.lk-progress,
+.lk-estimate {
+  color: var(--fg-2);
+}
+
+.lk-progress.is-done {
+  color: var(--state-done);
+}
+
+.lk-estimate {
+  font-family: var(--mono);
+  font-weight: 400;
+}
+
+.lk-labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lk-label {
+  display: inline-block;
+  max-width: 120px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--fg-2);
+  font-size: var(--text-min);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The highlighter on an item (StateBadge.tsx MarkChips): a swatch and the colour's name */
+.lk-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lk-mark-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-min);
+  line-height: 16px;
+}
+
+.lk-mark-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+}
+
+.lk-mark-swatch.is-yellow { background: var(--marker-yellow); }
+.lk-mark-swatch.is-green { background: var(--marker-green); }
+.lk-mark-swatch.is-pink { background: var(--marker-pink); }
+.lk-mark-swatch.is-blue { background: var(--marker-blue); }
+
+/* An item's milestone (StateBadge.tsx MilestoneChips): dashed when it comes from a parent */
+.lk-milestone {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 140px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg-2);
+  font-size: var(--text-min);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lk-milestone svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.lk-milestone.is-via {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.lk-milestone.is-closed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.lk-milestone.is-unknown {
+  border-color: color-mix(in srgb, var(--warning) 50%, transparent);
+}
+
+/* "Blocked by …": the first blocker's name, cut short when long (all of them in the title) */
+.lk-blocked {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.lk-blocked-by {
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

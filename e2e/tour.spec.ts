@@ -1,0 +1,126 @@
+// The interface tour: offered once to a new person; each stop outlines its part and opens its panel tab or menu; ← → and
+// Esc; a reload resumes; the AI stop opens the Assistant, says what an agent can do and offers Connect AI; Done puts
+// the panel back as it was; Help starts it again; its last stop is Settings.
+
+import { expect, test, type Page } from './test.ts';
+import { firstStart, freshEngine } from './people.ts';
+
+const card = (page: Page) => page.locator('.tour-card');
+const onStop = async (page: Page, title: string) => {
+  await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+  await expect(page.locator('.tour-ring').first()).toBeVisible();
+};
+
+test('a new person is offered the tour, and it walks every part', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const engine = await freshEngine();
+  const context = await browser.newContext({ baseURL: engine.url });
+  try {
+    const page = await context.newPage();
+    await firstStart(page, 'Dee Tourist');
+    // The New canvas prompt: Blank (focused), Enter
+    await expect(page.getByRole('dialog', { name: 'New canvas' }).getByRole('radio', { name: /^Blank/ })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('banner').getByRole('textbox')).toHaveValue('Untitled Canvas');
+    const aside = page.getByRole('complementary', { name: 'Panel' });
+    await expect(aside).toHaveCount(0);
+
+    // Offered, instead of tips
+    const offer = page.getByRole('status', { name: 'A tour of Lanka' });
+    await expect(offer).toBeVisible();
+    await expect(page.getByRole('status', { name: /^Tip:/ })).toHaveCount(0);
+    await offer.getByRole('button', { name: 'Start the tour' }).click();
+
+    // The canvas, then the sidebar's parts
+    await onStop(page, 'Your canvas');
+    await expect(card(page)).toContainText('1 of 10');
+    // Trackpad or mouse: the scroll wheel's mode
+    await card(page).getByRole('button', { name: 'A mouse' }).click();
+    await expect(card(page).getByRole('button', { name: 'A mouse' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('lanka.wheel'))).toBe('zoom');
+    await card(page).getByRole('button', { name: 'A trackpad' }).click();
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await onStop(page, 'Projects');
+    await expect(card(page)).toContainText('Overview');
+    await page.keyboard.press('ArrowRight');
+    await onStop(page, 'Search and actions');
+    await page.keyboard.press('ArrowRight');
+    await onStop(page, 'My tasks');
+    await expect(page.locator('.tour-ring')).toHaveCount(1);
+    // The panel opens at its stop, at the canvas's Tasks
+    await page.keyboard.press('ArrowRight');
+    await onStop(page, 'The panel');
+    await expect(page.getByRole('region', { name: 'Tasks', exact: true })).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await onStop(page, 'My tasks');
+    await expect(aside).toHaveCount(0);
+
+    // A reload comes back to the same stop
+    await page.waitForTimeout(600);
+    await page.reload();
+    await onStop(page, 'My tasks');
+
+    // Through to the AI stop: what an agent can do, and Connect AI (the tour waits behind the dialog)
+    for (const title of ['The panel', 'The Assistant']) {
+      await card(page).getByRole('button', { name: 'Next' }).click();
+      await onStop(page, title);
+    }
+    await expect(page.getByRole('region', { name: 'Tasks', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Assistant' })).toBeVisible();
+    await expect(page.locator('.tour-ring')).toHaveCount(1);
+    await expect(card(page)).toContainText('Codex CLI');
+    await card(page).getByRole('button', { name: 'Connect AI' }).click();
+    const connect = page.getByRole('dialog', { name: 'Connect AI' });
+    await expect(connect).toBeVisible();
+    await connect.getByRole('button', { name: 'Close' }).click();
+    await onStop(page, 'The Assistant');
+
+    // The bell's stop opens it
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await onStop(page, 'Notifications');
+    await expect(page.getByRole('region', { name: 'Notifications' })).toBeVisible();
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await onStop(page, 'Canvas view');
+    await expect(card(page)).toContainText('Exit reading');
+    await expect(card(page)).toContainText('Status');
+    await expect(page.getByRole('region', { name: 'Notifications' })).toHaveCount(0);
+    await expect(page.locator('.tour-ring')).toHaveCount(1);
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await onStop(page, 'The Lanka menu');
+    await expect(card(page)).toContainText('Connect AI');
+    await expect(card(page)).not.toContainText('interface size');
+    // A menu's stop opens it: one outline around the button and the menu
+    await expect(page.getByRole('menuitem', { name: 'Help and shortcuts' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Connect AI…' })).toBeVisible();
+    await expect(page.locator('.tour-ring')).toHaveCount(1);
+    await expect(card(page)).toContainText('9 of 10');
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await onStop(page, 'Settings');
+    await expect(page.locator('[data-tour-menu="lanka"] .is-pointed')).toHaveText(/Settings/);
+    await expect(card(page)).toContainText('10 of 10');
+    await card(page).getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('dialog', { name: 'That’s it' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Connect AI…' })).toHaveCount(0);
+    await card(page).getByRole('button', { name: 'Done' }).click();
+    await expect(card(page)).toHaveCount(0);
+
+    // The panel as before (closed), never offered again
+    await expect(aside).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('lanka.tourPanel'))).toBeNull();
+    await page.waitForTimeout(600);
+    await page.reload();
+    await expect(page.getByRole('banner').getByRole('textbox')).toHaveValue('Untitled Canvas');
+    await expect(offer).toHaveCount(0);
+
+    // Help starts it again; Esc ends it
+    await page.getByRole('button', { name: 'Lanka menu' }).click();
+    await page.getByRole('menuitem', { name: 'Help and shortcuts' }).click();
+    await page.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: 'Take the tour' }).click();
+    await onStop(page, 'Your canvas');
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toHaveCount(0);
+  } finally {
+    await context.close();
+    await engine.stop();
+  }
+});

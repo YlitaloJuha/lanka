@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lanka canvas.json",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "overrides": {
+      "type": "object",
+      "properties": {
+        "snapToGrid": {
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "mathAngleMode": {
+          "enum": [
+            "radians",
+            "degrees"
+          ]
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "memberIDs"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "accentColorHex": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "memberIDs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            }
+          }
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,80}$"
+          },
+          "type": {
+            "enum": [
+              "smartNode",
+              "file"
+            ],
+            "default": "smartNode",
+            "description": "smartNode: a Markdown note in text/<id>.md. file: a file."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "w": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 1600,
+            "default": 280
+          },
+          "h": {
+            "type": "number",
+            "description": "0 = automatic height"
+          },
+          "z": {
+            "type": "integer",
+            "description": "Stacking order; higher is in front"
+          },
+          "content": {
+            "type": "string",
+            "description": "Path inside the canvas folder; derived from the id when left out"
+          },
+          "text": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "fileName": {
+                "type": "string"
+              },
+              "fileType": {
+                "type": "string"
+              },
+              "fileSize": {
+                "type": "number"
+              },
+              "mime": {
+                "type": "string"
+              },
+              "thumbnailPath": {
+                "type": "string"
+              },
+              "thumbnailAspectRatio": {
+                "type": "number"
+              }
+            }
+          },
+          "style": {
+            "type": "object"
+          },
+          "state": {
+            "enum": [
+              "not-planned",
+              "planned",
+              "in-progress",
+              "done"
+            ],
+            "description": "Where the item stands; no state: not tracked. Late is worked out from due."
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD: when work began"
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD"
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "@[Name](user:<id>), or an email or full name"
+          },
+          "priority": {
+            "enum": [
+              "very-high",
+              "high",
+              "medium",
+              "low",
+              "very-low"
+            ],
+            "description": "How much it matters, most first"
+          },
+          "estimate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "In the project's unit: days, unless it counts hours. Part of a day is fine: 0.5"
+          },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[^,\\n\\r]+$"
+            }
+          },
+          "parent": {
+            "type": "string",
+            "description": "The item it belongs to: <noteId>, <noteId>#<shape> or #<shape> (same note)"
+          },
+          "blockedBy": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "description": "Items that must be done first, as refs like parent"
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 301
+            },
+            "description": "Repo paths it is about, from the root of the project's linked repository; a folder ends in /"
+          },
+          "milestones": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[^,\\n\\r]+$"
+            },
+            "description": "The project's milestone it is in, by name: one at a time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

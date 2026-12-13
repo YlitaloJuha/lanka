@@ -1,0 +1,159 @@
+dialog.lk-presentation {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border: none;
+  border-radius: 0;
+  background: var(--island);
+  color: var(--fg);
+  overflow: hidden;
+}
+
+.lk-presentation > header,
+.lk-presentation > footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) 4%;
+  color: var(--muted);
+}
+
+.lk-presentation > header {
+  justify-content: space-between;
+}
+
+.lk-presentation > header strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.lk-presentation > footer {
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-presentation > footer button {
+  width: var(--control-lg);
+  height: var(--control-lg);
+}
+
+.lk-slide-progress {
+  height: var(--space-1);
+  background: var(--accent);
+}
+
+.lk-deck {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 0;
+}
+
+.lk-deck nav {
+  width: 21%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding-left: 4%;
+}
+
+.lk-deck nav button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-5) var(--space-2);
+  font-size: var(--text-note);
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.lk-deck nav button:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--space-2) + 4px);
+  height: 100%;
+  top: 50%;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.lk-deck nav button > span {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--muted);
+  border-radius: 50%;
+  z-index: 1;
+  box-shadow: 0 0 0 4px var(--island);
+}
+
+.lk-deck nav button:hover,
+.lk-deck nav button[aria-current] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.lk-deck nav button[aria-current] > span {
+  outline: 1px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.lk-slide {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-6) 6%;
+  container-type: inline-size;
+}
+
+.lk-slide > div {
+  width: min(100%, 900px);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+
+.lk-slide-section {
+  color: var(--accent-strong);
+  font-weight: 600;
+  font-size: var(--text-h2);
+  margin-bottom: var(--space-4);
+}
+
+.lk-slide h1 {
+  font-size: clamp(calc(2 * var(--text-h2)), 5.5cqw, calc(3 * var(--text-h1)));
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  margin: 0 0 0.6em;
+}
+
+.lk-slide .md {
+  font-size: clamp(var(--text-h2), 2.7cqw, calc(1.5 * var(--text-h2)));
+  line-height: 1.5;
+}
+
+.lk-slide .md + .md {
+  border-top: 1px solid var(--line);
+  margin-top: 1em;
+  padding-top: 1em;
+}
+
+.lk-slide .md .mermaid svg.lk-flow {
+  max-width: 100% !important;
+}
+
+@media (max-width: 780px) {
+  .lk-deck nav { display: none; }
+}

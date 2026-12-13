@@ -1,0 +1,55 @@
+.review-state, .review-facts, .review-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--fg-2);
+  font-size: var(--text-small);
+}
+.review-facts { flex-wrap: wrap; column-gap: var(--space-5); font-variant-numeric: tabular-nums; }
+.review-state {
+  background: var(--hover);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+.review-state.is-current svg { color: var(--success); }
+.review-state.is-stale {
+  color: var(--warning-strong);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.review-lines {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.review-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review-lines svg { flex: none; margin-top: var(--space-1); }
+.review-lines .is-changed {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.review-before .is-changed {
+  color: var(--warning-strong);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  box-shadow: inset 3px 0 var(--warning);
+}
+.review-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+.review-before .review-caption { color: var(--warning-strong); }

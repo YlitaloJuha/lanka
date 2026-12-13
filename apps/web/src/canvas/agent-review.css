@@ -1,0 +1,28 @@
+.agent-review .ar-layout { display: grid; grid-template-columns: minmax(170px, 26%) 1fr; height: min(56vh, 570px); gap: var(--space-5); }
+.ar-layout nav, .ar-detail { min-width: 0; overflow: auto; overflow-wrap: anywhere; padding: var(--space-2); }
+.ar-layout nav { border-right: 1px solid var(--line); padding-right: var(--space-4); }
+.ar-session, .ar-actions, .ar-footer { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.ar-session { font-weight: 600; }
+.ar-layout nav section { margin-bottom: var(--space-5); }
+.ar-layout nav small, .ar-detail p:not(.form-error), .ar-actions { color: var(--muted); font-size: var(--text-small); }
+.ar-layout nav button { display: block; width: 100%; padding: var(--space-2); border-radius: var(--radius-sm); text-align: left; margin-top: var(--space-2); color: inherit; background: none; border: 0; }
+.ar-layout nav button:hover, .ar-layout nav button[aria-current=true] { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.ar-layout nav button[aria-current=true] { box-shadow: inset 3px 0 var(--accent); }
+.ar-layout nav button small { display: block; color: var(--accent-strong); }
+.ar-layout small.new { color: var(--success); }
+.ar-layout small.deleted { color: var(--danger); }
+.ar-actions .btn:first-of-type, .ar-actions .icon + .btn { margin-left: auto; }
+.ar-detail h3 { margin: var(--space-5) 0 0; font-size: var(--text-h1); }
+.ar-detail p { margin: var(--space-2) 0 var(--space-5); }
+.ar-field { display: grid; align-items: baseline; grid-template-columns: 22% 1fr auto 1fr; gap: var(--space-2); margin: var(--space-2) 0; }
+.ar-lines { font: var(--text-small)/1.6 var(--mono); white-space: pre-wrap; }
+.ar-layout :is(.ar-lines, .ar-field) > :is(ins, del) { display: block; padding: var(--space-2); border-radius: var(--radius-sm); border-left: 3px solid var(--diff-colour); background: color-mix(in srgb, var(--diff-colour) 12%, transparent); }
+.ar-layout ins { --diff-colour: var(--success); text-decoration: none; }
+.ar-layout del { --diff-colour: var(--danger); }
+.ar-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.ar-pair section { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); overflow: auto; }
+.ar-footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: var(--space-3); }
+@media (max-width: 660px) {
+  .agent-review .ar-layout { grid-template-columns: 1fr; grid-template-rows: 28% 1fr; height: 65vh; }
+  .ar-layout nav { border: 0; border-bottom: 1px solid var(--line); }
+}

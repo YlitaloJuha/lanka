@@ -1,0 +1,524 @@
+/* The live preview (live.ts): a note's Markdown drawn as the formatted note (markdown.css's .md), marks faint when shown */
+
+.lk-live .cm-lk-mark {
+  color: var(--faint);
+}
+
+.lk-live .cm-lk-strong {
+  font-weight: 600;
+}
+
+.lk-live .cm-lk-em {
+  font-style: italic;
+}
+
+.lk-live .cm-lk-strike {
+  text-decoration: line-through;
+}
+
+.lk-live .cm-lk-code {
+  padding: 0.12em 0.38em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.lk-live .cm-lk-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+/* Blank lines are the formatted note's gap between paragraphs; the caret on one stays its usual height */
+
+.lk-live .cm-line.cm-lk-blank {
+  line-height: calc(0.65 * var(--text-note));
+}
+
+/* Headings: the gap above includes a blank line before it */
+
+.lk-live .cm-line.cm-lk-h {
+  padding-top: 0.9em;
+  padding-bottom: 0.35em;
+  color: var(--fg);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.lk-live .cm-line.cm-lk-blank + .cm-line.cm-lk-h {
+  padding-top: max(0px, calc(0.9em - 0.65 * var(--text-note)));
+}
+
+.lk-live .cm-line.cm-lk-h + .cm-line.cm-lk-blank {
+  line-height: 0;
+}
+
+/* A rule's own margins are the gap around it */
+.lk-live .cm-line.cm-lk-blank:has(+ .cm-line.cm-lk-hr),
+.lk-live .cm-line.cm-lk-hr + .cm-line.cm-lk-blank {
+  line-height: 3px;
+}
+
+.lk-live .cm-content > .cm-line.cm-lk-h:first-child {
+  padding-top: 0;
+}
+
+.lk-live .cm-line.cm-lk-h1 {
+  font-size: 1.5em;
+  letter-spacing: -0.02em;
+}
+
+.lk-live .cm-line.cm-lk-h2 {
+  font-size: 1.25em;
+}
+
+.lk-live .cm-line.cm-lk-h3 {
+  font-size: 1.08em;
+}
+
+.lk-live .cm-line.cm-lk-setext {
+  color: var(--faint);
+  font-size: var(--text-small);
+  line-height: 1.2;
+}
+
+/* Lists: the marker hangs in a gutter as wide as the formatted list's indent, so showing it moves nothing */
+
+.lk-live .cm-line:is(.cm-lk-li, .cm-lk-li-cont) {
+  --lk-gutter: 1.35em;
+  padding-left: calc(14px + (var(--lk-depth, 1) - 1) * 1.35em + var(--lk-gutter));
+}
+
+/* A task's words start after its box, as a formatted task list's do */
+.lk-live .cm-line:is(.cm-lk-li, .cm-lk-li-cont).is-task {
+  --lk-gutter: 1.85em;
+}
+
+.lk-live .cm-line.cm-lk-li {
+  text-indent: calc(-1 * var(--lk-gutter));
+}
+
+.lk-live .cm-line.is-depth-1 { --lk-depth: 1; }
+.lk-live .cm-line.is-depth-2 { --lk-depth: 2; }
+.lk-live .cm-line.is-depth-3 { --lk-depth: 3; }
+.lk-live .cm-line.is-depth-4 { --lk-depth: 4; }
+.lk-live .cm-line.is-depth-5 { --lk-depth: 5; }
+.lk-live .cm-line.is-depth-6 { --lk-depth: 6; }
+.lk-live .cm-line.is-depth-7 { --lk-depth: 7; }
+.lk-live .cm-line.is-depth-8 { --lk-depth: 8; }
+
+.lk-live :is(.cm-lk-bullet, .cm-lk-num, .cm-lk-taskmark) {
+  display: inline-block;
+  min-width: var(--lk-gutter);
+  color: var(--faint);
+  text-indent: 0;
+  white-space: pre;
+}
+
+.lk-live :is(.cm-lk-bullet, .cm-lk-taskmark):not(.is-shown) {
+  position: relative;
+  width: var(--lk-gutter);
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.lk-live :is(.cm-lk-bullet, .cm-lk-taskmark):not(.is-shown),
+.lk-live :is(.cm-lk-bullet, .cm-lk-taskmark):not(.is-shown) * {
+  color: transparent;
+}
+
+.lk-live .cm-lk-bullet:not(.is-shown)::before {
+  content: '•';
+  position: absolute;
+  left: 0.3em;
+  color: var(--faint);
+}
+
+.lk-live .cm-line.is-depth-2 .cm-lk-bullet:not(.is-shown)::before,
+.lk-live .cm-line.is-depth-5 .cm-lk-bullet:not(.is-shown)::before {
+  content: '◦';
+}
+
+.lk-live .cm-line.is-depth-3 .cm-lk-bullet:not(.is-shown)::before,
+.lk-live .cm-line.is-depth-6 .cm-lk-bullet:not(.is-shown)::before {
+  content: '▪';
+  font-size: 0.8em;
+}
+
+/* A task's box: drawn over its hidden `- [ ] `, ticked by a click (live.ts) */
+.lk-live .cm-lk-taskmark:not(.is-shown) {
+  cursor: pointer;
+}
+
+.lk-live .cm-lk-taskmark:not(.is-shown)::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 0;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--island);
+}
+
+.lk-live .cm-lk-taskmark.is-done:not(.is-shown)::before {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+
+.lk-live .cm-lk-taskmark.is-done:not(.is-shown)::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  left: 5px;
+  width: 4px;
+  height: 7px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.lk-live .cm-lk-taskmark:not(.is-shown):hover::before {
+  border-color: var(--accent);
+}
+
+.lk-live .cm-lk-taskmark .cm-lk-task {
+  color: inherit;
+  background: none;
+}
+
+/* Quotes: the formatted bar, 12 px before the words */
+
+.lk-live .cm-line.cm-lk-quote {
+  padding-left: calc(14px + 14px);
+  background: linear-gradient(var(--line-strong), var(--line-strong)) 14px 0 / 2px 100% no-repeat;
+  color: var(--muted);
+}
+
+.lk-live .cm-line.cm-lk-quote.is-quote-2 {
+  padding-left: calc(14px + 28px);
+  background:
+    linear-gradient(var(--line-strong), var(--line-strong)) 14px 0 / 2px 100% no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) 28px 0 / 2px 100% no-repeat;
+}
+
+/* A rule: its dashes hide behind the line until the caret is on it */
+
+.lk-live .cm-line.cm-lk-hr,
+.lk-live .cm-line.cm-lk-hr * {
+  color: transparent;
+}
+
+.lk-live .cm-line.cm-lk-hr {
+  background: linear-gradient(var(--line), var(--line)) 14px 50% / calc(100% - 28px) 1px no-repeat;
+}
+
+/* Code blocks: the lines make one box, as a formatted `pre` */
+
+.lk-live .cm-line.cm-lk-codeblock {
+  margin: 0 14px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-block: none;
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  font-family: var(--mono);
+  font-size: 0.86em;
+  line-height: calc(1.5em / 0.86);
+}
+
+.lk-live .cm-line.cm-lk-codeblock.is-first {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.lk-live .cm-line.cm-lk-codeblock.is-last {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+.lk-live .cm-line.cm-lk-codeblock.is-fence {
+  color: var(--faint);
+}
+
+/* Highlights, computed values and pictures, as markdown.css draws them */
+
+.lk-live .cm-lk-marked {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 0.1em;
+  background: var(--marker-yellow);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.lk-live .cm-lk-marked.is-green { background: var(--marker-green); }
+.lk-live .cm-lk-marked.is-pink { background: var(--marker-pink); }
+.lk-live .cm-lk-marked.is-blue { background: var(--marker-blue); }
+
+.lk-live :is(.lk-math, .lk-row) {
+  padding: 0.1em 0.4em;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.84em;
+  white-space: nowrap;
+}
+
+.lk-live .lk-math {
+  --m: var(--syntax);
+  background: color-mix(in srgb, var(--m) 10%, transparent);
+}
+.lk-live .lk-math.is-assign { --m: var(--success); }
+.lk-live .lk-math.is-error { --m: var(--warning); }
+.lk-live .lk-math-lhs { color: var(--m); }
+.lk-live .lk-math-sep { color: var(--faint); }
+.lk-live .lk-math.is-error .lk-math-val { color: var(--m); }
+
+.lk-live .lk-row {
+  margin-left: 4px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.lk-live .lk-row.is-error {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  color: var(--warning);
+}
+
+.lk-live .cm-lk-math-src {
+  color: var(--syntax);
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.lk-live .cm-lk-img {
+  max-width: 100%;
+  border-radius: var(--radius);
+  vertical-align: top;
+}
+
+.lk-live .cm-lk-image-src {
+  color: var(--muted);
+}
+
+/* Callouts: one box over their lines, the icon in the first line's gutter */
+
+.lk-live .cm-line.cm-lk-callout {
+  --c: var(--accent);
+  margin: 0 14px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+  border-block: none;
+  background: color-mix(in srgb, var(--c) 7%, transparent);
+  color: var(--fg-2);
+}
+.lk-live .cm-line.cm-lk-callout.is-head {
+  padding-top: 9px;
+  padding-left: 36px;
+  border-top: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: color-mix(in srgb, var(--c) 75%, var(--fg));
+  font-weight: 600;
+}
+.lk-live .cm-line.cm-lk-callout.is-tail {
+  padding-bottom: 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+.lk-live .cm-line.cm-lk-callout.is-note { --c: var(--accent); }
+.lk-live .cm-line.cm-lk-callout.is-tip { --c: var(--success); }
+.lk-live .cm-line.cm-lk-callout.is-important { --c: var(--syntax); }
+.lk-live .cm-line.cm-lk-callout.is-warning { --c: var(--warning); }
+.lk-live .cm-line.cm-lk-callout.is-caution { --c: var(--danger); }
+.lk-live .cm-line.cm-lk-callout.is-info { --c: var(--info); }
+.lk-live .cm-line.cm-lk-callout.is-success { --c: var(--success); }
+.lk-live .cm-line.cm-lk-callout.is-question { --c: var(--syntax); }
+.lk-live .cm-line.cm-lk-callout.is-example { --c: var(--muted); }
+.lk-live .cm-line.cm-lk-callout.is-quote { --c: var(--faint); }
+
+.lk-live .cm-lk-callout-icon {
+  margin-left: -24px;
+  color: var(--c);
+}
+.lk-live .cm-lk-callout-icon svg {
+  margin-right: 9px;
+  vertical-align: -2px;
+}
+.lk-live .cm-lk-callout-label {
+  color: color-mix(in srgb, var(--c) 75%, var(--fg));
+}
+
+/* Tables: drawn as the formatted note's; a click on a cell goes into the Markdown */
+
+.lk-live .cm-line.cm-lk-tr {
+  display: table-row;
+}
+.lk-live .cm-lk-rowmark {
+  display: none;
+}
+/* What CodeMirror puts between cells (hidden pipes, its caret helpers) would make cells of their own */
+.lk-live .cm-lk-tr > :not(.cm-lk-td) {
+  display: none;
+}
+.lk-live .cm-lk-td {
+  display: table-cell;
+  min-width: 5em;
+  padding: 6px 10px;
+  /* The rule under a row, starting where the words do */
+  background: linear-gradient(var(--line), var(--line)) right bottom / 100% 1px no-repeat;
+  font-size: 0.93em;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  /* The padding the Markdown lines its pipes up with doesn't show */
+  white-space: normal;
+}
+.lk-live .cm-lk-td.is-first {
+  padding-left: 24px;
+  background-size: calc(100% - 14px) 1px;
+}
+.lk-live .cm-lk-td.is-end {
+  padding-right: 24px;
+  background-position: left bottom;
+  background-size: calc(100% - 14px) 1px;
+}
+.lk-live .cm-lk-td.is-first.is-end {
+  background-position: center bottom;
+  background-size: calc(100% - 28px) 1px;
+}
+.lk-live .cm-lk-td.is-center {
+  text-align: center;
+}
+.lk-live .cm-lk-td.is-right {
+  text-align: right;
+}
+.lk-live .cm-lk-tr.is-head .cm-lk-td {
+  color: var(--muted);
+  font-size: 0.86em;
+  font-weight: 600;
+}
+.lk-live .cm-lk-td.is-empty {
+  height: 1lh;
+}
+
+/* A table's controls while it's edited (TableMenu.tsx): grips on the row and column under the pointer, "+" at the edges */
+
+.lk-table-tools {
+  display: contents;
+}
+.lk-table-grip,
+.lk-table-add {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  color: var(--muted);
+  cursor: pointer;
+}
+.lk-table-grip:hover,
+.lk-table-add:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.lk-table-grip:focus-visible,
+.lk-table-add:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.lk-table-grip.is-row {
+  width: 12px;
+  height: 20px;
+}
+.lk-table-grip.is-col {
+  width: 20px;
+  height: 12px;
+}
+.lk-table-add {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--elevated) 80%, transparent);
+}
+.lk-table-add.is-col {
+  width: 14px;
+}
+.lk-table-add.is-row {
+  height: 14px;
+}
+
+.lk-table-menu {
+  position: fixed;
+  top: auto;
+  z-index: 60;
+  width: 216px;
+}
+
+/* Flowcharts: drawn by the note; the corner button opens their text */
+
+.lk-live .cm-lk-embed {
+  position: relative;
+  padding: 0 14px;
+}
+.lk-live .cm-lk-embed-edit {
+  position: absolute;
+  top: 2px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--motion-fast, 120ms) ease-out;
+}
+.lk-live .cm-lk-embed:hover .cm-lk-embed-edit,
+.lk-live .cm-lk-embed-edit:focus-visible {
+  opacity: 1;
+}
+.lk-live .cm-lk-embed-edit:hover {
+  color: var(--fg);
+}
+
+/* Words a comment quotes, as the formatted note marks them (quotes.css) */
+
+.lk-live .cm-lk-quoted {
+  background-color: color-mix(in srgb, var(--warning) 22%, transparent);
+  text-decoration: underline 2px color-mix(in srgb, var(--warning) 70%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.lk-live .cm-lk-quoted.is-on {
+  background-color: color-mix(in srgb, var(--warning) 42%, transparent);
+  text-decoration-color: var(--warning);
+}
+.lk-live .cm-lk-quoted.is-draft {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  text-decoration: underline 2px var(--accent);
+  cursor: text;
+}
+
+/* Links into the linked repo: the note draws them as chips (`RepoChip`); Lanka's own line under a block */
+
+.lk-live .cm-lk-chip {
+  display: inline;
+}
+
+.lk-live .cm-lk-block-note {
+  margin: -2px 14px 6px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "resources/web/": "web/",
+      "resources/icon-packs/": "icon-packs/",
+      "third-party-notices.txt": "third-party-notices.txt"
+    },
+    "externalBin": [
+      "binaries/lanka-engine"
+    ]
+  }
+}

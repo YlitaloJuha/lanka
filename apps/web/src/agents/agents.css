@@ -1,0 +1,894 @@
+/* The Agents panel (agents/): the asks list, an ask as a conversation, the new-ask composer */
+
+/* styles.css loads later and ties on `.avatar` */
+.avatar.ask-avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.conv-head .avatar.ask-avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.ask-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ask-row-meta .msg-row-preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-listen {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.ask-listen::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--faint);
+  border-radius: 50%;
+}
+
+.ask-listen.is-on {
+  color: var(--success);
+}
+
+.ask-listen.is-on::before {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.ask-listen.is-warn {
+  color: var(--warning);
+}
+
+.ask-listen.is-warn::before {
+  border-color: var(--warning);
+  background: var(--warning);
+}
+
+/* Connect Claude Code (the tokens dialog and the Agents panel) */
+
+.token-claude {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.token-claude h3 {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+
+.claude-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.claude-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.claude-steps li + li {
+  margin-top: 12px;
+}
+
+.claude-steps li > * + * {
+  margin-top: 6px;
+}
+
+.claude-steps li > span {
+  display: block;
+}
+
+.claude-setup code:not(.token-value) {
+  font-family: var(--mono);
+  font-size: var(--text-small);
+}
+
+.claude-why {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+
+.claude-more {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.claude-repo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.claude-more summary {
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--fg-2);
+}
+
+.claude-more > :not(summary) {
+  margin: 6px 0 0;
+}
+
+.conv-meta.ask-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-meta .link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ask-meta .link:hover {
+  text-decoration: underline;
+}
+
+/* Comment text inside a bubble (canvas.css spaces it for the panel's Comments) */
+.chat-bubble .cm-text {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre-wrap;
+}
+
+.chat-bubble .cm-text.is-md {
+  white-space: normal;
+}
+
+.chat-bubble .cm-mention {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
+}
+
+.chat-group.is-mine .chat-bubble .cm-mention {
+  background: none;
+  color: inherit;
+  font-weight: 600;
+}
+
+.ask-state {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+}
+
+.ask-state:empty {
+  display: none;
+}
+
+.ask-listen.is-connecting::before {
+  display: none;
+}
+
+.ask-listen.is-connecting {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ask-listen-hint,
+.chat-connect-offer {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.chat-connect-offer {
+  gap: 8px;
+}
+
+.ask-intro p {
+  max-width: 520px;
+  margin: 12px auto 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ask-intro b {
+  color: var(--fg-2);
+  font-weight: 600;
+}
+
+/* The composer's toolbar: what it's about, who, how */
+
+.ask-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.ask-tools select {
+  height: var(--control-sm);
+  font-size: var(--text-small);
+}
+
+.ask-tools .btn.is-open {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ask-chip {
+  gap: 5px;
+  height: var(--control-sm);
+  color: var(--accent);
+}
+
+.ask-chip.is-view {
+  padding-right: 10px;
+  color: var(--muted);
+}
+
+/* Watching (AskList, ReportView, WatchDialog): the agent's line, a report, the setup form */
+.watch-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 6px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.report-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+}
+
+.report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.report-title {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+
+.report-text {
+  font-size: var(--text-note);
+}
+
+.report-refs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-refs .link,
+.watch-form .link,
+.claude-setup .link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-refs .link:hover,
+.watch-form .link:hover,
+.claude-setup .link:hover {
+  text-decoration: underline;
+}
+
+.report-refs .link::before {
+  content: '▸ ';
+  color: var(--muted);
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.report-actions .popover {
+  min-width: 220px;
+}
+
+.report-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.watch-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.watch-form legend {
+  margin-bottom: 4px;
+  color: var(--fg-2);
+  font-weight: 600;
+}
+
+.watch-agent,
+.watch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.watch-row .field {
+  flex: 1 1 140px;
+}
+
+.watch-row input[type='time'] {
+  height: var(--control);
+}
+
+.watch-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.watch-notes code {
+  font-family: var(--mono);
+}
+
+/* The eye in a canvas's people row: agents watch it for someone */
+.people .watch-eye {
+  position: relative;
+  background: var(--elevated);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.watch-eye-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Pictures in asks: thumbnails and the viewer (Pictures.tsx), pictures waiting to be sent (PictureDraft.tsx) */
+
+.pic-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chat-group.is-mine .pic-row {
+  justify-content: flex-end;
+}
+
+.pic-thumb {
+  position: relative;
+  display: block;
+  height: 96px;
+  min-width: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--hover);
+  cursor: zoom-in;
+}
+
+.pic-thumb img {
+  display: block;
+  width: auto;
+  max-width: 280px;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cm-comment .pic-thumb img {
+  max-width: 220px;
+}
+
+.pic-thumb:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pic-tag {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--elevated);
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  line-height: 16px;
+}
+
+.pic-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.pic-view img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 240px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+}
+
+.pic-view figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.pic-view-none,
+.pic-view-meta,
+.pic-view-count {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.pic-view-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.pic-view-foot {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pic-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+
+.pic-draft-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pic-draft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.pic-draft.is-error {
+  border-color: var(--danger);
+}
+
+.pic-draft img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  object-fit: cover;
+}
+
+.pic-draft-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pic-draft-body input {
+  height: var(--control-sm);
+  font-size: var(--text-small);
+}
+
+.pic-draft-body small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.pic-draft.is-error small {
+  color: var(--danger);
+}
+
+.pic-draft .icon {
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+}
+
+.pic-drafts-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.conv-compose.is-dragging,
+.cm-compose.is-dragging {
+  border-radius: var(--radius);
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+/* PDFs on note comments: file chips under a comment, the waiting chip */
+.pic-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  min-height: var(--control-lg);
+  padding: 6px 10px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--accent);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pic-file:hover {
+  background: var(--hover);
+}
+
+.pic-file:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pic-file-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pic-file-name {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pic-file small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pic-draft-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.popover.pic-pop {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 60;
+  width: 240px;
+}
+
+/* Connect Claude Code: numbered cards that tick themselves */
+.claude-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claude-card {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.claude-card.is-done {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--line));
+}
+
+.claude-card-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.claude-card.is-done .claude-card-n {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+}
+
+.claude-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.claude-card-body .token-value {
+  white-space: normal;
+  word-break: break-all;
+}
+
+.claude-computers ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claude-computers li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control);
+}
+
+.claude-computer {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Agent chats: where the person moved to another canvas, and the answers an agent offers under its question */
+.chat-moved {
+  margin: 12px 0 4px;
+}
+
+.chat-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: min(78%, 640px);
+  margin-top: 6px;
+}
+
+/* A step the agent asks to take (a permission prompt): Allow or Deny, then what came of it */
+.chat-approval {
+  display: grid;
+  gap: 6px;
+  max-width: min(78%, 640px);
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: var(--text);
+}
+
+.chat-approval.is-waiting {
+  border-color: var(--warning);
+}
+
+.chat-approval-head,
+.chat-approval-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.chat-approval-head svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.chat-approval-detail {
+  max-height: 160px;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  font-family: var(--mono);
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-approval-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn.small.chat-option {
+  height: auto;
+  min-height: var(--control-sm);
+  padding: 3px 10px;
+  white-space: normal;
+  text-align: left;
+}
+
+/* Archived chats: folded at the end of the list */
+.ask-archived > summary {
+  cursor: pointer;
+}
+
+/* Connect Claude Code: how long the code works, and a new one */
+.claude-code-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.claude-code-time b {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Connect Claude Code: the name field, and renaming a connected computer */
+.claude-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.claude-name input,
+.claude-rename {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-sm);
+}
+
+/* The solo desktop app's Claude Code (ClaudeLocal.tsx) */
+.claude-local {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.claude-local-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+}
+
+.claude-local-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.claude-local-steps svg {
+  color: var(--success);
+}
+
+
+/* Connect AI: one row per CLI */
+.ai-clis {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-cli {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.ai-cli > p {
+  margin: 0;
+}
+
+.ai-cli-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-cli-head .ai-cli-state {
+  margin-right: auto;
+}

@@ -1,0 +1,4 @@
+Icons go in flowcharts by full name, `prefix:name`. Find names with find_icons (MCP) or GET /api/v1/icons?q=… (never guess one).
+- Flowchart icon shape: `db@{ icon: "logos:aws-aurora", form: "rounded", label: "Orders DB" }`. `form` is square, circle or rounded (optional); `pos: "t"` puts the label on top.
+- A small picture from the canvas's files: `logo@{ img: "files/logo.png", label: "Payments", h: 48, constraint: "on" }` (upload it to the canvas first; web addresses are not used).
+Bundled packs: logos (products and companies, with AWS, Azure and Google Cloud services), mdi (general symbols), carbon (cloud and data). Team packs are listed by find_icons.

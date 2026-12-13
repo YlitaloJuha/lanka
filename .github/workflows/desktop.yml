@@ -1,0 +1,48 @@
+name: Desktop app
+
+# The Mac and Windows apps (the Tauri app, apps/desktop-rs), unsigned for now, kept as artifacts. Run by hand (Actions →
+# Desktop app → Run workflow, or `gh workflow run desktop.yml`): a Mac job costs ten minutes of the free plan's and a
+# Windows one two, so pushes don't start it. Releases build the same in release.yml.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token: these jobs build and keep artifacts, they never write to the repository
+permissions:
+  contents: read
+
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: darwin-arm64
+          - os: windows-latest
+            target: win-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: node scripts/desktop-rs.ts build
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lanka-${{ matrix.target }}
+          path: |
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/nsis/*-setup.exe
+          retention-days: 7

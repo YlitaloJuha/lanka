@@ -1,0 +1,10 @@
+[package]
+name = "lanka-sync"
+version = "1.0.0"
+description = "Hocuspocus's wire protocol and y-protocols' awareness, shared by Lanka's Rust host and engine"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }

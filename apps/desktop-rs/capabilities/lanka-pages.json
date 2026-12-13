@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "lanka-pages",
+  "description": "The window's pages (the starting page and your Lanka on loopback) may ask the app only these (bridge.js)",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*/*"]
+  },
+  "permissions": ["allow-show-me", "allow-update-state", "allow-update-restart", "allow-retry", "allow-notify", "allow-drag"]
+}

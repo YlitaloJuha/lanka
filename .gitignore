@@ -1,0 +1,31 @@
+node_modules/
+dist/
+dist-dev/
+/data/
+*.log
+.DS_Store
+.env
+caddy-root.crt
+e2e/.auth/
+test-results/
+playwright-report/
+.env.*
+*.sqlite
+*.sqlite-*
+coverage/
+*.jwk
+lanka.key*
+.claude/*
+# Left by the Docker install (removed 2026-11): its data, Caddy's root key, restore drills and overrides
+data-docker/
+caddy-ca/
+.restore-drill/
+compose.override.yaml
+company-ca.pem
+# Cargo: the Rust host's build output
+/target/
+
+# The Tauri app: the staged engine and resources, generated schemas
+apps/desktop-rs/resources/
+apps/desktop-rs/binaries/
+apps/desktop-rs/gen/

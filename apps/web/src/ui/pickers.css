@@ -1,0 +1,154 @@
+/* Slider and colour picker (ui/Slider.tsx, ui/ColourPicker.tsx): tokens only */
+
+.slider-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr 3.2rem;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-small);
+}
+.slider-row > span {
+  color: var(--fg-2);
+}
+.slider-row output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.slider {
+  --thumb: 16px;
+  position: relative;
+  height: var(--target);
+  min-width: 80px;
+  cursor: pointer;
+  touch-action: none;
+}
+/* The track is inset by half the thumb, so the thumb stays inside the slider at either end */
+.slider::before {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--thumb) / 2);
+  left: calc(var(--thumb) / 2);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track, linear-gradient(to right, var(--accent-fill) var(--part), var(--chart-track) var(--part)));
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transform: translateY(-50%);
+  content: '';
+}
+.slider-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid var(--fg);
+  border-radius: 50%;
+  background: var(--elevated);
+  transform: translate(-50%, -50%);
+}
+.slider:focus-visible {
+  outline: none;
+}
+.slider:focus-visible .slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cp {
+  display: grid;
+  gap: 10px;
+  width: 17rem;
+  max-width: 100%;
+}
+.cp-square {
+  position: relative;
+  height: 10rem;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, var(--hue));
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  cursor: crosshair;
+  touch-action: none;
+}
+.cp-puck {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cp-square:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cp-now {
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.cp-hex {
+  width: 6.5rem;
+  height: var(--control);
+  font-family: var(--mono);
+}
+.cp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cp-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}
+.cp-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.cp-slot {
+  flex-basis: 100%;
+  width: fit-content;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--elevated);
+}
+.colour-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control);
+  padding: 2px 8px 2px 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.colour-button[aria-expanded='true'],
+.colour-button.is-on {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.colour-chip {
+  width: calc(var(--control) - 8px);
+  height: calc(var(--control) - 8px);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}

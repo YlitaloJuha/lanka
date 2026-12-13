@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Lanka doesn't work as it should.
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem? Don't open an issue: report it privately, as [SECURITY.md](https://github.com/YlitaloJuha/lanka/blob/main/docs/SECURITY.md) says.
+        Leave out passwords, tokens and private note text.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a canvas
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Lanka version
+      description: About Lanka in the Lanka menu.
+    validations:
+      required: true
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How you run Lanka
+      options:
+        - 'The desktop app'
+        - 'From source (pnpm dev and cargo run)'
+        - 'Something else'
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: Chrome on macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Errors or logs
+      description: The browser console, the engine's log (logs/engine.log in the app's data folder), or the team host's log.
+      render: shell
