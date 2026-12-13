@@ -21,7 +21,7 @@ The tagline stands as it is in the README, About Lanka, the empty page, the page
 | `lockup.svg` / `lockup-white.svg` | Mark and wordmark side by side, for light / dark backgrounds. |
 | `wordmark.svg` / `wordmark-white.svg` | The "lanka" wordmark alone. |
 | `banner.svg` / `banner-dark.svg` | README hero, light and dark: the lockup, the tagline, the banner line and pills, and a small canvas (a spec note in progress, a milestone's progress, a flow whose shapes carry states). |
-| `social-preview.png` | GitHub social preview (1280 × 640). Upload it under Settings → General → Social preview once the repository is public: GitHub hides that setting for private repositories. |
+| `social-preview.png` | Social preview (1280 × 640). The landing page uses this image. To use it for the repository too, upload it under **Settings → General → Social preview**. |
 
 The mark and wordmark are Inter ExtraBold letters turned into outlines (filled paths, made once with fontTools and HarfBuzz from the bundled Inter, so its kerning applies; "lanka" is tracked −0.04 em). They need no font, so they look the same everywhere. Their geometry lives in `apps/web/src/ui/brand.ts`; the app's `Logo` and `Wordmark` components and `scripts/brand-assets.ts` (favicons, app icons, these files) all draw from it. Regenerate with `node scripts/brand-assets.ts`.
 

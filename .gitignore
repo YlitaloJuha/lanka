@@ -16,6 +16,8 @@ coverage/
 *.jwk
 lanka.key*
 .claude/*
+.[Cc]odex/memory/
+.[Cc]odex/launch.json
 # Left by the Docker install (removed 2026-11): its data, Caddy's root key, restore drills and overrides
 data-docker/
 caddy-ca/

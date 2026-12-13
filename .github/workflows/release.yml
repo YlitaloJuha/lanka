@@ -1,8 +1,7 @@
 name: Release
 
 # A pushed v<version> tag (scripts/release.ts makes one): check it, build the Tauri desktop app (apps/desktop-rs) for Mac and
-# Windows, then publish a GitHub release with its changelog notes and every file, latest.json among them: installed apps
-# update from it (once the repository is public).
+# Windows, then publish a GitHub release with its changelog notes and the configured update files.
 #
 # Its updates are signed with the owner's minisign key (`tauri signer generate`), from these:
 #   TAURI_SIGNING_PRIVATE_KEY           secret: the private key's text
@@ -31,7 +30,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     permissions:
       contents: read
     steps:
@@ -42,11 +41,11 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Versions match the tag
-        run: node scripts/release.ts --check "${GITHUB_REF_NAME#v}"
       # The Rust crates (apps/engine-rs, apps/host-rs, apps/desktop-rs): the toolchain rust-toolchain.toml pins, and its build cache;
       # the Tauri app builds on Linux's WebKitGTK
       - run: rustup toolchain install
+      - name: Versions match the tag
+        run: node scripts/release.ts --check "${GITHUB_REF_NAME#v}"
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check

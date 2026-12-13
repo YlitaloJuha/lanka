@@ -1,6 +1,6 @@
 name: CI
 
-# Docs alone don't run it: a private repo spends its free minutes, and many pushes are docs only (no test reads docs/ or the root's .md)
+# Docs-only changes use the local pre-push checks, including scripts/docs.test.ts.
 on:
   push:
     branches: [main]

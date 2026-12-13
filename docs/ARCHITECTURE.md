@@ -13,7 +13,7 @@ One page for a new developer. Lanka plans, specs and tracks engineering projects
 
 ```
 Tauri app ──sidecar, stdin/stdout──▶ lanka-engine (apps/engine-rs) on 127.0.0.1:<port>
-  the app's window ──HTTP + WS, key cookie──▶ ├─ axum: /api, /api/v1, /mcp, static web app ◀── Claude Code (token)
+  the app's window ──HTTP + WS, key cookie──▶ ├─ axum: /api, /api/v1, /mcp, static web app ◀── Claude Code and Codex CLI (MCP)
                                               ├─ /collab (Yjs over WebSocket, Hocuspocus's protocol, `yrs`)
                                               └─ watcher: library folder (project folders, canvases in them) → open canvases
 ```

@@ -1,14 +1,10 @@
-// Releases. `node scripts/release.ts 0.2.0` sets every package's version, dates the changelog entry, commits
-// "Release 0.2.0" and tags v0.2.0; `git push origin main v0.2.0` then publishes it (.github/workflows/release.yml, which
-// Tauri's update files go with). `--check <version>`: every package has it (CI on a tag). `--notes <version>`:
-// that version's changelog section.
+// Check or prepare a local release. Only a separate tag push publishes it.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const PACKAGES = ['package.json', 'apps/web/package.json', 'packages/core/package.json', 'apps/desktop-rs/tauri.conf.json'];
 const CHANGELOG = path.join(root, 'docs/CHANGELOG.md');
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
@@ -17,7 +13,52 @@ function fail(message: string): never {
   process.exit(1);
 }
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-const versionOf = (file: string) => (JSON.parse(readFileSync(path.join(root, file), 'utf8')) as { version?: string }).version;
+const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
+
+/** Validate every target before editing any file. */
+function versions(version: string) {
+  const files = new Map<string, string>();
+  const wrong: string[] = [];
+  const check = (file: string, current: string) => {
+    if (current !== version) wrong.push(`${file} (${current})`);
+  };
+  const packages = globSync(['apps/*/package.json', 'packages/*/package.json'], { cwd: root });
+  for (const file of ['package.json', ...packages, 'apps/desktop-rs/tauri.conf.json']) {
+    const text = read(file);
+    const current = JSON.parse(text).version;
+    if (typeof current !== 'string' || !SEMVER.test(current)) fail(`Missing or invalid version in ${file}`);
+    check(file, current);
+    const updated = text.replace(/("version"\s*:\s*")[^"]+"/, `$1${version}"`);
+    if (JSON.parse(updated).version !== version) fail(`Cannot update ${file}`);
+    files.set(file, updated);
+  }
+
+  const metadata = execFileSync('cargo', ['metadata', '--format-version', '1', '--offline', '--no-deps'], { cwd: root, encoding: 'utf8' });
+  const { packages: crates } = JSON.parse(metadata) as { packages: { name: string; version: string; manifest_path: string }[] };
+  const local = new Set<string>();
+  for (const crate of crates) {
+    const file = path.relative(root, crate.manifest_path).split(path.sep).join('/');
+    check(file, crate.version);
+    local.add(crate.name);
+    const text = read(file);
+    const field = /(^\[package\][^[]*?^version\s*=\s*")([^"]+)"/m;
+    if (field.exec(text)?.[2] !== crate.version) fail(`Cannot locate package version in ${file}`);
+    files.set(file, text.replace(field, `$1${version}"`));
+  }
+  const lock = read('Cargo.lock').split(/(?=^\[\[package\]\])/m).map((block) => {
+    const name = /^name = "([^"]+)"/m.exec(block)?.[1];
+    if (!name || !local.has(name) || /^source = /m.test(block)) return block;
+    const field = /^version = "([^"]+)"/m;
+    const current = field.exec(block)?.[1];
+    if (!current) fail(`Missing version in Cargo.lock for ${name}`);
+    local.delete(name);
+    check(`Cargo.lock: ${name}`, current);
+    return block.replace(field, `version = "${version}"`);
+  });
+  if (local.size) fail(`Missing from Cargo.lock: ${[...local].join(', ')}`);
+  files.set('Cargo.lock', lock.join(''));
+  return { files, wrong };
+}
 
 /** The changelog section for a version: from its heading to the next one. */
 function notes(version: string): string {
@@ -32,9 +73,10 @@ function notes(version: string): string {
 const [flag, arg] = process.argv.slice(2);
 
 if (flag === '--check') {
-  const wrong = PACKAGES.filter((f) => versionOf(f) !== arg);
-  if (wrong.length) fail(`Not at ${arg}: ${wrong.map((f) => `${f} (${versionOf(f)})`).join(', ')}`);
-  notes(arg!);
+  if (!arg || !SEMVER.test(arg)) fail('Usage: node scripts/release.ts --check <version>');
+  const { wrong } = versions(arg);
+  if (wrong.length) fail(`Not at ${arg}: ${wrong.join(', ')}`);
+  notes(arg);
   console.log(`All packages at ${arg}, with changelog notes`);
 } else if (flag === '--notes') {
   process.stdout.write(notes(arg!));
@@ -47,13 +89,10 @@ if (flag === '--check') {
   const text = readFileSync(CHANGELOG, 'utf8');
   const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')}( — not released yet)?$`, 'm');
   if (!heading.test(text)) fail(`Write a "## ${version}" section in CHANGELOG.md first`);
-  for (const f of PACKAGES) {
-    const p = path.join(root, f);
-    writeFileSync(p, readFileSync(p, 'utf8').replace(/"version": "[^"]*"/, `"version": "${version}"`));
-  }
+  for (const [file, text] of versions(version).files) writeFileSync(path.join(root, file), text);
   writeFileSync(CHANGELOG, text.replace(heading, `## ${version} — ${new Date().toISOString().slice(0, 10)}`));
   git('commit', '-am', `Release ${version}`);
   const tag = `v${version}`;
   git('tag', '-a', tag, '-m', `Lanka ${version}`);
-  console.log(`Tagged ${tag}. Publish it with: git push origin main ${tag}`);
+  console.log(`Created local tag ${tag}. Merge the release commit through a pull request before pushing the tag. See docs/DEVELOPING.md.`);
 }

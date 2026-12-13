@@ -1,4 +1,4 @@
-// The docs name only files that exist: every repo path in backticks or a link in docs/, README.md and CLAUDE.md is checked.
+// Check paths in the documentation and root guides.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
-const DOCS = [...readdirSync(path.join(REPO, 'docs')).filter((f) => f.endsWith('.md') && f !== 'CHANGELOG.md').map((f) => `docs/${f}`), 'README.md', 'CLAUDE.md'];
+const DOCS = [...readdirSync(path.join(REPO, 'docs')).filter((f) => f.endsWith('.md') && f !== 'CHANGELOG.md').map((f) => `docs/${f}`), 'README.md', 'AGENTS.md', 'CLAUDE.md'];
 
 /** Paths a doc names: backticked words that look like repo files, and relative link targets. */
 export function namedPaths(text: string): string[] {
