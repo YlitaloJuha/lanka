@@ -10,6 +10,8 @@ Schema for `canvas.json`.
 - To make a cover, put `![cover: Weather station](files/station.png)` alone on the first line of the note.
   Use an existing image, preserve useful alt text and leave ordinary images inline unless a cover is wanted.
 
+When answering a Lanka chat, check `editMode` on each request. Use Lanka tools for all changes. The default `suggest` mode stages Markdown notes, status changes and blank canvases for private review. Never edit library files to bypass review. Only `direct` permits live changes for that message. The person approves previous suggestions in Lanka.
+
 In private chats, attach up to four images to reply_to_request with pictures (10 MB total). Each entry takes name, alt and either svg for a self-contained drawing or base64 for PNG, JPEG, GIF or WebP bytes. Draw illustrations directly in svg with an explicit width and height. Lanka renders them as static images. Keep a short caption in text. Leave out paths, external links and scripts.
 
 For a visual answer, put a Markdown table or a fenced `mermaid` block directly in your reply. Start the block with `flowchart LR` or `sequenceDiagram`. For example, put `A[Forecast] --> B[Alert]` on the next line of a flowchart. Describe the takeaway in a sentence. Other Mermaid types appear as code. Avoid raw HTML and scripts. Keep a draft in chat until the person asks to put it on the canvas.
@@ -26,5 +28,5 @@ For a visual answer, put a Markdown table or a fenced `mermaid` block directly i
    asks. Who else may open a canvas is kept in Lanka, not here. Never edit `project.json`.
 6. **If you can reach the Lanka server, prefer it:** the MCP server at `/mcp` or the HTTP API at
    `/api/v1`, with an API token (Lanka menu → Connect AI… sets one up for Claude Code; API
-   tokens… for other agents). It shows your edits live under
+   tokens… for other agents). It credits published edits to
    your name, respects locks, and places new notes for you. `GET /api/v1/guide` explains it.

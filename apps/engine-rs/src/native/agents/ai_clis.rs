@@ -210,6 +210,7 @@ fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, web_sea
         "read_comment_files",
         "node_history",
         "find_icons",
+        "create_canvas",
         "add_note",
         "edit_note",
         "set_item",

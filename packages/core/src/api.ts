@@ -1603,6 +1603,26 @@ export interface AgentRequest {
 
 // --- Agent chats: one ongoing chat per agent, private to its person; each message carries the canvas it came from ---
 
+export interface PreviewNote {
+  id: string;
+  title: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  version?: string;
+  state?: string | null;
+}
+
+export interface CanvasSuggestion {
+  id: string;
+  title: string;
+  projectName?: string;
+  isNew?: boolean;
+  revision: string;
+  changes: { before?: PreviewNote; note: PreviewNote }[];
+}
+
 /** A canvas a chat message came from (the title as it is now; "a canvas you can't open now" once access is gone). */
 export interface ChatCanvas {
   id: string;
@@ -1624,8 +1644,9 @@ export interface AgentChatMessage {
   run?: AgentRunFacts;
   /** The agent asks back: answers its person can pick (buttons), or write their own. */
   options?: string[];
-  /** The person asked for a plan first: nothing changes before they agree. */
-  plan?: true;
+  /** Only the person can authorize live edits, for one message. */
+  direct?: true;
+  suggestions?: CanvasSuggestion[];
   /** The person requested web search for this message only. */
   webSearch?: true;
   /** The person stopped this request before an answer arrived. */
@@ -1739,8 +1760,9 @@ export interface AgentChatRequest {
   from: string;
   /** The person's newest message. */
   message: string;
-  /** Plan first: reply with your plan and ask (options) whether to go ahead; change nothing before they agree. */
-  planFirst?: true;
+  /** Chat writes become private suggestions unless the person explicitly chose direct edits. */
+  editMode?: 'suggest' | 'direct';
+  messageId?: string;
   /** Search the public web and link sources for this request only. */
   webSearch?: true;
   /** The chat, oldest first: the last 40 messages in full, earlier ones cut to a line. `canvas`: where each was

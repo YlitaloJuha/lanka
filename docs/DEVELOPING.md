@@ -91,6 +91,10 @@ The desktop app's Connect (Lanka menu → Connect AI…) writes the plugin folde
 
 `apps/host-admin` is built with `node apps/host-admin/build.ts`; commit the files it writes in `apps/host-rs/assets/admin/` (`pnpm test` fails when they are stale), then rebuild `lanka-host`, which embeds them. To try it: `LANKA_HOST_DATA=<a folder> cargo run -p lanka-host -- admin --no-open --port 3611` and open the link it prints (start `cargo run -p lanka-host` on the same folder to see it with the host running). `cargo test -p lanka-host admin::` covers its server; `e2e/host-admin.spec.ts` the page.
 
+## Checking private edit suggestions
+
+Run `pnpm test:e2e chat-list.spec.ts two-people.spec.ts tour.spec.ts` with the stub providers. Check both edit modes, publishing a new canvas, a teammate’s view before and after applying a selection, and what happens if a selected note changes during review. The Rust MCP tests cover stale requests, cancellation, revoked access and conflicting updates. After changing library or plugin instructions, run `node scripts/engine-assets.ts` and check the generated Markdown alongside the [agent guide](CLAUDE-CODE.md#private-chat-edit-modes).
+
 ## MCP App views in real hosts
 
 The views (`docs/CLAUDE-CODE.md`, MCP App views) are built with `node apps/mcp-views/build.ts`; commit the files it writes in `apps/engine-rs/assets/mcp-views/` (`pnpm test` fails when they are stale). The fake host in `e2e/mcp-app-host.ts` is the spec's protocol under its default content policy; real hosts are checked by hand on a Lanka Dev build, with a project that has a milestone, a canvas with a flowchart and a few items:

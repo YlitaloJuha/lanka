@@ -194,6 +194,28 @@ pub async fn approve(State(e): Shared, Path((id, aid)): Path<(String, String)>, 
     .await
 }
 
+async fn suggestions(State(e): Shared, Path(id): Path<String>, req: Request) -> Response<Body> {
+    let choice = S::Obj(vec![("id", id_schema()), ("text", S::Str(0, 200_000))], &["id"]);
+    let schema = S::Obj(
+        vec![
+            ("messageId", id_schema()),
+            ("revision", id_schema()),
+            ("selected", S::Arr(50, Box::new(choice))),
+            ("discard", S::Bool),
+        ],
+        &["messageId", "revision"],
+    );
+    let b = match body_of(req, &schema).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    blocking(move || match e.decide_suggestions(&id, &b) {
+        Ok(result) => reply(200, &result),
+        Err(super::ApiErr(status, message)) => error(status, message),
+    })
+    .await
+}
+
 fn message_schema() -> S {
     S::Obj(
         vec![
@@ -204,7 +226,7 @@ fn message_schema() -> S {
                 "files",
                 S::Arr(4, Box::new(S::Obj(vec![("id", id_schema()), ("alt", S::Str(0, 200))], &["id"]))),
             ),
-            ("plan", S::Bool),
+            ("direct", S::Bool),
             ("webSearch", S::Bool),
         ],
         &["text"],
@@ -271,7 +293,7 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
         canvas_id: canvas.clone(),
         area: if canvas.is_some() { focus } else { None },
         attachments: sent,
-        plan: b["plan"] == json!(true),
+        direct: b["direct"] == json!(true),
         web_search: b["webSearch"] == json!(true),
         ..Default::default()
     };
@@ -294,6 +316,7 @@ pub fn routes(router: axum::Router<Arc<Engine>>) -> axum::Router<Arc<Engine>> {
         .route("/api/agent-chats/{id}/unarchive", post(unarchive))
         .route("/api/agent-chats/{id}/approvals/{aid}", post(approve))
         .route("/api/agent-chats/{id}/messages", post(write))
+        .route("/api/agent-chats/{id}/suggestions", post(suggestions))
         .route("/api/agent-chats/{id}/retry", post(retry))
         .route("/api/agent-chats/{id}/cancel", post(cancel))
 }

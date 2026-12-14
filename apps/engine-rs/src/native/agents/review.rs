@@ -59,58 +59,66 @@ fn unavailable() -> ApiErr {
 
 impl Engine {
     pub(super) fn review_write<T>(&self, c: &Caller, id: &str, node: &str, act: impl FnOnce(&yrs::Doc) -> T) -> R<T> {
+        self.review_batch(c, id, &[node], act)
+    }
+
+    pub(super) fn review_batch<T>(&self, c: &Caller, id: &str, nodes: &[&str], act: impl FnOnce(&yrs::Doc) -> T) -> R<T> {
         let Some(agent) = &c.agent else { return self.run_write(id, act) };
         let writer = self.person_in(&self.placement(id)).map(|(id, name)| (id, format!("{} ({name})", agent.name)));
         self.run_write(id, |d| {
             let now = format::iso_now_s();
-            let before = snapshot(&doc::folder_doc_from_ydoc(d, &now), node);
+            let original = doc::folder_doc_from_ydoc(d, &now);
             let result = act(d);
-            let after = snapshot(&doc::folder_doc_from_ydoc(d, &now), node);
-            if before == after || equivalent(before.clone(), after.clone()) {
-                return result;
-            }
-            if let Some(who) = &writer {
-                crate::native::host::sync::stamp_engine_writer(d, who);
-            }
-            let kind = if before.is_null() {
-                "new"
-            } else if after.is_null() {
-                "deleted"
-            } else {
-                "edited"
-            };
-            let shown = if after.is_null() { &before } else { &after };
-            let label = history::display_title(shown["block"]["text"]["title"].as_str().unwrap_or(""), shown["text"].as_str().unwrap_or(""));
-            let db = self.db.lock().expect("db");
-            let session = c
-                .session
-                .clone()
-                .or_else(|| {
-                    let since = db::iso(std::time::SystemTime::now() - std::time::Duration::from_secs(900));
-                    let sql = "SELECT session FROM agent_edit WHERE token_id=?1 AND at>=?2 ORDER BY at DESC LIMIT 1";
-                    db.query_row(sql, params![agent.token_id, since], |row| row.get(0)).ok()
-                })
-                .unwrap_or_else(new_id);
-            let edit = c.edit_id.clone().unwrap_or_else(new_id);
-            let sql = "INSERT INTO agent_edit (id,canvas_id,node_id,token_id,actor,session,at,kind,label,prior,result)
+            let updated = doc::folder_doc_from_ydoc(d, &now);
+            for &node in nodes {
+                let before = snapshot(&original, node);
+                let after = snapshot(&updated, node);
+                if before == after || equivalent(before.clone(), after.clone()) {
+                    continue;
+                }
+                if let Some(who) = &writer {
+                    crate::native::host::sync::stamp_engine_writer(d, who);
+                }
+                let kind = if before.is_null() {
+                    "new"
+                } else if after.is_null() {
+                    "deleted"
+                } else {
+                    "edited"
+                };
+                let shown = if after.is_null() { &before } else { &after };
+                let label = history::display_title(shown["block"]["text"]["title"].as_str().unwrap_or(""), shown["text"].as_str().unwrap_or(""));
+                let db = self.db.lock().expect("db");
+                let session = c
+                    .session
+                    .clone()
+                    .or_else(|| {
+                        let since = db::iso(std::time::SystemTime::now() - std::time::Duration::from_secs(900));
+                        let sql = "SELECT session FROM agent_edit WHERE token_id=?1 AND at>=?2 ORDER BY at DESC LIMIT 1";
+                        db.query_row(sql, params![agent.token_id, since], |row| row.get(0)).ok()
+                    })
+                    .unwrap_or_else(new_id);
+                let edit = c.edit_id.clone().unwrap_or_else(new_id);
+                let sql = "INSERT INTO agent_edit (id,canvas_id,node_id,token_id,actor,session,at,kind,label,prior,result)
                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
                 ON CONFLICT(id) DO UPDATE SET result=excluded.result,label=excluded.label
                 WHERE node_id=excluded.node_id AND canvas_id=excluded.canvas_id AND result=excluded.prior";
-            let values = params![
-                edit,
-                id,
-                node,
-                agent.token_id,
-                agent.name,
-                session,
-                db::iso_now(),
-                kind,
-                label,
-                before.to_string(),
-                after.to_string()
-            ];
-            if let Err(err) = db.execute(sql, values) {
-                eprintln!("Could not record agent change: {err}");
+                let values = params![
+                    edit,
+                    id,
+                    node,
+                    agent.token_id,
+                    agent.name,
+                    session,
+                    db::iso_now(),
+                    kind,
+                    label,
+                    before.to_string(),
+                    after.to_string()
+                ];
+                if let Err(err) = db.execute(sql, values) {
+                    eprintln!("Could not record agent change: {err}");
+                }
             }
             result
         })

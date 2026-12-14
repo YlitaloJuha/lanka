@@ -38,6 +38,16 @@ On startup Lanka checks the generated plugin files against this build. The marke
 
 Quiet hours cost nothing: no model call runs until the ring says something waits. A Lanka restart only pauses the monitor.
 
+## Private chat edit modes
+
+Codex CLI and Claude Code receive `messageId` and `editMode` with each chat request. The engine enforces the mode for both MCP and HTTP tools. The person chooses it in the composer with **Shift+Tab**.
+
+- In `suggest` (the default), use `add_note`, `edit_note`, `set_item` for a note’s state or `create_canvas` without a template. Use the returned draft ID for subsequent notes and `read_canvas` to check the draft. A result with `suggested: true` still needs the person’s review. Finish the edits before calling `reply_to_request`.
+- In `direct`, permitted edits go live for that message. Existing proposals stay private. Normal tool permissions apply. Claude’s background permission handler can allow a draft canvas without granting permission to publish it.
+- Only the person can [apply or discard suggestions](MANUAL.md#review-suggestions-in-chat) in Lanka. An agent token cannot call the review endpoint. If a request is stale or ambiguous, check requests again. Never fall back to writing library files.
+
+The engine stores up to 50 proposed changes per canvas and 2 MB of serialized drafts per message. Comment asks and independent terminal work retain their usual permissions.
+
 ## On your own Lanka: headless
 
 The desktop app's own Lanka needs no listening session: `apps/engine-rs/src/native/agents/runner.rs` starts one `claude -p` when a chat or ask waits and no session is listening, with `--model` and `--effort` from the pickers under the chat's composer (core `AGENT_MODELS`, `AGENT_EFFORTS`; the person's `thinking` pref). Its stream (`--output-format stream-json`) gives the answer's run facts: time, tokens, cost, and the steps and changes `readRunStream` reads from its tool calls, which the chat folds into one line. The prompt is fixed and goes through stdin; the person's words come from Lanka's tools, as for a listening session. A `-p` run shows no trust dialog. It runs without `Bash`, `Edit`, `Write`, `NotebookEdit`, `WebFetch`, `AskUserQuestion` and `EnterPlanMode` (`UNATTENDED_DENY`): its questions go in its answer, with `options` for a choice. Anything else that needs approval goes to Lanka's MCP tool `permission_prompt` (`--permission-prompt-tool`), which asks in the person's chat and waits for Allow or Deny; `MCP_TOOL_TIMEOUT` is the run's 10 minutes so the wait holds, and `LANKA_UNATTENDED=1` keeps the plugin's approval hook out of it. The prompt says the run stops after 10 minutes, that text outside `reply_to_request` reaches nobody, and never to run commands that wait for typing. A run that ends cleanly but leaves work it picked up unanswered gives it back and shows as trouble, instead of **Working** forever. It doesn't run while Claude Code here is connected to another Lanka, and watching projects still needs a session.

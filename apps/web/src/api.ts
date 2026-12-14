@@ -200,7 +200,10 @@ export const api = {
   agentChat: (id: string) => request<AgentChat>('GET', `/api/agent-chats/${encodeURIComponent(id)}`),
   retryAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/retry`, {}),
   cancelAgentChat: (id: string, messageId: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/cancel`, { messageId }),
-  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; plan?: boolean; webSearch?: boolean }) =>
+  suggestionContext: (id: string) => request<{ notes: import('@lanka/core').PreviewNote[] }>('GET', `/api/v1/canvases/${encodeURIComponent(id)}`),
+  decideSuggestions: (id: string, messageId: string, revision: string, selected?: { id: string; text?: string }[]) =>
+    request<{ canvasId?: string }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/suggestions`, { messageId, revision, ...(selected ? { selected } : { discard: true }) }),
+  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; direct?: boolean; webSearch?: boolean }) =>
     request<AgentChatMessage>('POST', `/api/agent-chats/${encodeURIComponent(id)}/messages`, body),
   archiveAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/archive`),
   unarchiveAgentChat: (id: string) => request<{ current: boolean }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/unarchive`),

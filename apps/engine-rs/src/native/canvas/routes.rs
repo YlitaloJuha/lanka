@@ -173,6 +173,17 @@ pub struct Made {
 
 /// `make`'s work, for the agent API too.
 pub fn make_entry(e: &Engine, project: Option<String>, title: Option<String>, template: Option<&str>, from: Option<&str>) -> Result<Made, (u16, String)> {
+    make_with_notes(e, project, title, template, from, None)
+}
+
+pub(crate) fn make_with_notes(
+    e: &Engine,
+    project: Option<String>,
+    title: Option<String>,
+    template: Option<&str>,
+    from: Option<&str>,
+    draft: Option<FolderDoc>,
+) -> Result<Made, (u16, String)> {
     let project = project.unwrap_or_else(|| e.default_project());
     let Some(p) = e.all_projects().into_iter().find(|p| p.id == project) else {
         return Err((403, "That project is read-only for you".into()));
@@ -184,15 +195,15 @@ pub fn make_entry(e: &Engine, project: Option<String>, title: Option<String>, te
         Ok(c) => c,
         Err((status, m)) => return Err((status, m)),
     };
-    let made_from = content.is_some();
+    let made_from = content.is_some() || draft.is_some();
     let (doc, source, heights) = match content {
         Some((_, doc, source, heights)) => (doc, source, heights),
         None => {
             let title = asked.unwrap_or_else(|| format::DEFAULT_TITLE.into());
-            let doc = FolderDoc {
+            let doc = draft.unwrap_or_else(|| FolderDoc {
                 manifest: format::new_manifest(&title, &format::iso_now_s()),
                 bodies: Default::default(),
-            };
+            });
             (doc, None, vec![])
         }
     };

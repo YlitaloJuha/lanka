@@ -109,8 +109,11 @@ fn read_message(v: &Value) -> Option<Value> {
     if !options.is_empty() {
         o.insert("options".into(), json!(options));
     }
-    if r.get("plan") == Some(&json!(true)) {
-        o.insert("plan".into(), json!(true));
+    if let Some(drafts) = r.get("suggestions").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        o.insert("suggestions".into(), json!(drafts));
+    }
+    if r.get("direct") == Some(&json!(true)) {
+        o.insert("direct".into(), json!(true));
     }
     if r.get("webSearch") == Some(&json!(true)) {
         o.insert("webSearch".into(), json!(true));
@@ -293,7 +296,7 @@ pub struct NewMessage {
     pub canvas_id: Option<String>,
     pub area: Option<Value>,
     pub options: Vec<String>,
-    pub plan: bool,
+    pub direct: bool,
     pub web_search: bool,
     pub reply_to: Option<String>,
     /// Pictures kept outside the doc: the text may be empty.
@@ -313,8 +316,16 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     if !input.options.is_empty() && !input.by_agent {
         return Err("Only the agent offers choices".into());
     }
-    if input.plan && input.by_agent {
-        return Err("Only the person asks for a plan first".into());
+    if !input.by_agent
+        && chat
+            .messages
+            .last()
+            .is_some_and(|last| last["byAgent"] != true && last["cancelled"] != true && (last["direct"] == true) != input.direct)
+    {
+        return Err("Finish or cancel the current request before switching edit modes".into());
+    }
+    if input.direct && input.by_agent {
+        return Err("Only the person can authorize direct edits".into());
     }
     if input.web_search && input.by_agent {
         return Err("Only the person can request web search".into());
@@ -353,8 +364,8 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     if !input.options.is_empty() {
         msg.insert("options".into(), json!(input.options));
     }
-    if input.plan {
-        msg.insert("plan".into(), json!(true));
+    if input.direct {
+        msg.insert("direct".into(), json!(true));
     }
     if input.web_search {
         msg.insert("webSearch".into(), json!(true));
@@ -462,7 +473,7 @@ pub fn set_message_run(doc: &Doc, chat_id: &str, message_id: &str, facts: &Value
     set_message_field(doc, chat_id, message_id, "run", run)
 }
 
-fn set_message_field(doc: &Doc, chat_id: &str, message_id: &str, key: &str, value: Value) -> Result<(), String> {
+pub(super) fn set_message_field(doc: &Doc, chat_id: &str, message_id: &str, key: &str, value: Value) -> Result<(), String> {
     let m = chat_map(doc, chat_id)?;
     let Some(Out::YArray(list)) = m.get(&doc.transact(), "messages") else {
         return Err("There is no such chat".into());
@@ -692,8 +703,11 @@ pub fn to_message(m: &Value, titles: &dyn Fn(&str) -> Option<String>, files: Opt
     if let Some(opts) = m.get("options").filter(|o| o.as_array().is_some_and(|a| !a.is_empty())) {
         o.insert("options".into(), opts.clone());
     }
-    if m.get("plan") == Some(&json!(true)) {
-        o.insert("plan".into(), json!(true));
+    if let Some(drafts) = m.get("suggestions").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        o.insert("suggestions".into(), json!(drafts));
+    }
+    if m.get("direct") == Some(&json!(true)) {
+        o.insert("direct".into(), json!(true));
     }
     if m.get("webSearch") == Some(&json!(true)) {
         o.insert("webSearch".into(), json!(true));
@@ -754,6 +768,8 @@ pub struct ChatInfo {
 
 /// An ongoing chat to an agent where the person wrote after the agent last answered.
 pub struct PendingChat {
+    pub message_id: String,
+    pub direct: bool,
     pub chat_id: String,
     pub last_at: String,
     pub delivered_at: Option<String>,
@@ -781,7 +797,7 @@ impl Engine {
     }
 
     /// `events.toUsers(…, 'asks')`: the Agents panel follows chats live.
-    fn chat_changed(&self) {
+    pub(super) fn chat_changed(&self) {
         self.to_me("asks", &json!({}));
     }
 
@@ -912,7 +928,7 @@ impl Engine {
             let token = chat_of(d, chat_id).map(|c| c.agent).ok_or("No such chat")?;
             let m = NewMessage {
                 options: if m.by_agent { clean_options(&m.options) } else { m.options.clone() },
-                plan: m.plan && !m.by_agent,
+                direct: m.direct && !m.by_agent,
                 ..m.clone()
             };
             add_message(d, chat_id, &m, &at).map(|id| (id, token))
@@ -999,11 +1015,14 @@ impl Engine {
         mine.into_iter()
             .filter_map(|c| {
                 let (person, agent) = waiting_times(&c);
+                let last = c.messages.iter().rfind(|m| m["byAgent"] != true)?;
                 crate::native::comments::store::is_waiting(person.as_deref(), agent.as_deref(), c.picked_at.as_deref()).then(|| PendingChat {
+                    message_id: last["id"].as_str().unwrap_or("").into(),
+                    direct: last["direct"] == true,
                     chat_id: c.id,
                     last_at: person.unwrap_or_default(),
                     delivered_at: c.picked_at,
-                    web_search: c.messages.iter().rev().find(|m| m["byAgent"] != true).is_some_and(|m| m["webSearch"] == true),
+                    web_search: last["webSearch"] == true,
                 })
             })
             .collect()
@@ -1218,7 +1237,7 @@ mod tests {
             T1,
         )
         .unwrap();
-        let m3 = add_message(&doc, &chat, &NewMessage { plan: true, ..msg("Auth") }, T1).unwrap();
+        let m3 = add_message(&doc, &chat, &NewMessage { direct: true, ..msg("Auth") }, T1).unwrap();
         let c = chat_of(&doc, &chat).unwrap();
         assert_eq!(summary(&c)["title"], json!("Plan the API"));
         assert_eq!(
@@ -1226,13 +1245,21 @@ mod tests {
             vec![
                 json!({ "id": m1, "text": "Plan the API\nwith details", "at": T0, "canvasId": "C1", "area": area, "files": [] }),
                 json!({ "id": m2, "byAgent": true, "text": "Which part?", "at": T1, "files": [], "options": ["Auth", "Search"], "run": { "ms": 1200, "tokens": 3400, "model": "claude" } }),
-                json!({ "id": m3, "text": "Auth", "at": T1, "files": [], "plan": true }),
+                json!({ "id": m3, "text": "Auth", "at": T1, "files": [], "direct": true }),
             ]
         );
         assert!(
-            add_message(&doc, &chat, &NewMessage { plan: true, ..agent_msg("x") }, T1)
-                .unwrap_err()
-                .contains("plan")
+            add_message(
+                &doc,
+                &chat,
+                &NewMessage {
+                    direct: true,
+                    ..agent_msg("x")
+                },
+                T1
+            )
+            .unwrap_err()
+            .contains("direct")
         );
         assert!(
             add_message(

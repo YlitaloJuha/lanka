@@ -30,6 +30,7 @@ pub mod rings;
 pub mod routes;
 pub mod runner;
 pub mod schema;
+mod suggestions;
 pub mod watch_routes;
 pub mod watching;
 pub mod write;
@@ -109,6 +110,7 @@ pub struct Around {
     /// Ring polls per token.
     pub ring_seen: Mutex<HashMap<String, Wait>>,
     pub runner: runner::Runner,
+    suggestions: Mutex<suggestions::Sessions>,
     /// Calls per token in the current minute (`AgentApi.spent`).
     spent: Mutex<HashMap<String, (i64, u32)>>,
 }
@@ -125,6 +127,7 @@ impl Default for Around {
             watch_waits: Mutex::default(),
             ring_seen: Mutex::default(),
             runner: Default::default(),
+            suggestions: Default::default(),
             spent: Mutex::default(),
         }
     }

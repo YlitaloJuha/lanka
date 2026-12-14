@@ -111,6 +111,9 @@ impl Engine {
 
     /// `permissionPrompt`: asks the person in their chat to allow a step, waits for Allow or Deny (4 minutes), and answers in the shape Claude Code reads.
     pub fn agent_permission_prompt(&self, c: &Caller, tool_name: &str, input: &Value, cancel: &AtomicBool) -> R<Value> {
+        if tool_name == format!("{}__create_canvas", super::chats::LANKA_TOOLS_RULE) && self.suggestion_turn(c)?.is_some() {
+            return Ok(json!({ "behavior": "allow", "updatedInput": input }));
+        }
         let made = self.agent_ask_approval(c, tool_name, input)?;
         let id = made["id"].as_str().unwrap_or("").to_string();
         let state = self.agent_approval_state(c, &id, APPROVAL_MS + 1000, cancel)?;
@@ -268,9 +271,8 @@ impl Engine {
             })
             .collect();
         let mut r = json!({ "id": request, "kind": "chat", "from": from, "message": newest["text"] });
-        if newest["plan"] == json!(true) {
-            r["planFirst"] = json!(true);
-        }
+        r["editMode"] = json!(if newest["direct"] == true { "direct" } else { "suggest" });
+        r["messageId"] = newest["id"].clone();
         if newest["webSearch"] == true {
             r["webSearch"] = json!(true);
         }

@@ -87,10 +87,11 @@ It stays small on purpose: one app per person, one host per team, plain files on
 
 - **Ask for a diagram in chat.** In this field test, growers can snooze frost alerts until 06:00. Codex draws the decision in the reply so you can check it against the plan before changing the canvas.
 - **Choose who answers.** Link Codex CLI or Claude Code in [Connect AI](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli). Use your existing subscription and open the Assistant with ⌘J. Switch conversations in the list on the left. Drag the title or resize the chat to keep the notes you need in view.
+- **Review changes before sharing.** Private chat starts in [Suggest edits](docs/MANUAL.md#review-suggestions-in-chat). Ask for a shorter warning and a new field test. Edit the wording, select the notes you want and apply them together. **Shift+Tab** switches to **Direct edit** for one message.
 - **Work from your terminal or an MCP app.** Lanka’s tools return text in the terminal. In [hosts that render MCP Apps](docs/CLAUDE-CODE.md#mcp-app-views), explore a canvas, move a card on the board or check progress on a milestone timeline. Compare an agent’s edits to text, diagrams and tasks in the chat or in [Review changes](docs/MANUAL.md#what-changed). Claude Code also gets a plugin that keeps the spec current as you code.
 
 <p align="center">
-  <img alt="The floating Assistant shows three sessions and a Codex reply with an inline flowchart over the field test canvas" src="docs/images/assistant.png" width="100%">
+  <img alt="Private preview of a revised snooze rule and a proposed field test. Checkboxes select the changes to share." src="docs/images/assistant.png" width="100%">
 </p>
 
 ## Teams
