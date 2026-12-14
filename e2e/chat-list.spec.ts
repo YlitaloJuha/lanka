@@ -183,6 +183,7 @@ test('Direct edit and Web search apply to one message and Shift-Tab toggles edit
   await attached.click();
   await expect(page.getByRole('dialog', { name: 'Picture 1 of 1' }).getByRole('link', { name: 'Download' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(attached).toBeFocused();
   await box.fill('Keep this one local');
   await box.press('Enter');
   await expect(chat.getByText('Keep this one local', { exact: true })).toBeVisible();
