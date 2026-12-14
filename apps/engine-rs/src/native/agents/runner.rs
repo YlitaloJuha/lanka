@@ -801,6 +801,12 @@ impl Engine {
     async fn runner_batch(self: &Arc<Self>, token_id: &str, batch: &Batch, stop: Arc<tokio::sync::Notify>) -> Option<&'static str> {
         let web_search = batch.web_search;
         let (cli, binary, flags) = self.runner_cli(token_id, web_search)?;
+        if batch.suggest
+            && let (Some(chat), Some(message)) = (&batch.chat, &batch.message)
+            && self.reset_failed_drafts(chat, message).is_err()
+        {
+            return Some("headless");
+        }
         let r = &self.agents_around.runner;
         let started = now_ms();
         let started_iso = crate::native::git::iso_ms(started);

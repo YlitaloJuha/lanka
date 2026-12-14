@@ -151,6 +151,8 @@ dialog.proposal-dialog {
   box-shadow: none;
 }
 
+.proposal-current .proposal-note { background: var(--panel); }
+
 .proposal-note.is-live {
   border-color: var(--line);
   color: var(--fg-2);
@@ -202,8 +204,8 @@ dialog.proposal-dialog {
 }
 
 @media (max-width: 640px) {
-  .proposal-footer span, .proposal-head h2 span { display: none; }
+  .proposal-footer span { display: none; }
   .proposal-footer { justify-content: space-between; }
-  .proposal-head h2 { order: 1; flex-basis: 100%; }
+  .proposal-head h2 { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; max-height: 20vh; overflow-y: auto; }
   .proposal-head .icon { margin-left: auto; }
 }

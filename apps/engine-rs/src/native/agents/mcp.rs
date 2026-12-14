@@ -872,6 +872,123 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn private_turn_is_scoped_to_the_session_that_collected_it() {
+        let d = tempfile::tempdir().unwrap();
+        let e = test_engine(d.path());
+        let a = agent(false);
+        let mut listener = HeaderMap::new();
+        listener.insert("x-lanka-session", uuid::Uuid::new_v4().to_string().parse().unwrap());
+        let mut other = HeaderMap::new();
+        other.insert("x-lanka-session", uuid::Uuid::new_v4().to_string().parse().unwrap());
+        let cv = parsed(&tool_call(&e, &a, &other, "create_canvas", json!({"title":"Live"})))["id"].clone();
+        let chat = e.chat_open(&a.token_id, &a.name, true);
+        let message = e
+            .chat_add(
+                &chat,
+                &super::super::chats::NewMessage {
+                    text: "Draft".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let _ = tool_call(&e, &a, &listener, "list_requests", json!({}));
+        let add = |h, text| tool_call(&e, &a, h, "add_note", json!({"canvasId":cv,"text":text}));
+        assert_eq!(parsed(&add(&listener, "Draft"))["suggested"], true);
+        let read = |h| parsed(&tool_call(&e, &a, h, "read_canvas", json!({"canvasId":cv})))["notes"].clone();
+        assert_eq!(read(&other), json!([]));
+        assert_ne!(parsed(&add(&other, "Separate"))["suggested"], true);
+        assert_eq!(read(&other)[0]["text"], "Separate");
+        assert_eq!(read(&listener).as_array().unwrap().len(), 2);
+        assert!(e.chat_cancel(&chat, message["id"].as_str().unwrap()));
+        assert_eq!(add(&listener, "Late")["isError"], true);
+        assert_eq!(parsed(&tool_call(&e, &a, &listener, "list_requests", json!({}))), json!([]));
+        assert_ne!(add(&listener, "Independent")["isError"], true);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn private_turn_rejects_late_tool_calls_after_engine_restart() {
+        let d = tempfile::tempdir().unwrap();
+        let e = test_engine(d.path());
+        let a = agent(false);
+        let mut h = HeaderMap::new();
+        h.insert("x-lanka-session", uuid::Uuid::new_v4().to_string().parse().unwrap());
+        let cv = parsed(&tool_call(&e, &a, &h, "create_canvas", json!({"title":"Live"})))["id"].clone();
+        let chat = e.chat_open(&a.token_id, &a.name, true);
+        let msg = e
+            .chat_add(
+                &chat,
+                &super::super::chats::NewMessage {
+                    text: "Draft".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let req = parsed(&tool_call(&e, &a, &h, "list_requests", json!({})));
+        assert_eq!(req[0]["messageId"], msg["id"]);
+        assert!(e.chat_cancel(&chat, msg["id"].as_str().unwrap()));
+        drop(e);
+        let e = test_engine(d.path());
+        assert_eq!(tool_call(&e, &a, &h, "add_note", json!({"canvasId":cv,"text":"Late"}))["isError"], true);
+        assert_eq!(e.agent_read(&Caller::default(), cv.as_str().unwrap()).unwrap()["notes"], json!([]));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn private_turn_retry_only_replaces_unanswered_drafts() {
+        let d = tempfile::tempdir().unwrap();
+        let e = test_engine(d.path());
+        let a = agent(false);
+        let call = |tool, args| tool_call(&e, &a, &HeaderMap::new(), tool, args);
+        let chat = e.chat_open(&a.token_id, &a.name, true);
+        let msg = e
+            .chat_add(
+                &chat,
+                &super::super::chats::NewMessage {
+                    text: "Draft".into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let request = parsed(&call("list_requests", json!({})))[0].clone();
+        assert_eq!(parsed(&call("create_canvas", json!({"title":"Unfinished"})))["suggested"], true);
+        e.reset_failed_drafts(&chat, msg["id"].as_str().unwrap()).unwrap();
+        assert!(e.chat_messages(&chat)[0].get("suggestions").is_none());
+        assert_eq!(parsed(&call("create_canvas", json!({"title":"Complete"})))["suggested"], true);
+        assert_ne!(call("reply_to_request", json!({"requestId":request["id"],"text":"Ready"}))["isError"], true);
+        e.reset_failed_drafts(&chat, msg["id"].as_str().unwrap()).unwrap();
+        let drafts = e.chat_messages(&chat)[0]["suggestions"].clone();
+        assert_eq!(drafts.as_array().unwrap().len(), 1);
+        assert_eq!(drafts[0]["title"], "Complete");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn private_turn_polls_one_actionable_chat_at_a_time() {
+        let d = tempfile::tempdir().unwrap();
+        let e = test_engine(d.path());
+        let a = agent(false);
+        let call = |tool, args| tool_call(&e, &a, &HeaderMap::new(), tool, args);
+        for text in ["A", "B"] {
+            let chat = e.chat_open(&a.token_id, &a.name, true);
+            e.chat_add(
+                &chat,
+                &super::super::chats::NewMessage {
+                    text: text.into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        }
+        let mut ids = std::collections::HashSet::new();
+        for _ in 0..2 {
+            let requests = parsed(&call("list_requests", json!({})));
+            assert_eq!(requests.as_array().unwrap().len(), 1);
+            let request = &requests[0];
+            assert!(ids.insert(request["id"].clone()));
+            assert_eq!(parsed(&call("create_canvas", json!({"title":"Draft"})))["suggested"], true);
+            assert_ne!(call("reply_to_request", json!({"requestId":request["id"],"text":"Ready"}))["isError"], true);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn chat_tools_stage_private_notes_and_canvases_for_both_providers() {
         for name in ["Codex CLI", "Claude Code"] {
             let d = tempfile::tempdir().unwrap();
@@ -929,6 +1046,17 @@ mod tests {
             let canvas = e.agent_read(&Caller::default(), made["canvasId"].as_str().unwrap()).unwrap();
             assert_eq!(canvas["title"], "Draft");
             assert_eq!(canvas["notes"][0]["text"], "Private");
+            let history = e.agent_edits(&Caller::default(), made["canvasId"].as_str().unwrap(), None, None).unwrap();
+            assert_eq!(history.len(), 1);
+            assert_eq!(history[0]["kind"], "new");
+            e.undo_agent_edit(&Caller::default(), made["canvasId"].as_str().unwrap(), history[0]["id"].as_str().unwrap())
+                .unwrap();
+            assert!(
+                e.agent_read(&Caller::default(), made["canvasId"].as_str().unwrap()).unwrap()["notes"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
             assert!(decide(1, &note["id"]).is_err());
             let send = |direct| {
                 e.chat_add(

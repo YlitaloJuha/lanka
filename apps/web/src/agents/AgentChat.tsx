@@ -245,6 +245,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area }).then(
       () => {
         markStep('ask');
+        setDirect(false);
+        setWebSearch(false);
         asking.clear();
         reload();
       },

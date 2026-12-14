@@ -110,7 +110,7 @@ pub struct Around {
     /// Ring polls per token.
     pub ring_seen: Mutex<HashMap<String, Wait>>,
     pub runner: runner::Runner,
-    suggestions: Mutex<suggestions::Sessions>,
+    suggestions: Mutex<()>,
     /// Calls per token in the current minute (`AgentApi.spent`).
     spent: Mutex<HashMap<String, (i64, u32)>>,
 }

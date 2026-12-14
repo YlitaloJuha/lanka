@@ -608,14 +608,14 @@ When you come back to a canvas, Lanka shows what others changed since you last l
 
 Open **AI chat** and ask Codex CLI or Claude Code to change a note. **Suggest edits** is on by default. Try “Snooze frost alerts until 06:00 and add a field test.” The team still sees the original one-hour rule.
 
-1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to step through changes.
+1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
 2. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
 3. Tick the notes you want, then choose **Apply**. The team sees just that selection. Unchecked suggestions stay in chat. Closing the preview keeps the original suggestions. **Discard** removes all remaining suggestions for that canvas in this reply.
 4. If a selected note changed or is locked, Lanka stops the whole selection. Leave that note out or request an updated suggestion.
 
 ![A private preview compares a change to the snooze rule with a new field test.](images/assistant.png)
 
-For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat.
+For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat. Once published, the initial notes appear in **Review changes**.
 
 **Shift+Tab** in the message box switches between **Suggest edits** and **Direct edit**. Direct edit lets the next message change the live canvas and resets on send. It leaves earlier suggestions alone. Use it for actions outside preview, such as imports or deletions, if your provider and permissions allow them.
 

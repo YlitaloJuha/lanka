@@ -46,6 +46,8 @@ Codex CLI and Claude Code receive `messageId` and `editMode` with each chat requ
 - In `direct`, permitted edits go live for that message. Existing proposals stay private. Normal tool permissions apply. Claude’s background permission handler can allow a draft canvas without granting permission to publish it.
 - Only the person can [apply or discard suggestions](MANUAL.md#review-suggestions-in-chat) in Lanka. An agent token cannot call the review endpoint. If a request is stale or ambiguous, check requests again. Never fall back to writing library files.
 
+A listener collects one chat at a time. Finish it before fetching the next. The engine remembers the last message for each token and bridge session across restarts. An empty background wait keeps that association, so a late call from a cancelled turn cannot become a live edit. To resume independent work after a reply, call `list_requests` and check that it returns no work. HTTP clients without a session share a single listener identity per token.
+
 The engine stores up to 50 proposed changes per canvas and 2 MB of serialized drafts per message. Comment asks and independent terminal work retain their usual permissions.
 
 ## On your own Lanka: headless

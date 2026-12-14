@@ -243,7 +243,7 @@ impl Engine {
         }
         out.extend(self.chat_requests(c, base, only_new)?);
         self.filter_run_requests(&token, &mut out);
-        self.bind_chat_turn(c, &out);
+        self.bind_chat_turn(c, &mut out, only_new)?;
         Ok(out)
     }
 

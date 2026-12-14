@@ -6,13 +6,12 @@ use crate::native::canvas::{
     history,
     layout::{self, Bx, js_round},
 };
-use crate::native::{Engine, text::new_id, tokens};
+use crate::native::{Engine, db, text::new_id, tokens};
+use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::MutexGuard;
-
-pub(super) type Sessions = HashMap<(String, String), String>;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,7 +35,7 @@ struct Change {
 }
 
 pub(super) struct Turn<'a> {
-    _guard: MutexGuard<'a, Sessions>,
+    _guard: MutexGuard<'a, ()>,
     chat: String,
     message: String,
     drafts: Vec<Draft>,
@@ -74,55 +73,56 @@ fn rect(n: &Value) -> Bx {
     }
 }
 
+fn turn_key(token: &str, c: &Caller) -> String {
+    format!("chat-turn/{token}/{}", c.session.as_deref().unwrap_or("http"))
+}
+
 impl Engine {
-    // A listener cannot inherit the next message's direct permission after replying or cancellation.
-    pub(super) fn bind_chat_turn(&self, c: &Caller, requests: &[Value]) {
-        let Some(a) = &c.agent else { return };
-        let mut sessions = self.agents_around.suggestions.lock().expect("suggestions");
-        // Stateless HTTP callers share a single listener identity per token.
-        let key = (a.token_id.clone(), c.session.clone().unwrap_or_default());
-        if requests.is_empty() {
-            if c.session.is_none() && self.chat_pending(&a.token_id).is_empty() {
-                sessions.remove(&key);
-            }
-            return;
+    // The stdio bridge can outlive the engine. Keep its last message ID across restarts.
+    pub(super) fn bind_chat_turn(&self, c: &Caller, requests: &mut Vec<Value>, waiting: bool) -> R<()> {
+        let Some(a) = &c.agent else { return Ok(()) };
+        let _guard = self.agents_around.suggestions.lock().expect("suggestions");
+        let key = turn_key(&a.token_id, c);
+        if let Some(at) = requests.iter().position(|r| r["kind"] == "chat") {
+            // A tool call has one session but no chat selector. Hand out one chat per poll.
+            let request = requests.remove(at);
+            let id = request["messageId"].as_str().ok_or_else(stale)?;
+            db::set_setting(&self.db.lock().expect("db"), &key, id).map_err(|_| stale())?;
+            requests.clear();
+            requests.push(request);
+        } else if !requests.is_empty() || (!waiting && self.chat_pending(&a.token_id).is_empty()) {
+            // Polling for new work in the background must not clear a cancelled turn.
+            self.db
+                .lock()
+                .expect("db")
+                .execute("DELETE FROM app_setting WHERE key=?1", [&key])
+                .map_err(|_| stale())?;
         }
-        let mut chats = requests.iter().filter(|r| r["kind"] == "chat");
-        if let Some(first) = chats.next() {
-            let id = if chats.next().is_none() {
-                first["messageId"].as_str().unwrap_or("")
-            } else {
-                ""
-            };
-            sessions.insert(key, id.into());
-        } else {
-            sessions.remove(&key);
-        }
+        Ok(())
     }
 
     pub(super) fn suggestion_turn<'a>(&'a self, c: &Caller) -> R<Option<Turn<'a>>> {
         let Some(a) = &c.agent else { return Ok(None) };
         let guard = self.agents_around.suggestions.lock().expect("suggestions");
-        let bound = guard.get(&(a.token_id.clone(), c.session.clone().unwrap_or_default()));
-        let run = self.runner_message(&a.token_id);
-        let mut pending = self.chat_pending(&a.token_id);
-        if let Some(id) = bound.or(run.as_ref()) {
-            pending.retain(|p| &p.message_id == id);
-            if pending.is_empty() || run.as_ref().is_some_and(|r| r != id) {
+        let bound: Option<String> = self
+            .db
+            .lock()
+            .expect("db")
+            .query_row("SELECT value FROM app_setting WHERE key=?1", [turn_key(&a.token_id, c)], |row| row.get(0))
+            .optional()
+            .map_err(|_| stale())?;
+        let Some(id) = bound else {
+            // An unbound terminal works independently. Stateless calls must collect the pending request first.
+            if c.session.is_none() && !self.chat_pending(&a.token_id).is_empty() {
                 return Err(stale());
             }
+            return Ok(None);
+        };
+        if self.runner_message(&a.token_id).is_some_and(|run| run != id) {
+            return Err(stale());
         }
-        if pending.len() > 1 {
-            return Err(ApiErr::new(
-                409,
-                "Several chats are waiting. Answer one at a time and check requests again before editing.",
-            ));
-        }
-        let Some(p) = pending.pop() else { return Ok(None) };
+        let p = self.chat_pending(&a.token_id).into_iter().find(|p| p.message_id == id).ok_or_else(stale)?;
         if p.direct {
-            if bound.is_none() {
-                return Err(stale());
-            }
             return Ok(None);
         }
         let rows = self.chat_messages(&p.chat_id);
@@ -137,6 +137,14 @@ impl Engine {
 
     pub(super) fn require_live_edits(&self, c: &Caller) -> R<()> {
         if self.suggestion_turn(c)?.is_some() { Err(unsupported()) } else { Ok(()) }
+    }
+
+    pub(super) fn reset_failed_drafts(&self, chat: &str, mid: &str) -> R<()> {
+        let _guard = self.agents_around.suggestions.lock().expect("suggestions");
+        if self.chat_messages(chat).last().is_some_and(|m| m["id"] == mid && m["suggestions"].is_array()) {
+            self.save_drafts(chat, mid, &[], true)?;
+        }
+        Ok(())
     }
 
     fn save_drafts(&self, chat: &str, mid: &str, list: &[Draft], pending: bool) -> R<()> {
@@ -362,22 +370,24 @@ impl Engine {
         if self.project_read_only(&draft.project_id) {
             return Err(ApiErr::forbidden("This project is read-only"));
         }
+        let nodes: Vec<_> = selected.iter().map(|ch| ch.note["id"].as_str().unwrap_or("")).collect();
         if draft.is_new {
             let mut f = FolderDoc {
                 manifest: format::new_manifest(&draft.title, &format::iso_now_s()),
                 bodies: Default::default(),
             };
             apply_to_folder(&mut f, selected)?;
-            let made = crate::native::canvas::routes::make_with_notes(self, Some(draft.project_id.clone()), None, None, None, Some(f))
+            let made = crate::native::canvas::routes::make_with_notes(self, Some(draft.project_id.clone()), None, None, None, Some(f.clone()))
                 .map_err(|(s, m)| ApiErr::new(s, m))?;
-            return Ok(made.entry["id"].as_str().unwrap_or("").into());
+            let id = made.entry["id"].as_str().ok_or_else(stale)?;
+            self.review_initial_notes(c, id, &nodes, &f);
+            return Ok(id.into());
         }
         let id = &draft.id;
         self.agent_editable(c, id)?;
         if self.placement(id) != draft.project_id {
             return Err(ApiErr::new(409, "The canvas moved to a different project. Request a fresh suggestion."));
         }
-        let nodes: Vec<_> = selected.iter().map(|ch| ch.note["id"].as_str().unwrap_or("")).collect();
         for node in &nodes {
             self.refuse_if_locked(id, node)?
         }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Background, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Check, ChevronLeft, ChevronRight, Eye, LockKeyhole, Maximize, Minus, Pencil, Plus, X } from 'lucide-react';
-import { diffLines, type CanvasSuggestion, type PreviewNote } from '@lanka/core';
+import { diffLines, displayTitle, type CanvasSuggestion, type PreviewNote } from '@lanka/core';
 import { api } from '../api.ts';
 import { announce } from '../ui/announce.ts';
 import { Modal } from '../ui/Modal.tsx';
@@ -48,7 +48,7 @@ function Difference({ before, after }: { before: string; after: string }) {
 function Note({ note }: { note: PreviewNote }) {
   return (
     <article className="proposal-note is-live nowheel">
-      {note.title && !note.text.startsWith(note.title) && <strong>{note.title}</strong>}
+      {note.title && note.title !== displayTitle(undefined, note.text) && <strong>{note.title}</strong>}
       <div>{note.text}</div>
       {note.state && <small>{note.state}</small>}
     </article>
@@ -73,7 +73,7 @@ function SuggestedNote({ change: { before, note }, selected, onToggle, text, onT
         </button>
       </header>
       {titleChanged ? <strong><Difference before={before.title} after={note.title} /></strong>
-        : note.title && !(before ?? note).text.startsWith(note.title) && <strong>{note.title}</strong>}
+        : note.title && note.title !== displayTitle(undefined, (before ?? note).text) && <strong>{note.title}</strong>}
       {editing
         ? <textarea className="nopan" aria-label="Suggested Markdown" value={text} onChange={(e) => onText(e.target.value)} maxLength={200_000} rows={6} />
         : <div className="proposal-words nopan">{before ? <Difference before={before.text} after={text} /> : text}</div>}
@@ -83,9 +83,8 @@ function SuggestedNote({ change: { before, note }, selected, onToggle, text, onT
   );
 }
 
-function PreviewTools({ ids }: { ids: string[] }) {
+function PreviewTools({ ids, index, setIndex }: { ids: string[]; index: number; setIndex(index: number): void }) {
   const flow = useReactFlow();
-  const [index, setIndex] = useState(-1);
   const step = (by: number) => {
     const next = index === -1 ? (by > 0 ? 0 : ids.length - 1) : (index + by + ids.length) % ids.length;
     setIndex(next);
@@ -106,7 +105,7 @@ function PreviewTools({ ids }: { ids: string[] }) {
 }
 
 const asNode = (note: PreviewNote, content: ReactNode, zIndex = 0): ReviewNode => ({
-  id: note.id, type: 'preview', position: { x: note.x, y: note.y }, style: { width: note.w, pointerEvents: 'all' }, data: { content }, zIndex,
+  id: note.id, type: 'preview', position: { x: note.x, y: note.y }, className: zIndex === 2 ? 'proposal-current' : undefined, style: { width: note.w, pointerEvents: 'all' }, data: { content }, zIndex,
 });
 
 type Props = { chatId: string; messageId: string; draft: CanvasSuggestion; reload(): void; waiting: boolean; onOpenCanvas(id: string): void };
@@ -118,6 +117,7 @@ function Review({ chatId, messageId, draft, reload, close, onOpenCanvas }: Props
     return () => cancelAnimationFrame(frame);
   }, []);
   const [team, setTeam] = useState(false);
+  const [index, setIndex] = useState(-1);
   const [live, setLive] = useState<PreviewNote[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -157,14 +157,14 @@ function Review({ chatId, messageId, draft, reload, close, onOpenCanvas }: Props
         <SuggestedNote change={change} selected={!skipped.includes(id)}
           onToggle={() => setSkipped((s) => s.includes(id) ? s.filter((i) => i !== id) : [...s, id])}
           text={edits[id] ?? note.text} onText={(text) => setEdits((prev) => ({ ...prev, [id]: text }))} />
-      ), 1));
+      ), ids[index] === id ? 2 : 1));
     }
   }
   return (
     <Modal title="Review suggestions" head={false} className="proposal-dialog" onClose={close}>
       <header className="proposal-head">
         <span className="proposal-lock"><LockKeyhole size={13} /> Only you</span>
-        <h2>{draft.projectName && <span>{draft.projectName} / </span>}{draft.title}</h2>
+        <h2 title={[draft.projectName, draft.title].filter(Boolean).join(' / ')}>{draft.projectName && <span>{draft.projectName} / </span>}{draft.title}</h2>
         {isNew ? <span>New canvas</span> : (
           <div className="proposal-switch">
             <button type="button" aria-pressed={!team} onClick={() => setTeam(false)}>Preview</button>
@@ -180,7 +180,7 @@ function Review({ chatId, messageId, draft, reload, close, onOpenCanvas }: Props
             fitViewOptions={{ maxZoom: 1, padding: 0.22, ...(ids.length ? { nodes: ids.map((id) => ({ id })) } : {}) }}>
             <Background id="proposal" color="var(--line)" gap={24} size={1.6} />
           </ReactFlow>
-          <PreviewTools ids={team ? [] : ids} />
+          <PreviewTools ids={team ? [] : ids} index={index} setIndex={setIndex} />
         </ReactFlowProvider>}
         {!nodes.length && <span className="proposal-empty">{team ? 'No notes on the team canvas' : 'Empty canvas'}</span>}
       </div>
