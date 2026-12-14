@@ -21,6 +21,30 @@ const RESYNC_MS = 400;
 const RESYNC_MAX_MS = 30_000;
 const RESYNC_CALM_MS = 60_000;
 
+/** Rejoin just this document after a server reset. The provider handles whole-socket reconnects itself. */
+export function rejoinOnReset(provider: HocuspocusProvider, onReset?: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let tries = 0;
+  let restarted = 0;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  provider.on('close', () => {
+    if (provider.configuration.websocketProvider.status !== WebSocketStatus.Connected || timer) return;
+    onReset?.();
+    tries = Date.now() - restarted < RESYNC_CALM_MS ? tries + 1 : 0;
+    timer = setTimeout(() => {
+      timer = undefined;
+      restarted = Date.now();
+      void provider.authenticate();
+    }, Math.min(RESYNC_MS * 2 ** tries, RESYNC_MAX_MS));
+  });
+  provider.on('authenticated', cancel);
+  provider.on('authenticationFailed', cancel);
+  provider.on('destroy', cancel);
+}
+
 /** Asks the server which generation a canvas is on; undefined when it can't be reached. */
 async function serverGeneration(id: string): Promise<string | null | undefined> {
   try {
@@ -48,9 +72,6 @@ export function useCanvasDoc(id: string, userId: string) {
     let doc = new Y.Doc();
     let local = new IndexeddbPersistence(cacheName(userId, id), doc);
     let provider: HocuspocusProvider | undefined;
-    let resync: ReturnType<typeof setTimeout> | undefined;
-    let tries = 0;
-    let restarted = 0;
     setSynced(false);
     setCached(false);
 
@@ -79,26 +100,13 @@ export function useCanvasDoc(id: string, userId: string) {
         onAuthenticated: ({ scope }) => setReadOnly(scope === 'readonly'),
         // No longer allowed to see it: forget the copy too
         onAuthenticationFailed: () => void local.clearData(),
-        // The server ended this canvas's session but kept the socket (a role changed, its place moved): start again on it.
-        // Left alone, the provider would notice only at its 30 s silence timeout, with edits going nowhere while it looks synced
-        onClose: () => {
-          const open = () => provider?.configuration.websocketProvider.status === WebSocketStatus.Connected;
-          if (resync || !open()) return;
-          // Ending again soon after starting waits longer each time
-          tries = Date.now() - restarted < RESYNC_CALM_MS ? tries + 1 : 0;
-          resync = setTimeout(() => {
-            resync = undefined;
-            restarted = Date.now();
-            if (live && open() && !provider?.isAuthenticated) void provider?.onOpen(new Event('open'));
-          }, Math.min(RESYNC_MS * 2 ** tries, RESYNC_MAX_MS));
-        },
       });
+      rejoinOnReset(provider);
       setConn({ doc, provider });
     })();
 
     return () => {
       live = false;
-      clearTimeout(resync);
       provider?.destroy();
       void local.destroy();
       doc.destroy();

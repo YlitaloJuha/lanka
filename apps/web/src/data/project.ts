@@ -33,7 +33,7 @@ import {
   type VerificationSnapshot,
 } from '@lanka/core';
 import { docOf, docsVersion, holdDoc, isSynced, useDocsVersion } from './docs.ts';
-import { personIn, projectOfCanvas, useCanvasList, useProjects } from './library.ts';
+import { personIn, projectOfCanvas, useCanvasList, useProjects, writableProjectDoc } from './library.ts';
 
 /** Stamps to the millisecond, as the engine compares them (core's default has whole seconds). */
 const act = () => ({ at: new Date().toISOString() });
@@ -75,15 +75,7 @@ export function useCanvasProjectDoc(canvasId: string): Y.Doc | undefined {
 }
 
 function docFor(canvasId: string): Y.Doc {
-  const doc = synced(projectOfCanvas(canvasId));
-  if (!doc) throw new Error('This canvas’s project isn’t loaded yet. Try again in a moment.');
-  return doc;
-}
-
-function projectDoc(projectId: string): Y.Doc {
-  const doc = synced(projectId);
-  if (!doc) throw new Error('That project isn’t loaded yet. Try again in a moment.');
-  return doc;
+  return writableProjectDoc(projectOfCanvas(canvasId));
 }
 
 /** You, as the project's docs name you (your host account in a hosted project). */
@@ -183,26 +175,26 @@ export function setVote(canvasId: string, nodeId: string, key: string, on: boole
 export function makeMilestone(projectId: string, input: MilestonePatch & { name: string; kind?: MilestoneKind }): string {
   const clean = <T,>(v: T | null | undefined) => (v === null || v === undefined || v === '' ? undefined : v);
   return addMilestone(
-    projectDoc(projectId),
+    writableProjectDoc(projectId),
     { name: input.name, by: who(projectId).id, ...(input.kind ? { kind: input.kind } : {}), start: clean(input.start), due: clean(input.due), tag: clean(input.tag), goal: clean(input.goal) },
     act(),
   );
 }
 
 export function changeMilestone(projectId: string, id: string, patch: MilestonePatch): void {
-  updateMilestone(projectDoc(projectId), id, patch, act());
+  updateMilestone(writableProjectDoc(projectId), id, patch, act());
 }
 
 export function reopenMilestoneNow(projectId: string, id: string): void {
-  reopenMilestone(projectDoc(projectId), id, act());
+  reopenMilestone(writableProjectDoc(projectId), id, act());
 }
 
 export function orderMilestonesNow(projectId: string, ids: string[]): void {
-  orderMilestones(projectDoc(projectId), ids, act());
+  orderMilestones(writableProjectDoc(projectId), ids, act());
 }
 
 export function deleteMilestoneNow(projectId: string, id: string): void {
-  deleteMilestone(projectDoc(projectId), id, act());
+  deleteMilestone(writableProjectDoc(projectId), id, act());
 }
 
 // --- Project updates ---

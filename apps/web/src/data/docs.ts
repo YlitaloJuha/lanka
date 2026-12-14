@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import * as Y from 'yjs';
+import { rejoinOnReset } from '../collab.ts';
 
 const collabUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/collab`;
 
@@ -21,6 +22,7 @@ interface Held {
   doc: Y.Doc;
   provider: HocuspocusProvider;
   synced: boolean;
+  readOnly: boolean;
   /** Refused (no access, gone): it reads empty and isn't asked for again until held anew. */
   refused: boolean;
   holders: number;
@@ -46,20 +48,29 @@ function changed(): void {
 
 function open(name: string): Held {
   const doc = new Y.Doc();
-  const h: Held = { doc, synced: false, refused: false, holders: 0, stateless: new Set(), provider: undefined as unknown as HocuspocusProvider };
+  const h: Held = { doc, synced: false, readOnly: true, refused: false, holders: 0, stateless: new Set(), provider: undefined as unknown as HocuspocusProvider };
   h.provider = new HocuspocusProvider({
     websocketProvider: collabSocket(),
     name,
     document: doc,
     onSynced: () => {
+      h.readOnly = h.provider.authorizedScope !== 'read-write';
+      h.refused = false;
       h.synced = true;
       changed();
     },
     onAuthenticationFailed: () => {
+      h.readOnly = true;
+      h.synced = false;
       h.refused = true;
       changed();
     },
     onStateless: ({ payload }) => h.stateless.forEach((fn) => fn(payload)),
+  });
+  rejoinOnReset(h.provider, () => {
+    // Keep threads and their drafts mounted, but pause writes until the new role is known.
+    h.readOnly = true;
+    changed();
   });
   h.provider.attach();
   doc.on('update', changed);
@@ -103,6 +114,8 @@ export const docOf = (name: string): Y.Doc | undefined => held.get(name)?.doc;
 export const isSynced = (name: string): boolean => !!held.get(name)?.synced;
 /** Refused by the engine (no access, or gone). */
 export const isRefused = (name: string): boolean => !!held.get(name)?.refused;
+/** A viewer's local updates would otherwise be sent when edit access returns. */
+export const isReadOnly = (name: string): boolean => held.get(name)?.readOnly ?? true;
 
 /** Stateless messages from the engine on a held doc. */
 export function onDocMessage(name: string, fn: (payload: string) => void): () => void {

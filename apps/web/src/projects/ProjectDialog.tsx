@@ -78,6 +78,20 @@ export function NewProjectDialog({ onClose, onCreated, onImported }: { onClose()
   );
 }
 
+/** Follow the project doc until this field is edited. Drop the draft once the doc matches it. */
+function useSetting<T>(current: T) {
+  const [edit, setEdit] = useState<{ from: T; value: T }>();
+  if (edit && edit.value === current) setEdit(undefined);
+  return {
+    value: edit?.value ?? current,
+    changed: !!edit && edit.value !== current,
+    conflict: !!edit && edit.from !== current && edit.value !== current,
+    change: (value: T) => setEdit(value === current ? undefined : { from: edit?.from ?? current, value }),
+    reset: () => setEdit(undefined),
+    keep: () => setEdit(edit && { ...edit, from: current }),
+  };
+}
+
 /** Name and settings, and delete. `onFirstCanvas`: offered while the project has no canvases. */
 export function ProjectDialog({
   project,
@@ -90,10 +104,10 @@ export function ProjectDialog({
   onChanged(gone?: boolean): void;
   onFirstCanvas?(): void;
 }) {
-  const [name, setName] = useState(project.name);
-  const [watchOn, setWatchOn] = useState(!project.watchOff);
-  const [autoDone, setAutoDone] = useState(!!project.autoDone);
-  const [unit, setUnit] = useState<EstimateUnit>(project.estimateUnit ?? 'days');
+  const name = useSetting(project.name);
+  const watchOn = useSetting(!project.watchOff);
+  const autoDone = useSetting(!!project.autoDone);
+  const unit = useSetting<EstimateUnit>(project.estimateUnit ?? 'days');
   const [error, setError] = useState<string>();
   const [linking, setLinking] = useState(false);
   const can = project.canManage;
@@ -103,16 +117,23 @@ export function ProjectDialog({
   };
 
   // Name and settings go into the project's doc at once
+  const patch = {
+    ...(name.changed && name.value.trim() !== project.name ? { name: name.value } : {}),
+    ...(watchOn.changed ? { watchOff: !watchOn.value } : {}),
+    ...(project.repo && autoDone.changed ? { autoDone: autoDone.value } : {}),
+    ...(unit.changed ? { estimateUnit: unit.value } : {}),
+  };
+  const canSave = name.value.trim() !== '' && !name.conflict && Object.keys(patch).length > 0;
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (!canSave) return;
     setError(undefined);
     try {
-      setProjectSettings(project.id, {
-        ...(name.trim() !== project.name ? { name } : {}),
-        ...(watchOn === !!project.watchOff ? { watchOff: !watchOn } : {}),
-        ...(autoDone !== !!project.autoDone ? { autoDone } : {}),
-        ...(unit !== (project.estimateUnit ?? 'days') ? { estimateUnit: unit } : {}),
-      });
+      setProjectSettings(project.id, patch);
+      name.reset();
+      watchOn.reset();
+      autoDone.reset();
+      unit.reset();
       onChanged();
     } catch (err) {
       setError((err as Error).message);
@@ -130,7 +151,6 @@ export function ProjectDialog({
     );
   };
 
-  const dirty = name.trim() !== project.name || watchOn === !!project.watchOff || autoDone !== !!project.autoDone || unit !== (project.estimateUnit ?? 'days');
   return (
     <Modal title={`Project: ${project.name}`} onClose={onClose} width={560}>
       <div className="pd">
@@ -139,11 +159,20 @@ export function ProjectDialog({
             <h3 className="pd-head">Project</h3>
             <label className="pd-row">
               <span className="pd-label">Name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
+              <input value={name.value} onChange={(e) => name.change(e.target.value)} maxLength={80} required />
             </label>
+            {name.conflict && (
+              <div role="alert">
+                <p className="pd-hint">This project was renamed to “{project.name}” while you were editing.</p>
+                <div className="pd-buttons">
+                  <button type="button" className="btn small" onClick={name.reset}>Use updated name</button>
+                  <button type="button" className="btn small" onClick={name.keep}>Keep my name</button>
+                </div>
+              </div>
+            )}
             <label className="pd-row">
               <span className="pd-label">Estimates in</span>
-              <select value={unit} onChange={(e) => setUnit(e.target.value as EstimateUnit)}>
+              <select value={unit.value} onChange={(e) => unit.change(e.target.value as EstimateUnit)}>
                 {ESTIMATE_UNITS.map((u) => (
                   <option key={u} value={u}>
                     {UNIT_LABELS[u]}
@@ -155,19 +184,19 @@ export function ProjectDialog({
               <span className="pd-label">Options</span>
               <div className="pd-checks">
                 <label className="check" title="Your agents may follow this project's canvases and report to you">
-                  <input type="checkbox" checked={watchOn} onChange={(e) => setWatchOn(e.target.checked)} />
+                  <input type="checkbox" checked={watchOn.value} onChange={(e) => watchOn.change(e.target.checked)} />
                   Agents may watch this project
                 </label>
                 {project.repo && (
                   <label className="check" title={`Lanka sets an item Done (as "Git") once a ${wordsOf(project.repo).request} linked to it merges and none is still open. Setting it back by hand sticks.`}>
-                    <input type="checkbox" checked={autoDone} onChange={(e) => setAutoDone(e.target.checked)} />
+                    <input type="checkbox" checked={autoDone.value} onChange={(e) => autoDone.change(e.target.checked)} />
                     Mark items done when their linked {wordsOf(project.repo).request} merges
                   </label>
                 )}
               </div>
             </div>
             <div className="pd-actions">
-              <button className="btn primary" disabled={!name.trim() || !dirty}>
+              <button className="btn primary" disabled={!canSave}>
                 Save changes
               </button>
             </div>

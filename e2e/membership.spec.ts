@@ -2,7 +2,7 @@
 // the host. Bea's engine follows: a viewer sees every change and edits nothing; a removed member keeps a read-only copy.
 
 import { expect, test, type Page } from './test.ts';
-import { addNote, arrived, BEA, hostAs, hostedProject, newCanvas, pageAs } from './people.ts';
+import { addNote, arrived, BEA, hostAs, hostedProject, newCanvas, pageAs, panelTab } from './people.ts';
 import { PORTS } from './ports.ts';
 
 /** Ann's new canvas in a new hosted project, open on both engines with one note. */
@@ -28,6 +28,39 @@ async function beaOnHost(ann: Page, projectId: string): Promise<string> {
 }
 
 const host = `127.0.0.1:${PORTS.line}`;
+
+async function commentsOn(page: Page, note: string) {
+  await page.getByRole('group', { name: `Note: ${note}` }).locator('.lk-node-title').click();
+  return panelTab(page, 'Comments');
+}
+
+test('comments follow a change to viewer and back to editor without reloading', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const ann = await pageAs(browser, 'ann');
+  const bea = await pageAs(browser, 'bea');
+  const { projectId } = await together(ann, bea, 'E2E Comment roles', 'E2E Access', 'Review');
+  const id = await beaOnHost(ann, projectId);
+  const role = async (role: 'viewer' | 'editor') => {
+    expect((await hostAs(ann.request, 'ann').patch(`/api/projects/${projectId}/members/${id}`, { role })).ok()).toBe(true);
+    await expect(bea.getByRole('status').filter({ hasText: 'View only' })).toHaveCount(role === 'viewer' ? 1 : 0, { timeout: 15_000 });
+  };
+  const owner = await commentsOn(ann, 'Review');
+  const member = await commentsOn(bea, 'Review');
+  const box = 'Write a comment… @ to mention';
+  await member.getByPlaceholder(box).fill('Looks good');
+  await role('viewer');
+  await owner.getByPlaceholder(box).fill('Ready for feedback');
+  await owner.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(member.locator('.cm-comment', { hasText: 'Ready for feedback' })).toBeVisible({ timeout: 15_000 });
+  await expect(member.getByPlaceholder(box)).toBeHidden();
+  await expect(member.getByRole('button', { name: 'Reply', exact: true })).toHaveCount(0);
+  await role('editor');
+  await expect(member.getByPlaceholder(box)).toHaveValue('Looks good');
+  await member.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(owner.locator('.cm-comment', { hasText: 'Looks good' })).toBeVisible({ timeout: 15_000 });
+  await bea.reload();
+  await expect((await commentsOn(bea, 'Review')).locator('.cm-comment', { hasText: 'Looks good' })).toBeVisible();
+});
 
 test('made a viewer, Bea sees every change and can edit nothing; made an editor again, she can', async ({ browser }) => {
   const ann = await pageAs(browser, 'ann');

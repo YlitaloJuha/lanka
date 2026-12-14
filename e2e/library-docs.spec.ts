@@ -83,6 +83,59 @@ test('a canvas renames, goes to the trash, comes back and goes for good with no 
   await expect.poll(async () => ((await (await page.request.get('/api/trash')).json()) as { canvases: { id: string }[] }).canvases.some((c) => c.id === canvas.id)).toBe(false);
 });
 
+test('a rename in one window preserves the watching and estimate settings saved in another', async ({ page, context }) => {
+  const name = `Shared settings ${Date.now().toString(36)}`;
+  const res = await page.request.post('/api/projects', { data: { name } });
+  expect(res.status()).toBe(201);
+  const { id } = (await res.json()) as { id: string };
+  const open = async (p: Page) => {
+    await p.goto('/');
+    const nav = p.getByRole('navigation', { name: 'Sidebar' });
+    await nav.locator('.project-head', { hasText: name }).hover();
+    await nav.getByRole('button', { name: `${name}: settings` }).click();
+    return p.getByRole('dialog', { name: /^Project: / });
+  };
+  const first = await open(page);
+  const second = await open(await context.newPage());
+  const watch = 'Agents may watch this project';
+  const save = { name: 'Save changes', exact: true };
+  await first.getByLabel(watch).uncheck();
+  await first.getByLabel(watch).check();
+  await expect(first.getByRole('button', save)).toBeDisabled();
+  await first.getByLabel('Name').fill(name + ' renamed');
+  await second.getByLabel(watch).uncheck();
+  await second.getByLabel('Estimates in').selectOption('hours');
+  await second.getByRole('button', save).click();
+  await expect(first.getByLabel(watch)).not.toBeChecked();
+  await expect(first.getByLabel('Estimates in')).toHaveValue('hours');
+  await expect(first.getByLabel('Name')).toHaveValue(name + ' renamed');
+  await first.getByRole('button', save).click();
+  await expect(second.getByLabel('Name')).toHaveValue(name + ' renamed');
+  await expect(second.getByRole('button', save)).toBeDisabled();
+  await expect.poll(async () => {
+    const { projects } = (await (await page.request.get('/api/projects')).json()) as { projects: { id: string }[] };
+    return projects.find((p) => p.id === id);
+  }).toMatchObject({ name: name + ' renamed', watchOff: true, estimateUnit: 'hours' });
+
+  // Both dialogs are still open. Keep the local text until its author resolves a concurrent rename.
+  await first.getByLabel('Name').fill(name + ' draft');
+  await second.getByLabel('Name').fill(name + ' shared');
+  await second.getByRole('button', save).click();
+  await expect(first.getByRole('alert')).toContainText(name + ' shared');
+  await expect(first.getByLabel('Name')).toHaveValue(name + ' draft');
+  await expect(first.getByRole('button', save)).toBeDisabled();
+  await first.getByRole('button', { name: 'Use updated name' }).click();
+  await expect(first.getByLabel('Name')).toHaveValue(name + ' shared');
+  await expect(first.getByRole('button', save)).toBeDisabled();
+  await first.getByLabel('Name').fill(name + ' local');
+  await second.getByLabel('Name').fill(name + ' other');
+  await second.getByRole('button', save).click();
+  await first.getByRole('button', { name: 'Keep my name' }).click();
+  await first.getByRole('button', save).click();
+  await expect(second.getByLabel('Name')).toHaveValue(name + ' local');
+  await expect(second.getByLabel(watch)).not.toBeChecked();
+});
+
 test('a project’s name and settings save into its doc at once', async ({ page }) => {
   const tag = Date.now().toString(36);
   await page.goto('/');

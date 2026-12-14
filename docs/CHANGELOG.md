@@ -7,6 +7,10 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Lanka 1.0
 - **1.0.0 everywhere:** the app, the engine, the host and their packages carry 1.0.0, and the README no longer calls Lanka a pre-release. There is no 1.0 download yet: build it from source (INSTALL.md).
 
+### Project access and settings
+- Comments keep syncing when a teammate becomes a viewer or regains edit access. An unfinished comment stays in the open panel until editing is available again.
+- Saving a project name preserves changes to agent watching, estimate units and automatic completion made in another window. If two people rename the project at once, the dialog lets you choose which name to keep.
+
 ### Visual notes and the floating Assistant
 - Choose **Cancel reply** to stop a pending or running answer. Your conversation and any draft stay in place.
 - Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works with either edit mode.

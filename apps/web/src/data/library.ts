@@ -25,7 +25,7 @@ import {
   type TrashedProject,
 } from '@lanka/core';
 import { ApiError, api } from '../api.ts';
-import { docOf, docsVersion, holdDoc, isSynced, subscribeDocs } from './docs.ts';
+import { docOf, docsVersion, holdDoc, isReadOnly, isSynced, subscribeDocs } from './docs.ts';
 
 export interface Library {
   canvases: CanvasEntry[];
@@ -261,9 +261,10 @@ export function useLibraryRefreshOnFocus(): void {
 
 // --- Writes: into the project's doc, at once ---
 
-function writable(projectId: string | undefined) {
+export function writableProjectDoc(projectId: string | undefined) {
   const doc = projectDoc(projectId);
-  if (!doc) throw new Error('That project isn’t loaded yet. Try again in a moment.');
+  if (!projectId || !doc) throw new Error('That project isn’t loaded yet. Try again in a moment.');
+  if (isReadOnly(projectDocName(projectId))) throw new Error('This project is read-only.');
   return doc;
 }
 
@@ -299,26 +300,26 @@ function findInDocs(canvasId: string): string | undefined {
 }
 
 export function renameCanvas(canvasId: string, title: string): void {
-  updateCanvas(writable(placeOf(canvasId)), canvasId, { title: title.trim() || 'Untitled' });
+  updateCanvas(writableProjectDoc(placeOf(canvasId)), canvasId, { title: title.trim() || 'Untitled' });
 }
 
 export function trashCanvas(canvasId: string): void {
   const projectId = placeOf(canvasId);
   const by = personIn(projectId);
-  trashEntry(writable(projectId), canvasId, {}, by ? { id: by.id, name: by.name } : undefined);
+  trashEntry(writableProjectDoc(projectId), canvasId, {}, by ? { id: by.id, name: by.name } : undefined);
 }
 
 export function restoreCanvas(canvasId: string): void {
-  restoreEntry(writable(findInDocs(canvasId)), canvasId);
+  restoreEntry(writableProjectDoc(findInDocs(canvasId)), canvasId);
 }
 
 /** Gone for good: the entry leaves the doc and the engine removes the canvas with all that's kept about it. */
 export function purgeCanvas(canvasId: string): void {
-  dropCanvas(writable(findInDocs(canvasId)), canvasId);
+  dropCanvas(writableProjectDoc(findInDocs(canvasId)), canvasId);
 }
 
 export function setProjectSettings(projectId: string, patch: { name?: string; watchOff?: boolean; autoDone?: boolean; estimateUnit?: EstimateUnit}): void {
-  setProjectMeta(writable(projectId), {
+  setProjectMeta(writableProjectDoc(projectId), {
     ...(patch.name !== undefined ? { name: patch.name.trim() || 'New project' } : {}),
     ...(patch.watchOff !== undefined ? { watchOff: patch.watchOff } : {}),
     ...(patch.autoDone !== undefined ? { autoDone: patch.autoDone } : {}),
