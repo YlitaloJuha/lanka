@@ -3,7 +3,7 @@
 // edit shows in Ann's What changed; Bea's ask to agree reaches Ann.
 
 import { expect, test, type Page } from './test.ts';
-import { addNote, ANN, BEA, ownAgent, pageAs, panelTab, sharedCanvas } from './people.ts';
+import { addNote, ANN, BEA, newChat, openAgents, ownAgent, pageAs, panelTab, sharedCanvas } from './people.ts';
 import { openView } from './mcp-app-host.ts';
 import { apiNote } from './web-kit.ts';
 
@@ -160,3 +160,57 @@ test('Bea’s edit shows in Ann’s What changed, as Bea’s', async ({ browser 
   await expect(changes).not.toContainText(ANN.name);
 });
 
+
+test('suggestions stay on Ann’s private canvas until she applies selected notes, with version checks', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { ann, bea, canvasId, nodeId, auth, tag } = await sharedWith(browser, 'Suggest', 'Launch on Friday morning');
+  await ann.goto(`/c/${canvasId}`);
+  await bea.goto(`/c/${canvasId}`);
+  await expect(bea.getByText('Launch on Friday').first()).toBeVisible({ timeout: 15_000 });
+  await openAgents(ann);
+  await newChat(ann).click();
+  const box = ann.getByLabel(`Message to E2E Suggest ${tag}`);
+  await box.fill('Change Friday to Monday and add a reminder');
+  await box.press('Enter');
+  const headers = auth;
+  const path = `/api/v1/canvases/${canvasId}/notes`;
+  const ask = async () => (await (await ann.request.get('/api/v1/requests', { headers })).json()).requests[0];
+  await expect.poll(async () => (await ask())?.editMode).toBe('suggest');
+  const request = await ask();
+  const edit = await ann.request.patch(`${path}/${nodeId}`, { headers, data: { replace: [{ old: 'Friday morning', new: 'Monday afternoon' }] } });
+  expect((await edit.json()).suggested).toBe(true);
+  const add = await ann.request.post(path, { headers, data: { text: 'Send reminder', near: nodeId } });
+  expect((await add.json()).suggested).toBe(true);
+  expect((await ann.request.post(`/api/v1/requests/${request.id}/reply`, { headers, data: { text: 'Ready to review' } })).ok()).toBe(true);
+  expect((await ann.request.post(path, { headers, data: { text: 'Too late' } })).status()).toBe(409);
+  await ann.getByRole('button', { name: /Review 2 suggestions/ }).click();
+  const view = ann.getByRole('dialog', { name: 'Review suggestions' });
+  await expect(view.locator('ins')).toHaveText('Monday afternoon');
+  await expect(view.locator('del')).toHaveText('Friday morning');
+  await expect(view).toContainText('Send reminder');
+  await expect(view.getByRole('checkbox').first()).toBeVisible();
+  await expect(bea.getByText('Launch on Friday').first()).toBeVisible();
+  await expect(bea.getByText('Send reminder')).toHaveCount(0);
+  await view.getByRole('button', { name: 'Team view' }).click();
+  await expect(view.locator('ins')).toHaveCount(0);
+  await expect(view).toContainText('Launch on Friday');
+  await expect(view).not.toContainText('Send reminder');
+  await view.getByRole('button', { name: 'Preview', exact: true }).click();
+  await view.getByRole('checkbox').first().uncheck({ timeout: 5000 });
+  await view.getByRole('button', { name: 'Edit suggestion' }).last().click();
+  await view.getByRole('textbox').fill('Send invitation');
+  await view.getByRole('button', { name: 'Apply 1 change' }).click({ timeout: 5000 });
+  await expect(bea.getByText('Send invitation').first()).toBeVisible({ timeout: 15_000 });
+  await expect(bea.getByText('Launch on Friday').first()).toBeVisible();
+  await ann.reload();
+  await openAgents(ann);
+  await ann.getByRole('button', { name: /Review 1 suggestion/ }).click({ timeout: 8000 });
+  const other = await ownAgent(bea, `E2E updated by Bea ${tag}`);
+  expect((await bea.request.patch(`${path}/${nodeId}`, { headers: other.auth, data: { append: 'Updated by a teammate' } })).ok()).toBe(true);
+  await expect.poll(async () => (await (await ann.request.get(`/api/v1/canvases/${canvasId}`)).json()).notes.some((n: { text: string }) => n.text.includes('Updated by a teammate'))).toBe(true);
+  await view.getByRole('button', { name: 'Apply 1 change' }).click({ timeout: 5000 });
+  await expect(view.getByRole('alert')).toContainText('changed');
+  await view.getByRole('button', { name: 'Discard' }).click();
+  await expect(view).toHaveCount(0);
+  await expect(bea.getByText(/Launch on Monday/)).toHaveCount(0);
+});

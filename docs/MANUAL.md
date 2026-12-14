@@ -231,7 +231,7 @@ From the menu, selected words get their highlight as you see them:
 | **Turn into tasks** | Tracked items from them |
 | **Ask…** | Leaves the words in the chat's composer for you to finish |
 
-If you can only view a canvas, the three that change it are left out. With no AI connected, the Assistant offers Connect AI (Lanka menu → **Connect AI…**: Claude Code or Codex CLI).
+In private chat, [review suggestions](#review-suggestions-in-chat) before sharing them. Viewers only see shortcuts that leave the canvas unchanged. With no AI connected, the Assistant offers Connect AI (Lanka menu → **Connect AI…**: Claude Code or Codex CLI).
 
 ## Pictures and PDFs in comments
 
@@ -604,13 +604,28 @@ Follow a parent, subtask or blocker by clicking its row. Amber outlines and line
 
 When you come back to a canvas, Lanka shows what others changed since you last looked. On a shared canvas, edits also appear while you work. Open **Changes** to see who changed what. A teammate’s agent appears with the name of the person it worked for. Choose **Show diff** for a note or **Highlight on canvas** to locate the changes.
 
-**Review your agent’s edits**
+### Review suggestions in chat
+
+Open **AI chat** and ask Codex CLI or Claude Code to change a note. **Suggest edits** is on by default. Try “Snooze frost alerts until 06:00 and add a field test.” The team still sees the original one-hour rule.
+
+1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
+2. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
+3. Tick the notes you want, then choose **Apply**. The team sees just that selection. Unchecked suggestions stay in chat. Closing the preview keeps the original suggestions. **Discard** removes all remaining suggestions for that canvas in this reply.
+4. If a selected note changed or is locked, Lanka stops the whole selection. Leave that note out or request an updated suggestion.
+
+![A private preview compares a change to the snooze rule with a new field test.](images/assistant.png)
+
+For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat. Once published, the initial notes appear in **Review changes**.
+
+**Shift+Tab** in the message box switches between **Suggest edits** and **Direct edit**. Direct edit lets the next message change the live canvas and resets on send. It leaves earlier suggestions alone. Use it for actions outside preview, such as imports or deletions, if your provider and permissions allow them.
+
+### Review published edits
 
 When an agent changes a note through this engine, choose **Review changes** in the header. Step through sessions with the arrows or pick an edit in the list. Compare changed lines, task details and diagrams. **Show on canvas** takes you to the note. **Mark all reviewed** clears the header count on this device. You can reopen the list from **Changes → Review agent changes**.
 
-For example, ask an agent to move a frost warning from three hours ahead to six. Open **Review changes** and check the removed and added lines. If the agent also changed the delivery diagram, compare **Before** and **After** and expand **Changed lines** to read the source.
+After applying the snooze rule, open **Review changes** and check the removed and added lines. If the agent also changed the delivery diagram, compare **Before** and **After** and expand **Changed lines** to read the source.
 
-**Working at the same time.** On a hosted canvas, a teammate can see the new warning as you work. They can open **Changes** and choose **Show diff** to compare the note with the version they last saw. The agent’s session list stays on the computer that ran the edit. In an MCP Apps client, refresh the canvas preview or ask for changes since a specific time. A refreshed preview compares the current notes with the previous preview.
+**Working at the same time.** On a hosted canvas, a teammate sees the new warning once you apply it or the agent makes a direct edit. They can open **Changes** and choose **Show diff** to compare the note with the version they last saw. The agent’s session list stays on the computer that ran the edit. In an MCP Apps client, refresh the canvas preview or ask for changes since a specific time. A refreshed preview compares the current notes with the previous preview.
 
 **Review history.** The local list shows the latest 100 edits on this canvas. Lanka keeps these snapshots on this computer for 30 days. **Undo change** affects the live canvas for everyone. It requires edit access and stops if the note is locked or has changed again. The team’s **Changes** list and each note’s history remain available independently.
 

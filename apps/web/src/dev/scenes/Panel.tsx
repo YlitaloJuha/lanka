@@ -53,7 +53,7 @@ export const PANELS: PanelSpec[] = [
   {
     name: 'ai',
     pill: 'AI assistant',
-    title: 'Review the plan on the canvas.',
+    title: 'Check the flow before you edit.',
     line: 'Keep your notes in view. Ask Codex CLI or Claude Code to draw the missing step in the conversation.',
     scene: AiScene,
   },

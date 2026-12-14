@@ -81,6 +81,8 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     await expect(page.getByRole('region', { name: 'Assistant' })).toBeVisible();
     await expect(page.locator('.tour-ring')).toHaveCount(1);
     await expect(card(page)).toContainText('Codex CLI');
+    await expect(card(page)).toContainText('Suggest edits');
+    await expect(card(page)).toContainText('Shift+Tab');
     await card(page).getByRole('button', { name: 'Connect AI' }).click();
     const connect = page.getByRole('dialog', { name: 'Connect AI' });
     await expect(connect).toBeVisible();

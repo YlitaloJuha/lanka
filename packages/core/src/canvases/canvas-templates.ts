@@ -720,7 +720,7 @@ export const welcomeCanvas = (name: string): SectionCanvas => ({
       accent: '895ac8',
       columns: [[
         { title: 'Frost alert', w: 340, body: lines(fence + 'mermaid', 'flowchart LR', 'A[Forecast] --> B[Alert]', fence, '', 'Click a shape to change its label. Where should snooze go?') },
-        { title: 'Ask the Assistant', w: 340, body: lines('Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.', '', '> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.', '', 'Drag the chat by its title to compare the answer with your notes.') },
+        { title: 'Ask the Assistant', w: 340, body: lines('Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.', '', '> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.', '', 'Then ask for a new note about snooze. Choose **Review** in chat to see it privately before you apply it.') },
       ]],
     },
   ]],

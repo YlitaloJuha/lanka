@@ -1,9 +1,9 @@
 // The composer's quiet row of controls: the model of Lanka's own runs of the connected CLI (suggested models, its own
 // default first, any other id typed in) and, for Claude Code, the effort (saved for each run it starts; a session you have open
-// keeps its own until /model or /effort in its window), and Plan first.
+// keeps its own until /model or /effort in its window), and edit mode.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, ClipboardList, Globe, Pencil } from 'lucide-react';
+import { Check, ChevronDown, FilePenLine, Globe, Pencil } from 'lucide-react';
 import { AGENT_EFFORTS, AI_MODELS, MODEL_ID, modelName, type AgentThinking, type AiCli, type AiCliId } from '@lanka/core';
 import { ProviderLogo } from './ProviderLogo.tsx';
 import { api } from '../api.ts';
@@ -187,12 +187,14 @@ export function WebSearch({ on, onChange }: { on: boolean; onChange(on: boolean)
   );
 }
 
-/** Plan first: the next message asks for a plan, and nothing changes before you agree. Shift-Tab in the composer too. */
-export function PlanFirst({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
+export function EditMode({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
+  const title = on ? 'Direct edit' : 'Suggest edits';
+  const Icon = on ? Pencil : FilePenLine;
+  const sub = on ? 'The next message can change the live canvas immediately.' : 'Review private suggestions before the team sees them.';
   return (
-    <Detail tip={<DetailCard title="Plan first" sub="The agent plans first and asks before changing anything">Shift-Tab turns it on or off</DetailCard>}>
-      <button type="button" className={`chat-chip ${on ? 'is-on' : ''}`} aria-label="Plan first" aria-pressed={on} onClick={() => onChange(!on)}>
-        <ClipboardList size={13} aria-hidden /><span>Plan first</span>
+    <Detail tip={<DetailCard title={title} sub={sub}>Shift+Tab switches modes</DetailCard>}>
+      <button type="button" className={`chat-chip edit-mode ${on ? 'is-direct' : 'is-on'}`} aria-label={title} aria-keyshortcuts="Shift+Tab" onClick={() => onChange(!on)}>
+        <Icon size={13} aria-hidden /><span>{title}</span>
       </button>
     </Detail>
   );

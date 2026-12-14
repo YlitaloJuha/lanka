@@ -1,7 +1,7 @@
 // The Assistant, a chat with one agent: my words on the right, its turns on the left as initd shows
 // them (ChatTurn.tsx: the steps folded into a line, answered permission prompts, the answer, a footer, what it changed), a quiet
 // line where I moved to another canvas, the state at the end, and a composer that sends from the canvas I have open (its focus
-// and pictures), with the connection state, model, effort and Plan first under it, and the provider's logo by the connection state.
+// and pictures), with the connection state, model, effort and edit mode under it, and the provider's logo by the connection state.
 // Private to me; the agent follows the canvas.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -18,11 +18,12 @@ import { setChatInView } from '../notifications/chat-in-view.ts';
 import { Pill } from '../ui/Pill.tsx';
 import { describe, FocusTools } from './AskComposer.tsx';
 import { agentStateText, limitWords } from './AskThread.tsx';
+import { SuggestionReview } from './SuggestionReview.tsx';
 import { ReplyProgress } from './ReplyProgress.tsx';
 import { TROUBLE, useConnecting, useNobodyCame } from './connecting.ts';
 import { StartSession } from './StartSession.tsx';
 import { ApprovalRow, ChangesCard, StepsLine, TurnFooter } from './ChatTurn.tsx';
-import { cliOf, PlanFirst, RunPickers, WebSearch } from './RunPickers.tsx';
+import { cliOf, EditMode, RunPickers, WebSearch } from './RunPickers.tsx';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
 import { PictureButtons, PictureChips, usePictureDraft } from './PictureDraft.tsx';
@@ -44,6 +45,7 @@ interface Props {
   onBack(): void;
   /** An ended chat: open the agent's current one. */
   onCurrent(): void;
+  onOpenCanvas(id: string): void;
   /** Connect AI…, offered when a message waits and nobody came for it. */
   onConnect(): void;
   /** Every agent: the provider selector's menu. */
@@ -136,7 +138,7 @@ function ApprovalCard({ approval: a, name, chatId, onDone }: { approval: AgentAp
   );
 }
 
-export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, onCurrent, onConnect, onPickAgent }: Props) {
+export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, onCurrent, onOpenCanvas, onConnect, onPickAgent }: Props) {
   const { chat, error: loadError, reload } = useAgentChat(chatId);
   const connecting = useConnecting(agent);
   const nobodyCame = useNobodyCame(chat, agent, connecting);
@@ -158,8 +160,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   /** A new model or effort, while a session of yours is open: it keeps its own; this command changes it there. */
   const [effortNote, setEffortNote] = useState<string>();
   const [draft, setDraft] = useKept(`agent-chat:${chatId}`, '');
-  /** Plan first, for the next message. */
-  const [plan, setPlan] = useKept(`agent-chat-plan:${chatId}`, false);
+  /** Direct edit is a one-message opt-in. */
+  const [direct, setDirect] = useState(false);
   const [webSearch, setWebSearch] = useKept(`agent-chat-web:${chatId}`, false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -243,6 +245,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area }).then(
       () => {
         markStep('ask');
+        setDirect(false);
+        setWebSearch(false);
         asking.clear();
         reload();
       },
@@ -284,11 +288,11 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
         ...(canvas ? { canvasId: canvas.id } : {}),
         ...(focus ? { area: focus } : {}),
         ...(files.length ? { files } : {}),
-        ...(plan ? { plan: true } : {}),
+        ...(direct ? { direct: true } : {}),
         ...(webSearch ? { webSearch: true } : {}),
       });
       markStep('ask');
-      setPlan(false);
+      setDirect(false);
       setWebSearch(false);
       // Only what went: words typed meanwhile stay for the next message
       setDraft((now) => (now.startsWith(written) ? now.slice(written.length).trimStart() : now));
@@ -306,8 +310,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
-      setPlan((p) => !p);
-      announce(plan ? 'Plan first off' : 'Plan first on');
+      setDirect((p) => !p);
+      announce(direct ? 'Suggest edits' : 'Direct edit for the next message');
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -322,7 +326,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     setBusy(true);
     setError(undefined);
     try {
-      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...(webSearch ? { webSearch: true } : {}) });
+      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...(direct ? { direct: true } : {}), ...(webSearch ? { webSearch: true } : {}) });
+      setDirect(false);
       setWebSearch(false);
       asking.clear();
       reload();
@@ -407,6 +412,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
             const before = m.byAgent ? undefined : chat.messages.slice(0, i).findLast((x) => !x.byAgent);
             const moved = before && (before.canvas?.id ?? '') !== (m.canvas?.id ?? '');
             const pics = picturesOf(m);
+            const review = m.byAgent ? chat.messages[i - 1] : chat.messages[i + 1]?.byAgent ? undefined : m;
             return (
               <div key={m.id}>
                 {moved && <p className="chat-system chat-moved">{m.canvas ? `On ${m.canvas.title}` : 'Not on a canvas'}</p>}
@@ -433,13 +439,17 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
                     )}
                   </div>
                   <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[
-                    ...(m.plan ? ['plan first'] : []),
+                    ...(m.direct ? ['direct edit'] : []),
                     ...(m.webSearch ? ['web search'] : []),
                     ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : []),
                     ...(m.cancelled ? ['cancelled'] : []),
                   ]} />
                   {m.byAgent && m.run && <ChangesCard run={m.run} />}
                 </div>
+                {review && !review.cancelled && review.suggestions?.map((draft) => (
+                  <SuggestionReview key={draft.revision} chatId={chat.id} messageId={review.id} draft={draft} reload={reload}
+                    waiting={review === last && !!chat.waiting} onOpenCanvas={onOpenCanvas} />
+                ))}
                 {cards(approvalsAt(i))}
               </div>
             );
@@ -542,7 +552,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
             <textarea
               data-autofocus
               rows={1}
-              placeholder={offered ? 'Or write your own answer' : webSearch ? 'Search the web…' : plan ? 'Ask for a plan' : 'Ask anything'}
+              placeholder={offered ? 'Or write your own answer' : webSearch ? 'Search the web…' : direct ? 'Edit the canvas directly' : 'Ask anything'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}
@@ -560,7 +570,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
               <RunPickers cli={cli} up onChanged={setEffortNote} />
               <div className="chat-actions">
                 <WebSearch on={webSearch} onChange={setWebSearch} />
-                <PlanFirst on={plan} onChange={setPlan} />
+                <EditMode on={direct} onChange={setDirect} />
                 {chat.waiting && (
                   <button type="button" className="btn chat-stop" title="Cancel reply" aria-label="Cancel reply" disabled={busy || retrying} onClick={() => void cancel()}>
                     <Square size={12} fill="currentColor" aria-hidden />

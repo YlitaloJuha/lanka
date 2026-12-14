@@ -44,7 +44,7 @@ pub(super) fn check_state(expected: Option<&str>, current: Option<&str>) -> R<()
     Ok(())
 }
 
-fn clamp_width(w: f64) -> f64 {
+pub(super) fn clamp_width(w: f64) -> f64 {
     js_round(w).clamp(200.0, 1600.0)
 }
 
@@ -83,6 +83,21 @@ fn replace_failure(kind: &str, old: &str) -> String {
         "many" => format!("“{shown}” occurs more than once in the note: give more of the text around it"),
         _ => format!("“{shown}” isn't in the note (it may have changed since you read it): read it again"),
     }
+}
+
+pub(super) fn next_text(text: &str, patch: &Map<String, Value>) -> R<String> {
+    let mut next = patch.get("text").and_then(Value::as_str).map_or_else(|| text.to_string(), str::to_string);
+    if let Some(ops) = patch.get("replace").and_then(Value::as_array).filter(|r| !r.is_empty()) {
+        let ops: Vec<(String, String)> = ops
+            .iter()
+            .map(|o| (o["old"].as_str().unwrap_or("").to_string(), o["new"].as_str().unwrap_or("").to_string()))
+            .collect();
+        next = apply_replacements(&next, &ops).map_err(|(kind, old)| ApiErr::new(if kind == "missing" { 409 } else { 400 }, replace_failure(kind, &old)))?;
+    }
+    if let Some(add) = patch.get("append").and_then(Value::as_str).filter(|a| !a.is_empty()) {
+        next = crate::native::git::item::append_text(&next, add);
+    }
+    Ok(next)
 }
 
 impl Engine {
@@ -206,18 +221,7 @@ impl Engine {
             let edits_text = ["text", "append", "title"].iter().any(|k| patch.contains_key(*k))
                 || patch.get("replace").and_then(Value::as_array).is_some_and(|r| !r.is_empty());
             if edits_text && let Some((title, text)) = current.clone() {
-                let mut next = patch.get("text").and_then(Value::as_str).map_or(text.clone(), str::to_string);
-                if let Some(ops) = patch.get("replace").and_then(Value::as_array).filter(|r| !r.is_empty()) {
-                    let ops: Vec<(String, String)> = ops
-                        .iter()
-                        .map(|o| (o["old"].as_str().unwrap_or("").to_string(), o["new"].as_str().unwrap_or("").to_string()))
-                        .collect();
-                    next = apply_replacements(&next, &ops)
-                        .map_err(|(kind, old)| ApiErr::new(if kind == "missing" { 409 } else { 400 }, replace_failure(kind, &old)))?;
-                }
-                if let Some(add) = patch.get("append").and_then(Value::as_str).filter(|a| !a.is_empty()) {
-                    next = crate::native::git::item::append_text(&next, add);
-                }
+                let next = next_text(&text, patch)?;
                 self.checkpoint(id, node, &title, &text);
                 let new_title = patch.get("title").and_then(Value::as_str).map_or(title, str::to_string);
                 doc::set_node_text(d, node, &next, &new_title, ORIGIN_SERVER);
@@ -649,7 +653,7 @@ pub fn owner_token(id: &str, name: &str) -> String {
 }
 
 /// `patchNodeTrack`: a note's facts, changed in place (`withStart` first).
-fn patch_block(b: &mut Map<String, Value>, set: &Map<String, Value>, today: &str) {
+pub(super) fn patch_block(b: &mut Map<String, Value>, set: &Map<String, Value>, today: &str) {
     let mut set = set.clone();
     if set.get("state").and_then(Value::as_str) == Some("in-progress") && !set.contains_key("start") && track_date(b.get("start")).is_none() {
         set.insert("start".into(), json!(today));

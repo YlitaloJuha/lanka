@@ -9,7 +9,8 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 
 ### Visual notes and the floating Assistant
 - Choose **Cancel reply** to stop a pending or running answer. Your conversation and any draft stay in place.
-- Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works alongside **Plan first**.
+- Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works with either edit mode.
+- Codex and Claude now **Suggest edits** in private chat by default. Review note changes and new canvases privately. Choose **Direct edit** with Shift+Tab for a single message. This replaces Plan first.
 - **AI chat** shows attached and embedded images as clickable thumbnails. Open one to see it at full size or download an attachment from the viewer. Thinking shows a single spinner in the chat list.
 - **New project** opens with the cursor in the name field. Press Enter to create the project or use **Import ZIP…** to bring one back.
 - **AI chat** shows short progress phrases and keeps approvals and failures visible. Codex CLI now answers in the background. Choose **Retry** to pick up a saved message without posting it twice.
@@ -407,7 +408,7 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Agent chats in tabs, turns as initd shows them (2026-11-30)
 - **Chats are tabs:** **New chat** opens a new, empty chat in a tab of its own and leaves the old one open in its tab; before, the old chat ended. Switch with ← → or ⌘1–9 (Ctrl on Windows); closing a tab archives its chat, so nothing is lost. Your open tabs are remembered.
 - **A turn at a glance:** an answer's steps fold into one line ("3 steps · 1 note · 2 min 45 s ›") that opens to each tool and what it worked on; an answered approval is one line (Allowed, Denied, Not answered) with its tool and target; a footer gives the time, duration and cost or tokens; and a card lists the notes and files the answer changed, with lines added and removed.
-- **Model, effort and Plan first under the composer:** pick Opus 5.5 or Sonnet 5.5 and an effort from Low to Max for Lanka's runs (Normal and Demanding become Opus 5.5 at medium and at extra high effort). **Plan first** (or Shift-Tab) asks for a plan with your next message; nothing changes before you agree.
+- **Model, effort and Plan first under the composer:** pick Opus 5.5 or Sonnet 5.5 and an effort from Low to Max for Lanka's runs (Normal and Demanding become Opus 5.5 at medium and at extra high effort). The original Plan first control was later replaced by **Suggest edits** and **Direct edit**.
 
 ### Lanka draws its own flowcharts: Ordered or Freeflow (2026-11-30)
 - **Lanka's own flowcharts:** flowcharts are drawn by Lanka in its own look (its colours, fonts and shapes, light and dark), not by Mermaid. The text stays plain Mermaid, so agents, imports and old notes work as before; popovers, states, owners, votes, contracts, marks, arrow types and canvases inside shapes all work on the new picture. A flowchart with Mermaid's own styling (`classDef`, `class`, `:::`, `linkStyle`, `click`, own `style` colours, `%%{init}%%`, front matter) or a picture shape is still drawn by Mermaid.

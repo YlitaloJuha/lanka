@@ -166,6 +166,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
     content = (
       <AgentChat
         key={openChatId}
+        onOpenCanvas={openCanvas}
         chatId={openChatId}
         visible={open}
         me={me}

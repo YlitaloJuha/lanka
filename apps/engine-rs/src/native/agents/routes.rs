@@ -397,6 +397,23 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
     let base = format!("{}/api/v1", base_of(e, headers));
     let s: Vec<&str> = segs.iter().map(String::as_str).collect();
     let m = method.as_str();
+    let turn = match (m, s.as_slice()) {
+        ("GET", ["canvases", _]) => e.suggestion_turn(c).ok().flatten(),
+        ("GET", _) => None,
+        (_, ["canvases" | "projects" | "import", ..]) => {
+            let turn = e.suggestion_turn(c)?;
+            if turn.is_some()
+                && !matches!(
+                    (m, s.as_slice()),
+                    ("POST", ["canvases"] | ["canvases", _, "notes"]) | ("PATCH", ["canvases", _, "notes", _])
+                )
+            {
+                return Err(super::suggestions::unsupported());
+            }
+            turn
+        }
+        _ => None,
+    };
     match (m, s.as_slice()) {
         ("GET", []) => {
             let mut you = json!({ "name": e.me().1 });
@@ -426,6 +443,9 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
                     &["title"],
                 ),
             )?;
+            if let Some(turn) = turn {
+                return created(e.suggest_canvas(c, turn, &b)?);
+            }
             created(e.agent_create(
                 c,
                 b["title"].as_str().unwrap_or(""),
@@ -458,10 +478,16 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
             json_ok(e.agent_set_template(c, id, b["scope"].as_str(), b.get("description").and_then(Value::as_str))?)
         }
         ("DELETE", ["canvases", id, "template"]) => json_ok(e.agent_set_template(c, id, None, None)?),
-        ("GET", ["canvases", id]) => json_ok(e.agent_read(c, id)?),
+        ("GET", ["canvases", id]) => match turn {
+            Some(turn) => json_ok(e.suggested_canvas(c, &turn, id)?),
+            None => json_ok(e.agent_read(c, id)?),
+        },
         ("DELETE", ["canvases", id]) => json_ok(e.agent_trash(c, id)?),
         ("POST", ["canvases", id, "notes"]) => {
             let b = checked(&body, &obj(note_fields(), &["text"]))?;
+            if let Some(turn) = turn {
+                return created(e.suggest_note(c, turn, id, None, &b)?);
+            }
             let node = e.agent_add_note(c, id, &Value::Object(b))?;
             created(node_of(e, c, id, &node)?)
         }
@@ -509,11 +535,16 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
             fields.push(("baseVersion", S::Str(1, 40)));
             fields.extend(item_fields());
             let b = checked(&body, &S::Obj(fields, &[], 1))?;
-            e.agent_editable(c, id)?;
+            if turn.is_none() {
+                e.agent_editable(c, id)?;
+            }
             if c.agent.is_some() && b.contains_key("text") && !b.contains_key("baseVersion") {
                 return Err(ApiErr::bad(
                     "A whole new text needs baseVersion (the version read_canvas gave): others may have changed the note since. Or change only what you mean with replace or append",
                 ));
+            }
+            if let Some(turn) = turn {
+                return json_ok(e.suggest_note(c, turn, id, Some(node), &b)?);
             }
             let track_keys = [
                 "state",

@@ -1226,7 +1226,7 @@
         {
          "title": "Ask the Assistant",
          "w": 340,
-         "body": "Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.\n\n> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.\n\nDrag the chat by its title to compare the answer with your notes."
+         "body": "Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.\n\n> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.\n\nThen ask for a new note about snooze. Choose **Review** in chat to see it privately before you apply it."
         }
        ]
       ]
@@ -1236,7 +1236,7 @@
   },
   "preview": {
    "w": 1248,
-   "h": 702,
+   "h": 724,
    "notes": [
     {
      "x": 14,
@@ -1277,7 +1277,7 @@
      "x": 894,
      "y": 430,
      "w": 340,
-     "h": 258,
+     "h": 280,
      "kind": "note"
     }
    ],
@@ -1300,7 +1300,7 @@
      "x": 880,
      "y": 0,
      "w": 368,
-     "h": 702,
+     "h": 724,
      "accent": "895ac8"
     }
    ]

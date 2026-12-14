@@ -7,7 +7,7 @@ A team works together on hosted projects. Each person runs the desktop app: Lank
 1. Run the host behind an HTTPS proxy with a certificate everyone's computers trust, and make its first admin ([INSTALL.md](INSTALL.md#a-team-host)).
 2. Your setup link and its password give your computer its account. Then publish a project from the app and invite people with an invite link and its password: joining makes their accounts. You can also add people on the host's admin page ([below](#the-hosts-admin)), which gives a setup link for each.
 3. Optional: link a project's GitHub repository in its settings (**Link a repository…**; [Git board](GUIDE.md#git-board)). The steps for a token are below; your team's own Git host goes on **Settings → Git** (see [Your own Git host](#your-own-git-host)).
-4. Optional: Claude Code on each computer ([CLAUDE-CODE.md](CLAUDE-CODE.md)).
+4. Each person can [connect Codex CLI or Claude Code](GUIDE.md#connect-ai-claude-code-and-codex-cli) on their computer. Private chats and pending suggestions stay off the host. Published changes and direct edits sync to the team.
 
 ## The host's admin
 

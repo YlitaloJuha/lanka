@@ -20,7 +20,11 @@ export function ReplyImage({ src, alt, title }: ComponentProps<'img'>) {
   const description = alt || title || '';
   return (
     <>
-      <button type="button" className="pic-thumb" aria-label={description ? `Open picture: ${description}` : 'Open picture'} title={title || alt} onClick={() => setOpen(true)}>
+      <button type="button" className="pic-thumb" aria-label={description ? `Open picture: ${description}` : 'Open picture'} title={title || alt} onClick={(event) => {
+        // WebKit leaves clicked buttons unfocused. Give the dialog a return target.
+        event.currentTarget.focus({ preventScroll: true });
+        setOpen(true);
+      }}>
         <img src={src} alt={description} loading="lazy" />
       </button>
       {open && createPortal(
@@ -92,7 +96,10 @@ export function PictureRow({ canvasId, all, commentId, canRemove, onRemoved, fil
         </a>
       ))}
       {mine.map((p) => (
-        <button key={p.file.id} type="button" className="pic-thumb" aria-label={openLabel(p)} title={p.file.alt || p.file.name} onClick={() => setOpen(all.indexOf(p))}>
+        <button key={p.file.id} type="button" className="pic-thumb" aria-label={openLabel(p)} title={p.file.alt || p.file.name} onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpen(all.indexOf(p));
+        }}>
           <img src={api.commentFileUrl(canvasId, p.file.id)} alt="" loading="lazy" style={{ aspectRatio: `${p.file.width} / ${p.file.height}` }} />
           {p.context && (
             <span className="pic-tag" aria-hidden>

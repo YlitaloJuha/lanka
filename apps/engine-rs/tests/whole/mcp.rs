@@ -72,6 +72,9 @@ fn codex_connect_serves_text_and_all_four_apps_over_stdio() {
     let waiting = ask("tools/call", json!({"name":"wait_for_requests","arguments":{"timeoutSeconds":1}}));
     let requests = parsed(waiting["content"][0]["text"].as_str().unwrap());
     assert_eq!(requests[0]["message"], "Check the load test");
+    assert_eq!(requests[0]["editMode"], "suggest");
+    let suggestion = ask("tools/call", json!({"name":"add_note","arguments":{"canvasId":canvas,"text":"Preview check"}}));
+    assert_eq!(parsed(suggestion["content"][0]["text"].as_str().unwrap())["suggested"], true);
     ask(
         "tools/call",
         json!({"name":"reply_to_request","arguments":{
@@ -96,6 +99,9 @@ fn codex_connect_serves_text_and_all_four_apps_over_stdio() {
     let list = ask("tools/list", json!({}));
     let reply = list["tools"].as_array().unwrap().iter().find(|t| t["name"] == "reply_to_request").unwrap();
     assert_eq!(reply["inputSchema"]["properties"]["pictures"]["maxItems"], 4);
+    e.post(&format!("{path}/messages"), json!({"text":"Add the check now","direct":true})).ok(201);
+    let next = ask("tools/call", json!({"name":"list_requests","arguments":{}}));
+    assert_eq!(parsed(next["content"][0]["text"].as_str().unwrap())[0]["editMode"], "direct");
     let added = ask("tools/call", json!({"name":"add_note","arguments":{"canvasId":canvas,"text":"First check"}}));
     let edit = &added["structuredContent"]["edits"][0];
     assert_eq!(edit["after"]["text"], "First check");
@@ -431,6 +437,7 @@ mkfifo "$pipe"
         assert_eq!(requests.as_array().unwrap().len(), 1);
         assert_eq!(requests[0]["id"], id.as_str());
         assert_eq!(requests[0]["webSearch"] == true, mode == "web");
+        assert_eq!(requests[0]["editMode"], "suggest");
         let args = read("args");
         let deny = args.split("--disallowedTools\n").nth(1).unwrap().lines().next().unwrap();
         assert!(deny.contains("WebFetch") && deny.contains("Bash"));
