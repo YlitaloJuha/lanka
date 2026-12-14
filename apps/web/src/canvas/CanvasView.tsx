@@ -1,17 +1,49 @@
 // The canvas's view controls, a slim column at its bottom left: zoom (+, the percentage fits, −), snap to grid and the
 // angle unit.
 
-import { useRef, useState } from 'react';
-import { getViewportForBounds, useReactFlow, useReactFlowStoreApi, useViewportStore } from '@xyflow/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getViewportForBounds, useReactFlow, useReactFlowStoreApi, useOptionsStore, useViewportStore } from '@xyflow/react';
 import { BookOpen, ChevronLeft, ChevronRight, Grid3x3, ListChecks, Minus, Plus, Presentation, X } from 'lucide-react';
-import type { groupsMap, GroupManifest } from '@lanka/core';
+import { boundingBox, MAX_GAP, type groupsMap, type GroupManifest } from '@lanka/core';
 import { motionMs } from '../motion.ts';
 import { ShellPortal } from '../shell/context.tsx';
-import type { TextFlowNode } from './types.ts';
+import type { FlowNode, TextFlowNode } from './types.ts';
 import { CanvasPresentation } from './CanvasPresentation.tsx';
 
 /** Screen pixels for the toolbar, frame titles and zoom controls. */
 export const FIT_PADDING = { top: 88, bottom: 28, left: 64, right: 24 };
+
+/** Show the layout, a reachable gap at either end and one screen of working room.
+ * A larger map can zoom farther out. Nothing is written to the shared canvas. */
+export function useZoomLimit(nodes: FlowNode[], ready: boolean, moving: boolean) {
+  const rf = useReactFlow();
+  const width = useViewportStore((s) => s.width);
+  const height = useViewportStore((s) => s.height);
+  const bounds = useMemo(() => boundingBox(nodes.map((n) => ({
+    id: n.id, ...n.position, w: n.measured?.width ?? n.width ?? 0, h: n.measured?.height ?? n.height ?? 0,
+  }))), [nodes]);
+  const w = Math.max(1, width - FIT_PADDING.left - FIT_PADDING.right);
+  const h = Math.max(1, height - FIT_PADDING.top - FIT_PADDING.bottom);
+  const limit = width && height
+    ? Math.min(w / (w + (bounds?.w ?? 0) + 2 * MAX_GAP), h / (h + (bounds?.h ?? 0) + 2 * MAX_GAP))
+    : Number.EPSILON;
+  // React Flow applies a new minimum to future gestures only. Recover an old saved view or
+  // a map that shrank on deletion, but never move the camera from under a dragged note.
+  const below = useViewportStore((s) => s.transform[2] < limit - 1e-8);
+  useEffect(() => {
+    if (!ready || !below || moving) return;
+    if (!bounds) {
+      void rf.zoomTo(limit);
+      return;
+    }
+    void rf.setViewport({
+      x: FIT_PADDING.left + w / 2 - (bounds.x + bounds.w / 2) * limit,
+      y: FIT_PADDING.top + h / 2 - (bounds.y + bounds.h / 2) * limit,
+      zoom: limit,
+    });
+  }, [ready, below, moving, bounds, w, h, limit, rf]);
+  return limit;
+}
 
 /** Walk the live notes in Find order, finishing each frame before starting the next. */
 export function ReadingControls({ title, nodes, groups, selected, focused, read, back, status, toggleStatus }: {
@@ -113,6 +145,7 @@ export function CanvasView(p: Props) {
   const rf = useReactFlow();
   const zoom = useViewportStore((s) => s.transform[2]);
   const flow = useReactFlowStoreApi();
+  const atLimit = zoom <= useOptionsStore((s) => s.minZoom) + 1e-8;
   const pending = useRef<{ zoom: number } | null>(null);
   const fitCanvas = useFitCanvas();
   const fit = () => {
@@ -135,9 +168,9 @@ export function CanvasView(p: Props) {
         <Plus size={14} />
       </button>
       <button className="lk-view-btn lk-view-zoom" onClick={fit} title="Zoom: click to fit the canvas">
-        {Math.round(zoom * 100)}%
+        {zoom < 0.01 ? '<1' : Math.round(zoom * 100)}%
       </button>
-      <button className="lk-view-btn" onClick={() => step(-0.1)} title="Zoom out" aria-label="Zoom out">
+      <button className="lk-view-btn" disabled={atLimit} onClick={() => step(-0.1)} title="Zoom out" aria-label="Zoom out">
         <Minus size={14} />
       </button>
       {!p.readOnly && (

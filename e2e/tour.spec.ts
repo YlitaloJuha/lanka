@@ -3,7 +3,7 @@
 // the panel back as it was; Help starts it again; its last stop is Settings.
 
 import { expect, test, type Page } from './test.ts';
-import { firstStart, freshEngine } from './people.ts';
+import { freshEngine } from './people.ts';
 
 const card = (page: Page) => page.locator('.tour-card');
 const onStop = async (page: Page, title: string) => {
@@ -17,7 +17,22 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
   const context = await browser.newContext({ baseURL: engine.url });
   try {
     const page = await context.newPage();
-    await firstStart(page, 'Dee Tourist');
+    await page.goto('/');
+    const name = page.getByLabel('What should Lanka call you?');
+    await expect(name).toBeFocused();
+    const portrait = page.locator('.launch-id .launch-initials');
+    await expect(portrait.locator('svg')).toBeVisible();
+    await name.fill('Dee Tourist');
+    await expect(portrait).toHaveText('DT');
+    const start = page.getByRole('button', { name: 'Start', exact: true });
+    await expect(start).toBeDisabled({ timeout: 1500 });
+    const mouse = page.getByRole('button', { name: 'Mouse', exact: true });
+    await expect(mouse).toHaveAccessibleDescription(/Scroll to zoom/);
+    await page.keyboard.press('Tab');
+    await expect(mouse).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(mouse).toHaveAttribute('aria-pressed', 'true');
+    await start.click();
     // The New canvas prompt: Blank (focused), Enter
     await expect(page.getByRole('dialog', { name: 'New canvas' }).getByRole('radio', { name: /^Blank/ })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -34,11 +49,8 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     // The canvas, then the sidebar's parts
     await onStop(page, 'Your canvas');
     await expect(card(page)).toContainText('1 of 10');
-    // Trackpad or mouse: the scroll wheel's mode
-    await card(page).getByRole('button', { name: 'A mouse' }).click();
-    await expect(card(page).getByRole('button', { name: 'A mouse' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(card(page)).not.toContainText(/mouse|trackpad/i);
     expect(await page.evaluate(() => localStorage.getItem('lanka.wheel'))).toBe('zoom');
-    await card(page).getByRole('button', { name: 'A trackpad' }).click();
     await card(page).getByRole('button', { name: 'Next' }).click();
     await onStop(page, 'Projects');
     await expect(card(page)).toContainText('Overview');

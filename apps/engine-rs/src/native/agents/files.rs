@@ -7,6 +7,8 @@ use crate::native::canvas::{files as canvas_files, layout};
 use crate::native::comments::doc::NO_NAME;
 use crate::native::comments::files::{self, PDF_MIME};
 use crate::native::comments::pdf;
+use crate::native::media::images;
+use base64::Engine as _;
 use serde_json::{Value, json};
 
 const IMPORT_BYTES: u64 = 25_000_000;
@@ -60,7 +62,59 @@ pub struct AskPicture {
     pub data: Vec<u8>,
 }
 
+fn reply_image(picture: &Value) -> R<Vec<u8>> {
+    match (picture["base64"].as_str(), picture["svg"].as_str()) {
+        (Some(data), None) => {
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map_err(|_| ApiErr::bad("Send the picture as raw base64"))?;
+            if images::picture_kind(&bytes).is_none() {
+                return Err(ApiErr::new(415, "Send a PNG, JPEG, GIF or WebP picture"));
+            }
+            Ok(bytes)
+        }
+        (None, Some(svg)) if images::looks_like_svg(svg.as_bytes()) => {
+            images::convert(svg.as_bytes()).map_err(|_| ApiErr::new(415, "Use a self-contained SVG drawing without scripts or external links"))
+        }
+        _ => Err(ApiErr::bad("Each picture needs either base64 image data or an SVG drawing")),
+    }
+}
+
 impl Engine {
+    /// Reply images belong to the private chat, even when the person has no canvas open.
+    pub(super) fn save_reply_pictures(&self, chat: &str, uploader: &str, pictures: &[Value]) -> R<Vec<(String, Option<String>)>> {
+        let mut saved = Vec::new();
+        let mut remaining = files::PICTURE_BYTES;
+        let dir = self.comment_dir();
+        let mut save = |picture: &Value| {
+            let bytes = reply_image(picture)?;
+            remaining = remaining
+                .checked_sub(bytes.len())
+                .ok_or_else(|| ApiErr::new(413, "Reply pictures can total up to 10 MB"))?;
+            let name = picture["name"].as_str().unwrap_or("picture");
+            let file = files::upload(&self.db.lock().expect("db"), &dir, chat, uploader, name, &bytes).map_err(|e| ApiErr::new(e.0, e.1))?;
+            Ok((file["id"].as_str().expect("upload id").to_string(), picture["alt"].as_str().map(str::to_string)))
+        };
+        for picture in pictures {
+            match save(picture) {
+                Ok(file) => saved.push(file),
+                Err(e) => {
+                    self.discard_reply_pictures(chat, &saved);
+                    return Err(e);
+                }
+            }
+        }
+        Ok(saved)
+    }
+
+    pub(super) fn discard_reply_pictures(&self, chat: &str, saved: &[(String, Option<String>)]) {
+        let dir = self.comment_dir();
+        let db = self.db.lock().expect("db");
+        for (id, _) in saved {
+            files::remove(&db, &dir, chat, id);
+        }
+    }
+
     /// `addFile`: a file node from an agent, at a free spot (beside `near` when given).
     pub fn agent_add_file(&self, c: &Caller, id: &str, f: &Value) -> R<Value> {
         self.agent_editable(c, id)?;
@@ -192,8 +246,9 @@ impl Engine {
         };
         let wanted = |p: &Value| ids.is_empty() || ids.iter().any(|i| p["id"] == i.as_str());
         let mut out = vec![];
-        if let Some(info) = self.chat_info(request).filter(|i| i.token_id == agent.token_id) {
-            let rows = self.chat_messages(request);
+        let chat = super::chats::request_chat(request);
+        if let Some(info) = self.chat_info(chat).filter(|i| i.token_id == agent.token_id) {
+            let rows = self.chat_messages(chat);
             let mids: Vec<String> = rows.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
             let files = self.chat_files_for(&mids);
             let live: Vec<&Value> = rows
@@ -212,7 +267,7 @@ impl Engine {
                     let found = files::get_file(
                         &self.db.lock().expect("db"),
                         &dir,
-                        m["canvasId"].as_str().unwrap_or(""),
+                        m["canvasId"].as_str().unwrap_or(chat),
                         f["id"].as_str().unwrap_or(""),
                         &me,
                     );
@@ -264,7 +319,22 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
-    use super::decode_base64;
+    use super::{decode_base64, reply_image};
+    use serde_json::json;
+
+    #[test]
+    fn reply_pictures_need_one_inline_image() {
+        for picture in [
+            json!({"name":"screenshot.png"}),
+            json!({"base64":"not base64"}),
+            json!({"base64":"JVBERi0xLjQ="}),
+            json!({"base64":"YWJj", "svg":"<svg></svg>"}),
+            json!({"svg":"<svg><script/></svg>"}),
+            json!({"svg":"<svg><image href='file:///example.png'/></svg>"}),
+        ] {
+            assert!(reply_image(&picture).is_err());
+        }
+    }
 
     #[test]
     fn base64_as_node_reads_it() {

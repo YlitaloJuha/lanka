@@ -106,7 +106,7 @@
   },
   "preview": {
    "w": 1488,
-   "h": 1016,
+   "h": 1052,
    "notes": [
     {
      "x": 14,
@@ -147,7 +147,7 @@
      "x": 14,
      "y": 796,
      "w": 420,
-     "h": 176,
+     "h": 212,
      "kind": "note",
      "tracked": true
     },
@@ -155,7 +155,7 @@
      "x": 474,
      "y": 796,
      "w": 340,
-     "h": 206,
+     "h": 242,
      "kind": "note"
     },
     {
@@ -194,7 +194,7 @@
      "x": 0,
      "y": 782,
      "w": 828,
-     "h": 234,
+     "h": 270,
      "accent": "22c55e"
     },
     {
@@ -368,7 +368,7 @@
      "x": 874,
      "y": 1092,
      "w": 300,
-     "h": 184,
+     "h": 220,
      "kind": "note"
     },
     {
@@ -512,7 +512,7 @@
      "x": 684,
      "y": 14,
      "w": 235,
-     "h": 162,
+     "h": 198,
      "kind": "note",
      "tracked": true
     },
@@ -520,7 +520,7 @@
      "x": 959,
      "y": 14,
      "w": 235,
-     "h": 140,
+     "h": 176,
      "kind": "note",
      "tracked": true
     },
@@ -551,7 +551,7 @@
      "x": 670,
      "y": 0,
      "w": 538,
-     "h": 190,
+     "h": 226,
      "accent": "22c55e"
     },
     {
@@ -940,7 +940,7 @@
      "x": 414,
      "y": 982,
      "w": 300,
-     "h": 198,
+     "h": 234,
      "kind": "note"
     },
     {
@@ -1165,6 +1165,143 @@
      "w": 328,
      "h": 522,
      "accent": "22c55e"
+    }
+   ]
+  }
+ },
+ {
+  "id": "welcome",
+  "title": "Welcome to Lanka",
+  "description": "Try a cover, a checklist, a palette and an Assistant review on a sample field test.",
+  "sections": {
+   "title": "LANKANAMEPLACEHOLDER",
+   "rows": [
+    [
+     {
+      "title": "Field notes",
+      "accent": "368778",
+      "columns": [
+       [
+        {
+         "title": "LANKANAMEPLACEHOLDER",
+         "w": 340,
+         "body": "# LANKANAMEPLACEHOLDER\nCan we warn growers before the first frost? Click any note to edit it. Drag the header to move it."
+        },
+        {
+         "title": "First light",
+         "w": 340,
+         "body": "![cover: Weather station above the valley](/frost-valley.svg)\n\nThe forecast drops below freezing at 05:00. Send a warning three hours earlier.\n\nTry **Show image inline** in the note tools, then **Use image as cover**."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Prepare a field test",
+      "accent": "3b82f6",
+      "columns": [
+       [
+        {
+         "title": "Before sunrise",
+         "w": 340,
+         "body": "Tick a box to update the bar above.\n\n- [x] Pair the station\n- [ ] Check the 02:00 alert\n- [ ] Test snooze until 06:00"
+        },
+        {
+         "title": "Alert colours",
+         "w": 340,
+         "body": "Clear #368778 · Watch #ECA94B · Frost #B65745\n\nClick a swatch to copy its hex code. Change the digits to try a new colour."
+        }
+       ]
+      ]
+     },
+     {
+      "title": "Review the flow",
+      "accent": "895ac8",
+      "columns": [
+       [
+        {
+         "title": "Frost alert",
+         "w": 340,
+         "body": "```mermaid\nflowchart LR\nA[Forecast] --> B[Alert]\n```\n\nClick a shape to change its label. Where should snooze go?"
+        },
+        {
+         "title": "Ask the Assistant",
+         "w": 340,
+         "body": "Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.\n\n> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.\n\nDrag the chat by its title to compare the answer with your notes."
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "preview": {
+   "w": 1248,
+   "h": 702,
+   "notes": [
+    {
+     "x": 14,
+     "y": 14,
+     "w": 340,
+     "h": 140,
+     "kind": "note"
+    },
+    {
+     "x": 14,
+     "y": 252,
+     "w": 340,
+     "h": 284,
+     "kind": "note"
+    },
+    {
+     "x": 454,
+     "y": 14,
+     "w": 340,
+     "h": 176,
+     "kind": "note"
+    },
+    {
+     "x": 454,
+     "y": 241,
+     "w": 340,
+     "h": 140,
+     "kind": "note"
+    },
+    {
+     "x": 894,
+     "y": 14,
+     "w": 340,
+     "h": 246,
+     "kind": "diagram"
+    },
+    {
+     "x": 894,
+     "y": 430,
+     "w": 340,
+     "h": 258,
+     "kind": "note"
+    }
+   ],
+   "frames": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 368,
+     "h": 550,
+     "accent": "368778"
+    },
+    {
+     "x": 440,
+     "y": 0,
+     "w": 368,
+     "h": 395,
+     "accent": "3b82f6"
+    },
+    {
+     "x": 880,
+     "y": 0,
+     "w": 368,
+     "h": 702,
+     "accent": "895ac8"
     }
    ]
   }

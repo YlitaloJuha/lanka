@@ -657,7 +657,7 @@ textarea.dg-label {
    one-colour icons (Material, Carbon, team SVGs in currentColor) are dark on a light tile and the text colour
    otherwise */
 html:not([data-icon-tiles='theme']) .md :is(.mermaid, .mermaid-leaving) g.icon-shape > g.icon-shape2 :is(path, rect, circle) {
-  fill: light-dark(#f3f4f6, #e4e7ec) !important;
+  fill: var(--icon-tile-light) !important;
 }
 
 .md :is(.mermaid, .mermaid-leaving) g.icon-shape > g[style^='color'] {
@@ -665,7 +665,7 @@ html:not([data-icon-tiles='theme']) .md :is(.mermaid, .mermaid-leaving) g.icon-s
 }
 
 html:not([data-icon-tiles='theme']) .md :is(.mermaid, .mermaid-leaving) g.icon-shape:has(> g.icon-shape2) > g[style^='color'] {
-  color: #30343b !important;
+  color: var(--icon-ink-light) !important;
 }
 
 /* Paths without a fill of their own (Fastify's mark) take the icon's colour */
@@ -719,7 +719,7 @@ html:not([data-icon-tiles='theme']) .dg-icon-grid.is-icons .dg-btn img {
   height: 24px;
   padding: 3px;
   border-radius: var(--radius-sm);
-  background: light-dark(#f3f4f6, #e4e7ec);
+  background: var(--icon-tile-light);
 }
 
 .dg-icon-name {

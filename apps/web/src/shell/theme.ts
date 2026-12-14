@@ -1,9 +1,10 @@
-// Theme: Light, Dark, Black, or the system's. It sets `color-scheme` on <html>, which light-dark() follows. This browser's
+// Theme: Light, Dark, or the system's. It sets `color-scheme` on <html>, which light-dark() follows. This browser's
 // copy, as with the look; look-sync.ts keeps both with the account.
 
 import { useSyncExternalStore } from 'react';
 import { cleanLook, type LookChoices } from '@lanka/core';
 import { whenDiagramsDrawn } from './diagramPictures.ts';
+import { setFrostTheme } from '../desktop.ts';
 import { lookChange } from '../motion.ts';
 import { applyLook, lookEdited, lookListeners, readLook, storeLook } from './look.ts';
 
@@ -11,7 +12,6 @@ export const THEMES = [
   { id: 'system', label: 'Sync with OS' },
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
-  { id: 'black', label: 'Black' },
 ] as const;
 export type Theme = (typeof THEMES)[number]['id'];
 
@@ -21,23 +21,23 @@ const darkQuery = typeof matchMedia === 'undefined' ? undefined : matchMedia('(p
 
 const stored = (): Theme => {
   const v = localStorage.getItem(KEY);
+  if (v === 'black') return 'dark';
   return THEMES.some((t) => t.id === v) ? (v as Theme) : 'system';
 };
 
 /** Light or dark as shown now. */
 export const isDark = () => {
   const t = stored();
-  return t === 'dark' || t === 'black' || (t === 'system' && !!darkQuery?.matches);
+  return t === 'dark' || (t === 'system' && !!darkQuery?.matches);
 };
 
 /** Call once before the first render too, so nothing flashes. */
 export function applyTheme(theme: Theme = stored()) {
   const root = document.documentElement;
   const dark = isDark();
-  root.style.colorScheme = theme === 'system' ? '' : theme === 'black' ? 'dark' : theme;
+  root.style.colorScheme = theme === 'system' ? '' : theme;
   root.dataset.theme = dark ? 'dark' : 'light';
-  if (theme === 'black') root.dataset.black = '1';
-  else delete root.dataset.black;
+  setFrostTheme(theme === 'system' ? null : dark ? 'dark' : 'light');
   // The production build lowers light-dark() to these two switches (Lightning CSS), which by themselves follow only the system
   root.style.setProperty('--lightningcss-light', dark ? ' ' : 'initial');
   root.style.setProperty('--lightningcss-dark', dark ? 'initial' : ' ');

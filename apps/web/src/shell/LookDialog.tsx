@@ -1,9 +1,7 @@
-// Personalize: how Lanka looks and behaves. Colours on one side (light or dark, accent, surfaces and a colour per part, the
-// canvas's pattern), which follow the account; the rest on the other, for this browser (diagrams, the wheel,
-// sounds, windows). Each choice shows at once.
+// Personalize: scheme and colour previews, live frame and canvas settings, then this computer’s controls.
 
-import { useState, type CSSProperties } from 'react';
-import { Check } from 'lucide-react';
+import { useId, useState, type CSSProperties } from 'react';
+import { Check, CircleDashed, CircleDot, FileText, Monitor, Moon, Rocket, Sun } from 'lucide-react';
 import type { LookPart } from '@lanka/core';
 import { Modal } from '../ui/Modal.tsx';
 import { radioArrows } from '../ui/radio.ts';
@@ -14,15 +12,17 @@ import { Slider } from '../ui/Slider.tsx';
 import { GlowEditor, seedGlow } from './GlowEditor.tsx';
 import { GRAIN, OPACITY_RANGE, PATTERN_GAP, PATTERN_STRENGTH } from '@lanka/core';
 import { setTheme, THEMES, useDark, useTheme } from './theme.ts';
-import { DIAGRAM_LAYOUTS, setDiagramLayout, useDiagramLayout } from './diagramLayout.ts';
+import { DIAGRAM_LAYOUTS, setDiagramLayout, useDiagramLayout, type DiagramLayout } from './diagramLayout.ts';
 import { ICON_TILES, setIconTiles, useIconTiles } from './iconTiles.ts';
 import { WHEEL_MODES, setWheelMode, useWheelMode } from './wheel.ts';
 import { setActionSounds, useActionSounds } from '../notifications/sound.ts';
 
+const schemeIcons = { system: Monitor, light: Sun, dark: Moon };
+
 /** One setting's choices, as a radio group. */
 function Choice<T extends string | boolean>({ id, title, options, value, onChange }: { id: string; title: string; options: readonly { id: T; label: string }[]; value: T; onChange(next: T): void }) {
   return (
-    <section aria-labelledby={id}>
+    <section className="look-choice" aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
       <div className="look-row" role="radiogroup" aria-labelledby={id} onKeyDown={radioArrows}>
         {options.map((o) => (
@@ -91,18 +91,35 @@ function CanvasColour({ value }: { value: string | undefined }) {
 }
 
 /** The canvas background as it will look: its colour, pattern, gap, strength and grain behind a couple of notes. */
-function CanvasPreview({ pattern, gap, strength }: { pattern: string; gap: number; strength: number }) {
-  const style = { '--cv-gap': `${gap}px`, '--cv-gap-2': `${gap * 2}px`, '--cv-gap-5': `${gap * 5}px`, '--cv-ink': patternInk(strength, 'var(--line-strong)'), '--cv-soft': patternInk(strength, 'var(--line)') } as CSSProperties;
+function CanvasPreview({ pattern, gap, strength, layout }: { pattern: string; gap: number; strength: number; layout: DiagramLayout }) {
+  const crosses = useId();
+  const style = { '--cv-gap': `${gap}px`, '--cv-gap-5': `${gap * 5}px`, '--cv-ink': patternInk(strength, 'var(--line-strong)'), '--cv-soft': patternInk(strength, 'var(--line)') } as CSSProperties;
   return (
     <div className="cv-preview" data-pattern={pattern} style={style} aria-hidden="true">
-      <div className="cv-preview-note">
-        <b>A note</b>
-        <i />
-        <i />
-      </div>
-      <div className="cv-preview-note is-second">
-        <i />
-        <i />
+      {pattern === 'cross' && (
+        <svg className="cv-crosses" width="100%" height="100%">
+          <pattern id={crosses} width={gap * 2} height={gap * 2} patternUnits="userSpaceOnUse">
+            <path d="M-5 0H5M0-5V5" transform={`translate(${gap}, ${gap})`} stroke="var(--cv-ink)" />
+          </pattern>
+          <rect width="100%" height="100%" fill={`url(#${crosses})`} />
+        </svg>
+      )}
+      <div className="cv-sample">
+        <div className="cv-preview-note">
+          <div className="cv-icon"><Rocket size={18} /></div>
+          <b>Release plan</b>
+          <span><CircleDot size={13} /> In progress</span>
+        </div>
+        <svg className="cv-link" width="70" height="48" viewBox="0 0 70 48" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d={layout === 'elk' ? 'M4 3V24H66V45' : 'M4 3C4 36 66 12 66 45'} strokeLinejoin="round" />
+          <path d="m62 41 4 4 4-4" />
+          <circle cx="4" cy="3" r="2" fill="currentColor" />
+        </svg>
+        <div className="cv-preview-note is-second">
+          <div className="cv-icon"><FileText size={18} /></div>
+          <b>Release notes</b>
+          <span><CircleDashed size={13} /> Planned</span>
+        </div>
       </div>
     </div>
   );
@@ -118,61 +135,65 @@ export function LookDialog({ onClose }: { onClose(): void }) {
   const accent = look.accent ?? ACCENTS[0].hex;
   const surfaces = look.tint ? undefined : (look.surfaces ?? 'cool');
   const pattern = look.pattern ?? 'dots';
+  const dark = useDark();
   const gap = look.patternGap ?? PATTERN_GAP.default;
   const strength = look.patternStrength ?? PATTERN_STRENGTH.default;
   const custom = !ACCENTS.some((a) => a.hex === accent);
   const [partsOpen, setPartsOpen] = useState(!!look.parts);
   return (
-    <Modal title="Personalize" onClose={onClose} width={800}>
+    <Modal title="Personalize" onClose={onClose} width={940} className="look-dialog">
       <div className="look">
-        <div className="look-columns">
-        <div className="look-column">
-        <section aria-labelledby="look-theme">
-          <h3 id="look-theme">Theme</h3>
-          <div className="look-row" role="radiogroup" aria-labelledby="look-theme" onKeyDown={radioArrows}>
-            {THEMES.map((t) => (
-              <button key={t.id} type="button" className={`btn small${theme === t.id ? ' is-on' : ''}`} role="radio" aria-checked={theme === t.id} tabIndex={theme === t.id ? 0 : -1} {...(theme === t.id ? { 'data-autofocus': true } : {})} onClick={() => setTheme(t.id)}>
+        <section className="look-column look-scheme" aria-labelledby="look-theme">
+          <h3 id="look-theme">Colour scheme</h3>
+          <div className="look-row schemes" role="radiogroup" aria-label="Theme" onKeyDown={radioArrows}>
+            {THEMES.map((t) => {
+              const Icon = schemeIcons[t.id];
+              return <button key={t.id} type="button" className="scheme-card" role="radio" aria-checked={theme === t.id} tabIndex={theme === t.id ? 0 : -1} {...(theme === t.id ? { 'data-autofocus': true } : {})} onClick={() => setTheme(t.id)}>
+                <Icon size={15} aria-hidden />
                 {t.label}
-              </button>
-            ))}
+              </button>;
+            })}
           </div>
         </section>
-        <section aria-labelledby="look-accent">
-          <h3 id="look-accent">Accent colour</h3>
-          <div className="look-row" role="radiogroup" aria-label="Accent kind" onKeyDown={radioArrows}>
-            {ACCENT_KINDS.map((k) => (
-              <button key={k.id} type="button" className={`btn small${(look.glow ? 'map' : 'one') === k.id ? ' is-on' : ''}`} role="radio" aria-checked={(look.glow ? 'map' : 'one') === k.id} tabIndex={(look.glow ? 'map' : 'one') === k.id ? 0 : -1} onClick={() => setLook({ glow: k.id === 'map' ? (look.glow ?? seedGlow(accent)) : undefined })}>
-                {k.label}
+        <section className="look-column look-accent" aria-labelledby="look-accent">
+          <div className="look-group-head">
+            <h3 id="look-accent">Accent colour</h3>
+            <div className="look-row" role="radiogroup" aria-label="Accent kind" onKeyDown={radioArrows}>
+              {ACCENT_KINDS.map((k) => (
+                <button key={k.id} type="button" className={`btn small${(look.glow ? 'map' : 'one') === k.id ? ' is-on' : ''}`} role="radio" aria-checked={(look.glow ? 'map' : 'one') === k.id} tabIndex={(look.glow ? 'map' : 'one') === k.id ? 0 : -1} onClick={() => setLook({ glow: k.id === 'map' ? (look.glow ?? seedGlow(accent)) : undefined })}>
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {look.glow && <GlowEditor look={look} />}
+          <div className="accents" role="radiogroup" aria-labelledby="look-accent" onKeyDown={radioArrows}>
+            {ACCENTS.map((a) => (
+              <button key={a.id} type="button" className="look-swatch" style={{ '--tone': a.hex } as CSSProperties} role="radio" aria-checked={accent === a.hex} tabIndex={accent === a.hex || (custom && a.hex === ACCENTS[0].hex) ? 0 : -1} aria-label={a.label} title={a.label} onClick={() => setLook({ accent: a.hex })}>
+                <span className="accent-sample" aria-hidden="true">{accent === a.hex && <Check size={14} />}</span>
+                {a.label}
               </button>
             ))}
           </div>
-          {look.glow && <GlowEditor look={look} />}
-          <div className="look-row" role="radiogroup" aria-labelledby="look-accent" onKeyDown={radioArrows}>
-            {ACCENTS.map((a) => (
-              <button key={a.id} type="button" className="look-swatch" style={{ background: a.hex }} role="radio" aria-checked={accent === a.hex} tabIndex={accent === a.hex || (custom && a.hex === ACCENTS[0].hex) ? 0 : -1} aria-label={a.label} title={a.label} onClick={() => setLook({ accent: a.hex })}>
-                {accent === a.hex && <Check size={14} aria-hidden="true" />}
-              </button>
-            ))}
+          <div className="look-custom">
             <ColourButton className={custom ? 'is-on' : ''} value={accent} label="Your own accent colour" onChange={(hex) => setLookLive({ accent: hex })}>
-              Your own
+              {custom ? accent : 'Custom accent'}
             </ColourButton>
           </div>
         </section>
         <section aria-labelledby="look-frame">
-          <h3 id="look-frame">Frame</h3>
+          <h3 id="look-frame">Interface</h3>
           <div className="look-sliders">
-            <Slider label="Window opacity" value={look.opacity ?? OPACITY_RANGE.default} min={OPACITY_RANGE.min} max={OPACITY_RANGE.max} format={(v) => `${v}%`} onChange={(v) => setLookLive({ opacity: v })} />
-            <Slider label="Grain" value={look.grain ?? GRAIN.default} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ grain: v })} />
+            <Slider label="Window opacity" detail="Adjust how much shows through the frame on Mac and Windows 11." value={look.opacity ?? OPACITY_RANGE.default} min={OPACITY_RANGE.min} max={OPACITY_RANGE.max} format={(v) => `${v}%`} onChange={(v) => setLookLive({ opacity: v })} />
+            <Slider label="Grain" detail="Add texture to the frame. Reduced transparency turns grain off." value={look.grain ?? GRAIN.default} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ grain: v })} />
           </div>
-          <p className="muted small">Opacity shows in the desktop app where the window frosts (Mac, Windows 11); grain stays off when the system asks for less transparency.</p>
         </section>
-        {theme !== 'black' && (
         <section aria-labelledby="look-surfaces">
           <h3 id="look-surfaces">Surfaces</h3>
           <div className="look-row" role="radiogroup" aria-labelledby="look-surfaces" onKeyDown={radioArrows}>
             {SURFACES.map((s) => (
               <button key={s.id} type="button" className={`btn small${surfaces === s.id ? ' is-on' : ''}`} role="radio" aria-checked={surfaces === s.id} tabIndex={surfaces === s.id || (!surfaces && s.id === 'cool') ? 0 : -1} onClick={() => setLook({ surfaces: s.id, tint: undefined, parts: undefined })}>
-                <span className="look-dot" style={{ background: s.swatch }} aria-hidden="true" /> {s.label}
+                <span className="look-dot" style={{ background: dark ? partSwatch(s.id, 1) : s.swatch }} aria-hidden="true" /> {dark && s.id === 'cool' ? 'Default' : s.label}
               </button>
             ))}
             <ColourButton className={look.tint ? 'is-on' : ''} value={look.tint ?? '#e4e8ee'} label="Your own surface colour" onChange={(hex) => setLookLive({ tint: hex, surfaces: undefined, parts: undefined })}>
@@ -187,49 +208,56 @@ export function LookDialog({ onClose }: { onClose(): void }) {
             ))}
           </details>
         </section>
-        )}
         <section aria-labelledby="look-canvas">
           <h3 id="look-canvas">Canvas</h3>
           <div className="look-canvas">
             <div className="look-canvas-controls">
-              {theme !== 'black' && <CanvasColour value={look.parts?.canvas} />}
-              <div className="look-row" role="radiogroup" aria-label="Canvas pattern" onKeyDown={radioArrows}>
-                {CANVAS_PATTERNS.map((p) => (
-                  <button key={p.id} type="button" className={`btn small${pattern === p.id ? ' is-on' : ''}`} role="radio" aria-checked={pattern === p.id} tabIndex={pattern === p.id ? 0 : -1} onClick={() => setLook({ pattern: p.id === 'dots' ? undefined : p.id })}>
-                    <span className={`look-pattern is-${p.id}`} aria-hidden="true" /> {p.label}
-                  </button>
-                ))}
-              </div>
+              <CanvasColour value={look.parts?.canvas} />
+              <label className="look-texture">
+                Background texture
+                <select value={pattern} onChange={(e) => {
+                  const next = CANVAS_PATTERNS.find((p) => p.id === e.target.value);
+                  if (next) setLook({ pattern: next.id === 'dots' ? undefined : next.id });
+                }}>
+                  {CANVAS_PATTERNS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+              </label>
             </div>
-            <CanvasPreview pattern={pattern} gap={gap} strength={strength} />
             <div className="look-sliders">
-              <Slider label="Pattern spacing" value={gap} min={PATTERN_GAP.min} max={PATTERN_GAP.max} format={(v) => `${v} px`} onChange={(v) => setLookLive({ patternGap: v })} />
-              <Slider label="Pattern contrast" value={strength} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ patternStrength: v })} />
-              <Slider label="Canvas grain" value={look.canvasGrain ?? 0} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ canvasGrain: v || undefined })} />
+              <Slider label="Pattern spacing" detail="Set the distance between marks on the canvas." value={gap} min={PATTERN_GAP.min} max={PATTERN_GAP.max} format={(v) => `${v} px`} onChange={(v) => setLookLive({ patternGap: v })} />
+              <Slider label="Pattern contrast" detail="Make the pattern more or less visible." value={strength} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ patternStrength: v })} />
+              <Slider label="Canvas grain" detail="Add texture behind notes when transparency is allowed." value={look.canvasGrain ?? 0} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ canvasGrain: v || undefined })} />
             </div>
           </div>
-          <p className="muted small">Spacing and strength need a pattern; grain stays off when the system asks for less transparency.</p>
         </section>
+        <div className="look-side">
+          <aside className="look-preview" aria-label="Canvas preview">
+            <CanvasPreview pattern={pattern} gap={gap} strength={strength} layout={layout} />
+          </aside>
+          <section aria-labelledby="look-controls">
+            <h3 id="look-controls">Controls</h3>
+            <div className="look-controls">
+              <Choice id="look-layout" title="Diagram layout" options={DIAGRAM_LAYOUTS} value={layout} onChange={setDiagramLayout} />
+              <Choice id="look-tiles" title="Icon tiles" options={ICON_TILES} value={tiles} onChange={setIconTiles} />
+              <Choice id="look-wheel" title="Scroll wheel" options={WHEEL_MODES} value={wheel} onChange={setWheelMode} />
+              <Choice id="look-sounds" title="Sounds for state changes" options={ON_OFF} value={sounds} onChange={setActionSounds} />
+            </div>
+          </section>
         </div>
-        <div className="look-column">
-          <Choice id="look-layout" title="Diagram layout" options={DIAGRAM_LAYOUTS} value={layout} onChange={setDiagramLayout} />
-          <Choice id="look-tiles" title="Icon tiles" options={ICON_TILES} value={tiles} onChange={setIconTiles} />
-          <Choice id="look-wheel" title="Scroll wheel" options={WHEEL_MODES} value={wheel} onChange={setWheelMode} />
-          <Choice id="look-sounds" title="Sounds for state changes" options={ON_OFF} value={sounds} onChange={setActionSounds} />
-        </div>
-        </div>
-        <p className="muted small">Saved on this computer.</p>
         <footer className="look-actions">
           <button
             type="button"
             className="btn"
             onClick={() => {
               resetLook();
+              setDiagramLayout('elk');
+              setIconTiles('light');
               setTheme('system');
             }}
           >
-            Back to Lanka's look
+            Revert to defaults
           </button>
+          <span className="muted small">Saved on this computer.</span>
           <button type="button" className="btn primary" onClick={onClose}>
             Done
           </button>

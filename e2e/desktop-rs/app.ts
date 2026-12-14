@@ -111,7 +111,8 @@ export class Win {
   async firstStart(name = 'Maya Test') {
     await this.until((d) => d.byPlaceholder('Your name'));
     await this.eval((d, n) => d.fill(d.byPlaceholder('Your name')!, n), name);
-    await this.eval((d) => d.press('Enter'));
+    await this.eval((d) => d.click(d.byRole('button', 'Trackpad')!));
+    await this.eval((d) => d.click(d.byRole('button', /^Start$/)!));
     await this.signedIn(name);
   }
 

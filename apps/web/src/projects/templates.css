@@ -161,3 +161,17 @@
 .create-canvas-foot .import-link {
   align-self: auto;
 }
+
+.create-canvas .entry-box select {
+  appearance: none;
+  padding: 0 24px 0 28px;
+  cursor: pointer;
+}
+
+.create-canvas .entry-box:has(select) svg {
+  position: absolute;
+  pointer-events: none;
+}
+
+.create-canvas .entry-box svg:first-child { left: 0; }
+.create-canvas .entry-box svg:last-child { right: 0; }

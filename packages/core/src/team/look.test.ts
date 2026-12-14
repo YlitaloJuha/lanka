@@ -12,7 +12,6 @@ describe('cleanLook', () => {
     const wild = cleanLook({ glow: { corners: [corner('#ff0000', 500, -4), corner('#00ff00', 1, 250.4), corner('#0000ff'), corner('#ffff00')], rotate: 725 }, opacity: 300, grain: 900 });
     expect(wild).toEqual({
       glow: { corners: [corner('#ff0000', 100, 0), corner('#00ff00', 10, 100), corner('#0000ff'), corner('#ffff00')], rotate: 5 },
-      opacity: 100,
       grain: 100,
     });
     expect(cleanLook({ opacity: 30 })).toEqual({ opacity: 30 });
@@ -29,9 +28,11 @@ describe('cleanLook', () => {
     expect(cleanLook({ accent: '#0d7a6e', pattern: 'lines' })).toEqual({ accent: '#0d7a6e', pattern: 'lines' });
   });
 
-  it('Lanka’s own frame is half opacity with some grain; no grain is a choice of its own', () => {
-    expect([OPACITY_RANGE.default, GRAIN.default]).toEqual([50, 30]);
-    expect(OPACITY_RANGE).toEqual({ min: 30, max: 100, default: 50 });
+  it('the frame starts opaque with 50% grain and keeps overrides', () => {
+    expect([OPACITY_RANGE.default, GRAIN.default]).toEqual([100, 50]);
+    expect(OPACITY_RANGE).toEqual({ min: 30, max: 100, default: 100 });
+    expect(cleanLook({ opacity: 50, grain: 30 })).toEqual({ opacity: 50, grain: 30 });
+    expect(cleanLook({ theme: 'black' })).toEqual({ theme: 'dark' });
     expect(cleanLook({ opacity: 70, grain: 0 })).toEqual({ opacity: 70, grain: 0 });
   });
 

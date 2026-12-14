@@ -1,4 +1,4 @@
-/* Agents (AgentsWindow.tsx): a list and the open item, in the right panel */
+/* Agents (AgentsWindow.tsx): a floating list and conversation */
 
 .msgs {
   container: msgs / inline-size;
@@ -7,20 +7,73 @@
   min-height: 0;
 }
 
-.msgs-in {
+.assistant.is-compact .msgs { display: none; }
+
+.chat-compact {
   display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+.chat-expand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  height: var(--control-lg);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+}
+.chat-expand:hover { background: var(--hover); }
+.chat-expand > :is(svg, .chat-ring) { flex: none; color: var(--accent-strong); }
+.chat-compact-title {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msgs-in {
+  position: relative;
+  display: flex;
+  gap: 8px;
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+.msgs-in > .chat-collapse {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 1;
+}
+.msgs-in .conv-head { padding-right: 42px; }
+.msgs-in .msgs-empty { padding-top: 40px; }
+
+.msgs-list,
+.msgs-pane {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg), 0 1px 5px color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
 .msgs-list {
   position: relative;
   display: flex;
   flex: none;
-  width: var(--msgs-list-w);
+  width: min(var(--msgs-list-w), 39%);
   min-height: 0;
-  border-right: 1px solid var(--line);
 }
 
 .msgs-list > .resize-handle {
@@ -42,9 +95,9 @@
 
 /* A narrow window shows the list, or the conversation with a back button */
 @container msgs (max-width: 620px) {
+  .msgs:not(.has-pane) .msg-top { padding-right: 38px; }
   .msgs-list {
     width: 100%;
-    border-right: none;
   }
 
   .msgs-list > .resize-handle {
@@ -82,6 +135,10 @@
   /* Back and the name on the first row, the pane's buttons below */
   .msgs .conv-head {
     padding-left: 6px;
+  }
+
+  .msgs .conv-grip {
+    display: none;
   }
 
   .msgs .conv-title {
@@ -337,15 +394,49 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* A chat's header: none in a wide panel unless it has something to say (archived, ended); a narrow one needs Back */
-.conv-head.is-slim:not(.is-kept) {
-  display: none;
+.conv-head,
+.msg-top {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.conv-grip {
+  flex: none;
+  color: var(--muted);
 }
 
-@container msgs (max-width: 620px) {
-  .conv-head.is-slim:not(.is-kept) {
-    display: flex;
-  }
+.chat-scroll,
+.msg-list-scroll {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  overscroll-behavior: contain;
+}
+.chat-scroll.has-above,
+.msg-list-scroll.has-above {
+  --fade-start: 14px;
+}
+.chat-scroll.has-below,
+.msg-list-scroll.has-below {
+  --fade-end: 14px;
+}
+
+.chat-ring {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: chat-turn 850ms linear infinite;
+}
+@keyframes chat-turn {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-ring { animation: none; }
 }
 
 .conv-title {
@@ -550,6 +641,7 @@
   pointer-events: none;
 }
 
+.chat-stop.btn,
 .chat-send.btn {
   display: inline-flex;
   flex: none;
@@ -562,6 +654,16 @@
   gap: 0;
   border-radius: 50%;
 }
+.chat-stop.btn {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: transparent;
+}
+.chat-stop.btn:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--bg);
+}
+.chat-stop.btn svg,
 .chat-send.btn svg {
   display: block;
   flex: none;
@@ -752,23 +854,24 @@
 .chat-compose.chat-box {
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--panel);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg) 6%, transparent);
-  transition: border-color var(--motion), box-shadow var(--motion);
+  gap: 6px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: border-color var(--motion);
 }
 
 .chat-compose.chat-box:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: none;
 }
 
 .chat-compose.chat-box textarea {
   min-height: 0;
-  max-height: 180px;
+  max-height: min(160px, 22vh);
   padding: 5px 4px;
   border: none;
   background: none;
@@ -779,14 +882,44 @@
 }
 
 .chat-controls {
+  container: composer / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.chat-controls .chat-send {
+.chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
+}
+
+.chat-controls .chat-choice {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container composer (max-width: 620px) {
+  .chat-controls .chat-chip { padding-inline: 5px; }
+  .chat-controls .chat-provider { gap: 4px; padding-inline: 4px; }
+  .chat-controls .chat-pickers { gap: 2px; }
+  .chat-controls .chat-choice { max-width: 88px; }
+}
+
+@container composer (max-width: 548px) {
+  .chat-actions .chat-chip span { display: none; }
+}
+
+@container composer (max-width: 580px) {
+  .chat-actions:has(.chat-stop + .chat-send) .chat-chip span { display: none; }
+}
+
+@container composer (max-width: 460px) {
+  .chat-controls .chat-choice { max-width: 70px; }
 }
 
 .chat-pickers {
@@ -837,6 +970,10 @@
   bottom: calc(100% + 4px);
 }
 
+.menu.chat-pick-menu > * {
+  flex: none;
+}
+
 .menu.chat-pick-menu button {
   height: auto;
   min-height: var(--control);
@@ -844,6 +981,7 @@
 }
 
 .chat-pick-words {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 1px;

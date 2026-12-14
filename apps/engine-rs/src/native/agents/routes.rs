@@ -85,7 +85,14 @@ async fn v1(State(e): Shared, req: Request) -> Response<Body> {
         if (parts.headers.contains_key(header::TRANSFER_ENCODING) || len > 1_000_000) && !bearer {
             return error(&ApiErr::new(401, "Send Authorization: Bearer <Lanka API token> for a body this big"));
         }
-        match body::parse_limit(&parts.headers, b, if big { IMPORT_BODY } else { body::BODY_LIMIT }).await {
+        let limit = if big {
+            IMPORT_BODY
+        } else if matches!(segs.as_slice(), [route, _, action] if route == "requests" && action == "reply") {
+            14_000_000 // 10 MB of pictures as base64, plus the reply
+        } else {
+            body::BODY_LIMIT
+        };
+        match body::parse_limit(&parts.headers, b, limit).await {
             Ok(v) => v,
             Err(f) => return error(&ApiErr::new(f.status, f.message)),
         }
@@ -824,6 +831,15 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
         }
         ("GET", ["requests"]) => json_ok(json!({ "requests": e.agent_requests(c, &base_of(e, headers), false)? })),
         ("POST", ["requests", id, "reply"]) => {
+            let picture = obj(
+                vec![
+                    ("name", S::Str(1, 200)),
+                    ("alt", S::Str(0, 200)),
+                    ("base64", S::Str(1, 13_333_336)),
+                    ("svg", S::Str(1, 100_000)),
+                ],
+                &[],
+            );
             let b = checked(
                 &body,
                 &obj(
@@ -831,6 +847,7 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
                         ("text", S::Str(1, 8000)),
                         ("resolve", S::Bool),
                         ("options", S::Arr(0, 6, Box::new(S::Str(0, 120)))),
+                        ("pictures", S::Arr(0, 4, Box::new(picture))),
                     ],
                     &["text"],
                 ),
@@ -846,6 +863,7 @@ pub fn handle(e: &Engine, c: &Caller, method: &Method, segs: &[String], query: O
                 b["text"].as_str().unwrap_or(""),
                 b.get("resolve").and_then(Value::as_bool).unwrap_or(false),
                 &options,
+                b.get("pictures").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default(),
             )?)
         }
         ("GET", ["items"]) => {

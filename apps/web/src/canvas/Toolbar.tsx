@@ -1,12 +1,14 @@
 import { useRef } from 'react';
-import { Redo2, SquareStack, Type, Undo2 } from 'lucide-react';
+import { Bot, Redo2, SquareStack, Type, Undo2 } from 'lucide-react';
+import { useShell } from '../shell/context.tsx';
+import { modKey } from '../shell/PageHead.tsx';
 import { BarMenu, useFold } from './barFold.tsx';
 import { LensBack, type LensWay } from './LensBack.tsx';
 
 interface Props {
   /** The canvas around this one, when it sits in a shape. */
   way?: LensWay;
-  /** Viewers get only the way back out of a shape. */
+  /** Viewers still have chat and a way out of a shape. */
   readOnly?: boolean;
   onAdd(): void;
   /** A new canvas, inside this one, as a canvas note. */
@@ -19,11 +21,21 @@ interface Props {
 
 export function Toolbar(p: Props) {
   if (!p.readOnly) return <Bar {...p} />;
-  if (!p.way) return null;
   return (
     <div className="lk-toolbar">
-      <LensBack way={p.way} />
+      {p.way && <LensBack way={p.way} />}
+      <CanvasChat />
     </div>
+  );
+}
+
+function CanvasChat() {
+  const shell = useShell();
+  const label = shell.assistantOpen ? 'Close AI chat' : 'Open AI chat';
+  return (
+    <button className={`lk-tool${shell.assistantOpen ? ' is-on' : ''}`} title={`${label} (${modKey}J)`} aria-label={label} aria-expanded={shell.assistantOpen} onClick={() => shell.toggleAssistant(true)}>
+      <Bot size={16} aria-hidden /> AI chat
+    </button>
   );
 }
 
@@ -61,6 +73,8 @@ function Bar(p: Props) {
           ]}
         />
       )}
+      <span className="lk-sep" />
+      <CanvasChat />
     </div>
   );
 }

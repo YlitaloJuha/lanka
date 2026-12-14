@@ -1,4 +1,4 @@
-// The frame: the sidebar on the left, the page as an island with its header (the Assistant island below it when open), and the right panel as a second island
+// The frame: the sidebar on the left, the page as an island with its header (the Assistant floats over it), and the right panel as a second island
 // when it's open.
 
 import type { ReactNode } from 'react';
@@ -24,7 +24,7 @@ export function Shell({ nav, overlays, children }: { nav: ReactNode; overlays?: 
             {children}
           </div>
         </div>
-        {shell.assistantOpen && <AssistantPanel />}
+        {shell.frame.assistant && <AssistantPanel />}
       </div>
       {(shell.panelOpen || shell.panelLeaving) && shell.tab && <Panel />}
       <UploadsNote />

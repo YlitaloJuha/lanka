@@ -121,7 +121,7 @@ test('an answer’s steps fold into one line that opens; its footer and the note
   await expect(card.getByLabel('12 lines added, 3 removed').first()).toBeVisible();
 });
 
-test('Plan first goes with the next message only, and Shift-Tab turns it on', async ({ page, request }) => {
+test('Plan first and Web search apply to one message and Shift-Tab toggles planning', async ({ page, request }) => {
   const AGENT = `E2E plan agent ${TAG}`;
   await page.goto('/');
   const { auth } = await ownAgent(page, AGENT);
@@ -132,12 +132,35 @@ test('Plan first goes with the next message only, and Shift-Tab turns it on', as
   const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
   const box = chat.getByLabel(`Message to ${AGENT}`);
   const plan = chat.getByRole('button', { name: 'Plan first' });
+  const search = chat.getByRole('button', { name: 'Web search', exact: true });
+  await expect(search).toHaveAttribute('aria-pressed', 'false');
+  await search.click();
+  await expect(search).toHaveAttribute('aria-pressed', 'true');
   await box.fill('Rework the checkout');
   await box.press('Shift+Tab');
   await expect(plan).toHaveAttribute('aria-pressed', 'true');
   await box.press('Enter');
   await expect(plan).toHaveAttribute('aria-pressed', 'false');
+  await expect(search).toHaveAttribute('aria-pressed', 'false');
   await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('plan first');
-  const [ask] = ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: { message: string; planFirst?: boolean }[] }).requests;
-  expect(ask).toMatchObject({ message: 'Rework the checkout', planFirst: true });
+  await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('web search');
+  const pending = async () => (await (await request.get('/api/v1/requests', { headers: auth })).json() as {
+    requests: { id: string; message: string; planFirst?: boolean; webSearch?: boolean }[];
+  }).requests;
+  const [ask] = await pending();
+  expect(ask).toMatchObject({ message: 'Rework the checkout', planFirst: true, webSearch: true });
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  await page.route('**/api/image**', (route) => route.fulfill({ contentType: 'image/png', body: pixel }));
+  const text = '[Publisher](https://example.org/brand)\n\n![Original artwork](https://example.org/brand.png)';
+  expect((await request.post(`/api/v1/requests/${ask!.id}/reply`, { headers: auth, data: { text } })).status()).toBe(201);
+  await expect(chat.getByRole('link', { name: 'Publisher' })).toHaveAttribute('href', 'https://example.org/brand');
+  const artwork = chat.getByRole('img', { name: 'Original artwork' });
+  await expect(artwork).toHaveAttribute('src', '/api/image?u=https%3A%2F%2Fexample.org%2Fbrand.png');
+  await expect(artwork).toHaveJSProperty('naturalWidth', 1);
+  await box.fill('Keep this one local');
+  await box.press('Enter');
+  await expect(chat.getByText('Keep this one local', { exact: true })).toBeVisible();
+  const [next] = await pending();
+  expect(next?.message).toBe('Keep this one local');
+  expect(next?.webSearch).toBeUndefined();
 });

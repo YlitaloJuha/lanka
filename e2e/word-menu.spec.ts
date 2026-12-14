@@ -336,17 +336,18 @@ test('no words: the note’s own shortcuts; links keep the browser’s menu; Shi
   await expect(page.getByRole('menu', { name: 'This note' })).toHaveCount(0);
 });
 
-test('the Black theme: pure black pages, kept after a reload, and it replaces the surfaces', async ({ page }) => {
+test('Dark gives pure black pages, keeps surface controls and accepts the old Black preference', async ({ page }) => {
   await canvasWithToken(page, 'E2E Black');
   await page.getByRole('button', { name: 'Lanka menu' }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await expect(dialog.getByRole('heading', { name: 'Surfaces' })).toBeVisible();
-  await dialog.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Black' }).click();
-  await expect(dialog.getByRole('heading', { name: 'Surfaces' })).toHaveCount(0);
+  await dialog.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Surfaces' })).toBeVisible();
   const island = () => page.evaluate(() => getComputedStyle(document.querySelector('.shell-main')!).backgroundColor);
   await expect.poll(island).toBe('rgb(0, 0, 0)');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.evaluate(() => localStorage.setItem('lanka.theme', 'black'));
   await page.reload();
   await page.locator('.shell-main').first().waitFor();
   await expect.poll(island).toBe('rgb(0, 0, 0)');

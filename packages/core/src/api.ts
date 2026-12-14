@@ -459,10 +459,12 @@ export interface ApiToken {
   listening?: true;
   /** It listens through the Claude Code plugin's ring monitor. */
   via?: 'claude-code';
-  /** Lanka answers on it by itself, one headless run per message: your own Lanka's Claude Code. */
+  /** Lanka can start a local run when a message arrives. */
   ready?: true;
+  /** A local run is active, including startup before the first tool call. */
+  running?: true;
   /** Its monitor never rang in after `/lanka:listen`, or it rings but asks aren't picked up (tools dropped), or a headless run left its work untouched. */
-  trouble?: 'no-monitor' | 'no-tools' | 'headless';
+  trouble?: 'no-monitor' | 'no-tools' | 'headless' | 'codex-login' | 'codex-model' | 'codex-limit' | 'codex-run';
   /** Claude Code stopped for its person (the plugin's hooks): a permission prompt, a question, waiting for input, its usage limit. */
   attention?: AgentAttention;
   /** It is compacting its conversation, and will go on by itself. */
@@ -498,12 +500,10 @@ export const AI_MODELS: Record<AiCliId, readonly { id: string; name: string; blu
     { id: 'opusplan', name: 'Opus plan', blurb: 'Opus to plan, Sonnet to do' },
   ],
   codex: [
-    { id: 'gpt-5-codex', name: 'GPT-5 Codex', blurb: 'Tuned for coding' },
-    { id: 'gpt-5', name: 'GPT-5', blurb: 'General and capable' },
-    { id: 'gpt-5-mini', name: 'GPT-5 mini', blurb: 'Faster and cheaper' },
-    { id: 'o3', name: 'o3', blurb: 'Deep reasoning' },
-    { id: 'o4-mini', name: 'o4-mini', blurb: 'Quick reasoning' },
-    { id: 'codex-mini-latest', name: 'Codex mini', blurb: 'Small and quick' },
+    { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', blurb: 'Complex reasoning and planning' },
+    { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', blurb: 'Coding and everyday tasks' },
+    { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra', blurb: 'Writing and visual work' },
+    { id: 'gpt-6-luna', name: 'GPT-6 Luna', blurb: 'Quick, repeatable tasks' },
   ],
 };
 
@@ -1626,6 +1626,10 @@ export interface AgentChatMessage {
   options?: string[];
   /** The person asked for a plan first: nothing changes before they agree. */
   plan?: true;
+  /** The person requested web search for this message only. */
+  webSearch?: true;
+  /** The person stopped this request before an answer arrived. */
+  cancelled?: true;
 }
 
 /** What Claude Code reported about one run. All but the time may be missing. */
@@ -1737,6 +1741,8 @@ export interface AgentChatRequest {
   message: string;
   /** Plan first: reply with your plan and ask (options) whether to go ahead; change nothing before they agree. */
   planFirst?: true;
+  /** Search the public web and link sources for this request only. */
+  webSearch?: true;
   /** The chat, oldest first: the last 40 messages in full, earlier ones cut to a line. `canvas`: where each was
    *  written; `about`: the notes its focus covered; `pictures`: read them with read_ask_pictures. */
   chat: { author: string; agent: boolean; text: string; at: string; canvas?: ChatCanvas; about?: string[]; pictures?: AskPicture[]; options?: string[] }[];

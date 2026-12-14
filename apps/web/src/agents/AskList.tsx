@@ -6,6 +6,7 @@ import { Archive, Search, SquarePen, X } from 'lucide-react';
 import type { AgentChatSummary, AgentReport, ApiToken, MyAsk, WatchSub } from '@lanka/core';
 import { relativeTime } from '../ui/dates.ts';
 import { useArrivals } from '../motion.ts';
+import { scrollFade } from './scroll-fade.ts';
 import { Pill } from '../ui/Pill.tsx';
 import { askState, lastAt, type AskState } from './useAsks.ts';
 import { unseen } from './useAgentChats.ts';
@@ -60,12 +61,14 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
   const people = (agents ?? []).filter((a) => !q || [a.name, current.find((c) => c.tokenId === a.id)?.title ?? '', current.find((c) => c.tokenId === a.id)?.last?.text ?? ''].some((s) => s.toLowerCase().includes(q)));
   const list = useArrivals<HTMLElement>([...shown.map((t) => t.id), ...reports.map((r) => `report:${r.id}`)]);
   const chatState = (c: AgentChatSummary | undefined, a?: ApiToken) =>
-    c?.waiting && !c.endedAt && c.picked && a?.attention ? (
+    c?.waiting && !c.endedAt && a?.trouble ? (
+      <Pill tone="warn">Needs you</Pill>
+    ) : c?.waiting && !c.endedAt && c.picked && a?.attention ? (
       <Pill tone="warn" title={a.attention.message}>
         Needs you
       </Pill>
     ) : c?.waiting && !c.endedAt ? (
-      <Pill tone={c.picked ? 'running' : 'neutral'}>{c.picked ? 'Working' : 'Waiting'}</Pill>
+      c.picked || a?.running ? <Pill tone="running">Thinking</Pill> : <Pill tone="neutral">Queued</Pill>
     ) : c && unseen(c) ? (
       <Pill tone="ok">Answered</Pill>
     ) : null;
@@ -91,12 +94,12 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
                 {c?.title ?? 'New chat'}
                 {!several && <span className="sr-only"> with {name}</span>}
               </span>
-              {c?.last && <When className="msg-row-time" at={c.last.at} what="Last message" tabbable={false} />}
+              {c?.last && !state && !several && <When className="msg-row-time" at={c.last.at} what="Last message" tabbable={false} />}
             </span>
             {(state || several) && (
               <span className="ask-row-meta">
                 <span className="msg-row-preview">{several && name}</span>
-                {state}
+                {state ?? (c?.last && <When className="msg-row-time" at={c.last.at} what="Last message" tabbable={false} />)}
               </span>
             )}
           </span>
@@ -161,7 +164,7 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
           <X size={15} />
         </button>
       </div>
-      <div className="msg-list-scroll">
+      <div className="msg-list-scroll" ref={scrollFade}>
         {error && <p className="msg-note form-error">{error}</p>}
         {agents && agents.length === 0 && (
           <p className="msg-note">
@@ -177,7 +180,7 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
             <h3 className="msg-group">Chats</h3>
             <ul className="msg-rows">
               {people.flatMap((a) => {
-                // Every open chat with the agent (each one a tab too); none yet: a row to start one
+                // One row per session, or a shortcut to start the first one
                 const open = current.filter((x) => x.tokenId === a.id);
                 return open.length ? open.map((c) => chatRow(c.id, selected === `chat:${c.id}`, a.name, c, () => onSelect(`chat:${c.id}`), a, true)) : [chatRow(a.id, false, a.name, undefined, () => onChat(a.id), a)];
               })}

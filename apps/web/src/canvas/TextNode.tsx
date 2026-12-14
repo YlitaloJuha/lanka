@@ -4,7 +4,7 @@ import { Detail } from '../ui/Detail.tsx';
 import { PersonCard } from '../ui/PersonAvatar.tsx';
 import { createPortal } from 'react-dom';
 import { NodeResizeControl, ResizeControlVariant, useViewportStore, type NodeProps } from '@xyflow/react';
-import { Check, CircleDashed, CircleDot, Ellipsis, History, Lock, Maximize2, MessageSquare, Minimize2, MoveHorizontal, Workflow } from 'lucide-react';
+import { Check, CircleDashed, CircleDot, Ellipsis, History, Image as ImageIcon, Lock, Maximize2, MessageSquare, Minimize2, MoveHorizontal, Workflow } from 'lucide-react';
 import * as Y from 'yjs';
 import {
   FLOWCHART_TEMPLATE,
@@ -30,6 +30,8 @@ import { DiagramContext, type DiagramCtx } from '../markdown/diagram-context.ts'
 import { useY } from '../collab.ts';
 import { NoteEmbed } from '../markdown/Markdown.tsx';
 import { MarkdownActionsContext } from '../markdown/actions.ts';
+import { checklist, leadingImage } from '../editor/note-visuals.ts';
+import { ProgressBar } from '../ui/Throbber.tsx';
 import { pictureUrl } from '../editor/live-widgets.ts';
 import { RENAME_NODE, TRACK_NODE, useCanvas } from '../editor/canvas-context.ts';
 import type { TextFlowNode } from './types.ts';
@@ -93,6 +95,17 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   const title = (node.get('text') as TextMeta | undefined)?.title;
   const editing = editingId === id && !!page;
   const focused = focus?.id === id;
+  const first = pageTexts[0]?.split('\n', 1)[0] ?? '';
+  const image = useMemo(() => leadingImage(first), [first]);
+  const { done, total } = useMemo(() => checklist(pageTexts), [pagesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleCover = () => {
+    const body = pages?.get(0);
+    if (!body || !image || body.toString().split('\n', 1)[0] !== first) return;
+    doc.transact(() => {
+      if (image.marker) body.delete(2, image.marker.length);
+      else body.insert(2, 'cover: ');
+    }, ORIGIN_CANVAS);
+  };
 
   const exitEditor = () => {
     setEditing(undefined);
@@ -117,6 +130,7 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   const headTools = (): HeadTool[] => {
     const tools: (HeadTool | false | null)[] = [
       !!track.tool && { key: 'track', rank: 1, button: track.tool, label: shared ? 'State, assignee and dates' : 'State and dates', icon: <CircleDashed size={14} />, kbd: 'S', run: () => window.dispatchEvent(new CustomEvent(TRACK_NODE, { detail: id })) },
+      !blocked && !!image && { key: 'cover', rank: 3, label: image.marker ? 'Show image inline' : 'Use image as cover', icon: <ImageIcon size={14} />, run: toggleCover },
       !blocked && { key: 'flowchart', rank: 5, label: 'Insert a flowchart', icon: <Workflow size={14} />, run: () => insertTemplate(templateFence(FLOWCHART_TEMPLATE)) },
       { key: 'comment', rank: 2, label: 'Comment', icon: <MessageSquare size={13} />, run: () => openComments(id) },
       { key: 'history', rank: 4, label: 'History', icon: <History size={13} />, run: () => openHistory(id) },
@@ -182,6 +196,7 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   const repoLink = repo?.link;
   const repoRef = useCallback((url: string) => (repoLink ? parseRepoRef(url, repoLink)?.key : undefined), [repoLink]);
   const assetUrl = useContext(MarkdownActionsContext)?.assetUrl;
+  const cover = image?.marker && pictureUrl(image.url, assetUrl);
   const pagePicture = useCallback((url: string) => pictureUrl(url, assetUrl), [assetUrl]);
   const openThread = useCallback(
     (thread: string) => {
@@ -197,7 +212,7 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
           canvasId={canvasId}
           id={id}
           title={title}
-          fallback={title ? undefined : firstLine(pageTexts[0])}
+          fallback={title ? undefined : firstLine(cover ? pageTexts[0]?.slice(first.length) : pageTexts[0]) || image?.alt}
           readOnly={blocked}
           onCommit={(t) => setNodeTitle(doc, id, t)}
         />
@@ -231,7 +246,14 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
           ))}
         </div>
       )}
+      {cover && <img className="lk-note-cover" src={cover} alt={image?.alt} draggable={false} onDoubleClick={() => press(0, 2)} />}
       {head}
+      {total > 0 && (
+        <div className="lk-checklist">
+          <span>{done} of {total} complete</span>
+          <ProgressBar value={done / total} label="Checklist" />
+        </div>
+      )}
       {!editing && !focused && !selected && !pageDiagrams.some((list) => list.size) && (
         <MapLabel name={title} text={pageTexts[0]} look={track.look} comments={commentCount} pull={code?.pulls[0]?.number} />
       )}

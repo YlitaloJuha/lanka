@@ -24,7 +24,7 @@ test('what left the menu is in Personalize: theme, diagrams, icon tiles, the whe
   await page.getByRole('button', { name: 'Lanka menu' }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
-  for (const group of ['Theme', 'Accent colour', 'Surfaces', 'Canvas pattern', 'Diagram layout', 'Icon tiles', 'Scroll wheel', 'Sounds for state changes']) await expect(dialog.getByRole('radiogroup', { name: group })).toBeVisible();
+  for (const group of ['Theme', 'Accent colour', 'Surfaces', 'Diagram layout', 'Icon tiles', 'Scroll wheel', 'Sounds for state changes']) await expect(dialog.getByRole('radiogroup', { name: group })).toBeVisible();
   // One choice from each moved group takes at once and comes back after a reload
   await dialog.getByRole('radiogroup', { name: 'Scroll wheel' }).getByRole('radio', { name: 'Zooms' }).click();
   await page.keyboard.press('Escape');

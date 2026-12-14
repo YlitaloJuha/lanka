@@ -245,7 +245,14 @@ pub fn display_title(title: &str, body: &str) -> String {
     if !custom.is_empty() {
         return custom.to_string();
     }
-    let Some(first) = body.split('\n').find(|l| !js_trim(l).is_empty()) else {
+    static COVER: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)^!\[cover:\s*([^\]]*)\]\(.+\)\s*$").unwrap());
+    let cover = body
+        .split('\n')
+        .next()
+        .and_then(|line| COVER.captures(line))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str());
+    let Some(first) = body.split('\n').skip(usize::from(cover.is_some())).find(|l| !js_trim(l).is_empty()).or(cover) else {
         return String::new();
     };
     let t = first.trim_start();
@@ -511,6 +518,8 @@ mod tests {
 
     #[test]
     fn titles_as_core_has_them() {
+        assert_eq!(display_title("", "![cover: Snow](files/s.png)\n\n# First light"), "First light");
+        assert_eq!(display_title("", "![cover: Snow](files/s.png)"), "Snow");
         assert_eq!(display_title("  ", "\n## ==Big== ==blue:plan== x==y== "), "Big plan x==y==");
         assert_eq!(display_title(" T ", "body"), "T");
         assert_eq!(unmarked("a ==b c== d"), "a b c d");

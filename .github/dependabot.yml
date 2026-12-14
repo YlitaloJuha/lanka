@@ -1,4 +1,4 @@
-# Weekly dependency updates, grouped so CI checks each group once. Majors come one by one.
+# Weekly dependency updates. Keep the desktop vault’s digest and key derivation crates together.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -17,6 +17,8 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      vault-crypto:
+        patterns: [sha1, pbkdf2]
       minor-and-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions

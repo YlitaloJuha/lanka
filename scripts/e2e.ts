@@ -1,5 +1,5 @@
 // The browser tests, sharded: builds once, then runs the suite in N shards side by side (each its own ports, output and
-// blob folder), and merges the reports. `E2E_SHARDS` sets N (default: cores / 2.5, 1 to 6); `E2E_PORT_BASE` the first port
+// report file), and merges the reports. `E2E_SHARDS` sets N (default: cores / 2.5, 1 to 6); `E2E_PORT_BASE` the first port
 // (default 3210; a shard takes 10 more, and uses the ports `e2e/ports.ts` lists). Extra args go to every shard.
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -37,7 +37,7 @@ const runShard = (i: number) =>
     const a = ['exec', 'playwright', 'test', `--shard=${i + 1}/${shards}`, `--output=${path.join(work, `out-${i}`)}`, '--pass-with-no-tests', '--reporter=blob,./e2e/support/shard-reporter.ts', ...args];
     const child = spawn('pnpm', a, {
       cwd: root,
-      env: { ...env, E2E_PORT: String(port), E2E_GITHUB_PORT: String(port - 1), E2E_PREBUILT: '1', PLAYWRIGHT_BLOB_OUTPUT_DIR: blobs },
+      env: { ...env, E2E_PORT: String(port), E2E_GITHUB_PORT: String(port - 1), E2E_PREBUILT: '1', PLAYWRIGHT_BLOB_OUTPUT_FILE: path.join(blobs, `shard-${i}.zip`) },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const onLine = (line: string) => {

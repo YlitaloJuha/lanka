@@ -105,6 +105,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v6
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
       # Tauri's names for the owner's secrets; none set: unsigned, and the app never updates itself
       - name: Signing, when the secrets are set
         shell: bash
@@ -146,7 +150,6 @@ jobs:
             put APPLE_PASSWORD "$APPLE_APP_SPECIFIC_PASSWORD"
             put APPLE_TEAM_ID "$APPLE_TEAM_ID"
           fi
-      # The DMG without Finder's window layout (CI), as a runner can't script Finder
       - run: node scripts/desktop-rs.ts build
         env:
           CI: 'true'

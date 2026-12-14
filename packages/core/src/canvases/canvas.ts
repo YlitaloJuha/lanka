@@ -14,7 +14,7 @@ export const GRID = 26;
 export const MIN_NODE_WIDTH = 200;
 export const MAX_NODE_WIDTH = 1600;
 export const GROUP_PADDING = 14;
-/** Farthest a moved or new note may land from its nearest other note or frame (layout.ts): about two default note widths. */
+/** Farthest a moved or new note may land from its nearest other note (layout.ts): about two default note widths. */
 export const MAX_GAP = 2 * DEFAULT_NODE_WIDTH;
 export const DEFAULT_GROUP_ACCENT = '64748b';
 
@@ -162,7 +162,9 @@ export function nodeDisplayTitle(node: NodeMap): string {
 export function displayTitle(title: unknown, body: string | undefined): string {
   const custom = typeof title === 'string' ? title.trim() : '';
   if (custom) return custom;
-  const first = body?.split('\n').find((l) => l.trim() !== '');
+  const lines = body?.split('\n');
+  const cover = /^!\[cover:\s*([^\]]*)\]\(.+\)\s*$/i.exec(lines?.[0] ?? '');
+  const first = lines?.find((l, i) => (i !== 0 || !cover) && l.trim() !== '') || cover?.[1];
   return first ? unmarked(first.replace(/^\s*#{1,6}\s+/, '')).trim() : '';
 }
 
@@ -256,7 +258,12 @@ export function estimateNoteHeight(text: string, w = 280): number {
   const lines = splitPages(text).join(`\n${PAGE_MARK}\n`).split('\n');
   const perLine = Math.max(16, Math.floor((w - 28) / 7.4));
   let h = 44;
+  let countedTasks = false;
   for (let i = 0; i < lines.length; i++) {
+    if (!countedTasks && /^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s/.test(lines[i]!)) {
+      h += 36;
+      countedTasks = true;
+    }
     const line = lines[i]!;
     const fence = /^\s*(```|~~~)\s*(\S*)/.exec(line);
     if (fence) {
@@ -269,6 +276,7 @@ export function estimateNoteHeight(text: string, w = 280): number {
     else if (!line.trim()) h += 8;
     else if (/^\s*\|?\s*:?-{3,}/.test(line)) continue;
     else if (/^\s*\|/.test(line)) h += 37;
+    else if (i === 0 && /^!\[cover:/i.test(line) && hasPicture(line)) h += Math.min(220, Math.round(w * 0.4));
     else if (hasPicture(line)) h += Math.round((w - 28) * 0.6);
     else h += Math.max(1, Math.ceil(line.length / perLine)) * (/^#{1,6}\s/.test(line) ? 30 : 22);
   }

@@ -54,8 +54,8 @@ test('the provider selector lists both CLIs with their state and chats with the 
     const empty = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
     await empty.getByRole('button', { name: /^Claude Code/ }).click();
     const codex = menu.locator('button[data-cli="codex"]');
-    await expect(codex).toContainText('Not running');
-    await expect(codex).toContainText('Start session');
+    await expect(codex).toContainText('Ready');
+    await expect(codex).not.toContainText('Start session');
     const none = await mcp(request, 'codex', 'wait_for_requests', { timeoutSeconds: 1 });
     expect(none.error).toBeUndefined();
     await expect(codex).toContainText('Ready');
@@ -75,9 +75,13 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(codexChat).toBeVisible();
     await expect(codexChat.locator('.chat-empty .provider-logo[data-cli="codex"]')).toBeVisible();
     await expect(codexChat.getByRole('button', { name: /^Codex CLI/ })).toHaveAttribute('title', /^Codex CLI: Listening/);
+    const search = codexChat.getByRole('button', { name: 'Web search', exact: true });
+    await expect(search).toHaveAttribute('aria-pressed', 'false');
+    await search.click();
     await codexChat.getByLabel(`Message to ${CODEX}`).fill('hello codex');
     await codexChat.getByLabel(`Message to ${CODEX}`).press('Enter');
     await expect(codexChat.locator('.chat-bubble').getByText('hello codex')).toBeVisible();
+    await expect(search).toHaveAttribute('aria-pressed', 'false');
     await expect
       .poll(async () => JSON.stringify(await mcp(request, 'codex', 'wait_for_requests', { timeoutSeconds: 0 })), { timeout: 15_000 })
       .toContain('hello codex');
@@ -94,6 +98,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await menu.locator('button[data-cli="claude"]').click();
     const newChat = page.getByRole('region', { name: 'Chat with Claude Code on this computer' });
     await expect(newChat).toBeVisible();
+    await expect(newChat.getByRole('button', { name: 'Web search', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(newChat.locator('.chat-empty')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: 'hello codex' })).toHaveCount(1);
 

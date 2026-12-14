@@ -30,8 +30,8 @@ fn is_colour(s: &str) -> bool {
 
 const OPACITY_MIN: f64 = 30.0;
 const OPACITY_MAX: f64 = 100.0;
-const OPACITY_DEFAULT: f64 = 50.0;
-const GRAIN_DEFAULT: i64 = 30;
+const OPACITY_DEFAULT: f64 = 100.0;
+const GRAIN_DEFAULT: i64 = 50;
 const GAP_MIN: f64 = 8.0;
 const GAP_MAX: f64 = 64.0;
 const GAP_DEFAULT: i64 = 26;
@@ -82,7 +82,7 @@ pub fn clean_look(v: &Value) -> Value {
     let (tint, accent) = (colour("tint"), colour("accent"));
     let mut out = Map::new();
     if let Some(t) = pick("theme", &THEMES, "system") {
-        out.insert("theme".into(), json!(t));
+        out.insert("theme".into(), json!(if t == "black" { "dark" } else { &t }));
     }
     if let Some(a) = accent.filter(|a| a != LANKA_BLUE) {
         out.insert("accent".into(), json!(a));
@@ -539,12 +539,15 @@ mod tests {
             json!({ "corners": [c("#FF0000", 500.0, -4.0), c("#00ff00", 1.0, 250.4), c("#0000ff", 60.0, 80.0), c("#ffff00", 60.0, 80.0)], "rotate": 725 });
         assert_eq!(
             clean_look(&json!({ "glow": glow, "opacity": 300, "grain": 900 })),
-            json!({ "glow": { "corners": [whole("#ff0000", 100, 0), whole("#00ff00", 10, 100), whole("#0000ff", 60, 80), whole("#ffff00", 60, 80)], "rotate": 5 }, "opacity": 100, "grain": 100 })
+            json!({ "glow": { "corners": [whole("#ff0000", 100, 0), whole("#00ff00", 10, 100), whole("#0000ff", 60, 80), whole("#ffff00", 60, 80)], "rotate": 5 }, "grain": 100 })
         );
         let bad = json!({ "corners": [c("red", 60.0, 80.0), c("#00ff00", 60.0, 80.0), c("#0000ff", 60.0, 80.0), c("#ffff00", 60.0, 80.0)], "rotate": 0 });
         assert_eq!(clean_look(&json!({ "glow": bad, "opacity": "x", "grain": null })), json!({}));
         assert_eq!(clean_look(&json!({ "glow": { "corners": [c("#ff0000", 60.0, 80.0)] } })), json!({}));
-        assert_eq!(clean_look(&json!({ "opacity": 50, "grain": 30 })), json!({}));
+        assert_eq!(clean_look(&json!({ "opacity": 100, "grain": 50 })), json!({}));
+        assert_eq!(clean_look(&json!({ "opacity": 50, "grain": 30 })), json!({ "opacity": 50, "grain": 30 }));
+        assert!(check_look(&json!({ "theme": "black" })).is_ok());
+        assert_eq!(clean_look(&json!({ "theme": "black" })), json!({ "theme": "dark" }));
         assert_eq!(clean_look(&json!({ "opacity": 3 })), json!({ "opacity": 30 }));
         assert_eq!(clean_look(&json!({ "opacity": 30 })), json!({ "opacity": 30 }));
         assert_eq!(clean_look(&json!({ "opacity": 70, "grain": 0 })), json!({ "opacity": 70, "grain": 0 }));

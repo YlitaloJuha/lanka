@@ -4,6 +4,16 @@ This folder is a Lanka canvas library: project folders holding shared canvases o
 that people are viewing and editing live. `README.md` explains the format; `canvas.schema.json` is a JSON
 Schema for `canvas.json`.
 
+- Use Markdown checklist items (`- [ ] Verify` and `- [x] Tested`). Lanka totals the boxes across the note’s pages.
+  Keep examples in code. Checklist progress is independent of the tracked state and owner.
+- Plain hex colours like `#368778` get copyable swatches. Use inline code for literal examples.
+- To make a cover, put `![cover: Weather station](files/station.png)` alone on the first line of the note.
+  Use an existing image, preserve useful alt text and leave ordinary images inline unless a cover is wanted.
+
+In private chats, attach up to four images to reply_to_request with pictures (10 MB total). Each entry takes name, alt and either svg for a self-contained drawing or base64 for PNG, JPEG, GIF or WebP bytes. Draw illustrations directly in svg with an explicit width and height. Lanka renders them as static images. Keep a short caption in text. Leave out paths, external links and scripts.
+
+For a visual answer, put a Markdown table or a fenced `mermaid` block directly in your reply. Start the block with `flowchart LR` or `sequenceDiagram`. For example, put `A[Forecast] --> B[Alert]` on the next line of a flowchart. Describe the takeaway in a sentence. Other Mermaid types appear as code. Avoid raw HTML and scripts. Keep a draft in chat until the person asks to put it on the canvas.
+
 1. **Check `.lanka/locks.json` before editing a note.** It lists the notes people are editing
    right now. Leave those alone and try again later.
 2. Note text lives in `text/<id>.md`. Change `canvas.json` only for structure, layout and a note's

@@ -143,16 +143,25 @@ fn key_from(text: &str) -> Option<SigningKey> {
     Some(SigningKey::from_bytes(&seed))
 }
 
-/// This computer's name as the host lists it among an account's devices.
-fn device_name() -> String {
+#[cfg(unix)]
+fn computer_name() -> String {
     let mut buf = [0u8; 256];
     // SAFETY: the buffer is ours and its length is passed
     let ok = unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len()) } == 0;
-    let name = if ok {
-        String::from_utf8_lossy(&buf[..buf.iter().position(|b| *b == 0).unwrap_or(0)]).into_owned()
-    } else {
-        String::new()
-    };
+    if !ok {
+        return String::new();
+    }
+    String::from_utf8_lossy(&buf[..buf.iter().position(|b| *b == 0).unwrap_or(0)]).into_owned()
+}
+
+#[cfg(windows)]
+fn computer_name() -> String {
+    std::env::var("COMPUTERNAME").unwrap_or_default()
+}
+
+/// This computer's name as the host lists it among an account's devices.
+fn device_name() -> String {
+    let name = computer_name();
     let name = name.strip_suffix(".local").unwrap_or(&name).to_string();
     let name = if name.is_empty() { "A computer".to_string() } else { name };
     text::slice16(&name, 80)

@@ -19,19 +19,29 @@ AI agents get the same rules in their own guide: the MCP tool `read_guide`, `GET
 
 ## Your own look
 
-**Collapse sidebar** beside the bell leaves a strip of shortcuts and gives the rest of the space to your canvas. **Expand sidebar** brings the project tree back at its previous width. Lanka remembers your choice on this computer. In narrow windows the right panel opens over the page. Close it with its × or ⌘. (Ctrl+. on Windows).
+On Mac, the sidebar switch, Lanka logo and Back and Forward arrows sit beside the window buttons. Click the logo for the Lanka menu. The notifications bell sits at the far right.
+
+**Collapse sidebar** leaves a strip of shortcuts and gives the rest of the space to your canvas. **Expand sidebar** brings the project tree back at its previous width. Lanka remembers your choice on this computer. In narrow windows the right panel opens over the page. Close it with its × or ⌘. (Ctrl+. on Windows).
 
 **Details on hover.** States, dates, people, counts, badges, milestones and sync chips explain themselves: rest the pointer on one for a moment, or Tab to it, and a small card gives the full detail (a date in full with how far off, a person's role and whether they're online, a milestone's progress). Once one shows, its neighbours show at once as you move across. Esc or moving away closes it.
 
-**Lanka menu → Personalize…** sets how Lanka looks and behaves. Besides the colours below, it holds diagram layout, icon tiles, the scroll wheel, and sounds for state changes. For the look: Sync with OS, Light, Dark or Black (black pages, frame and windows, with surfaces of their own); an accent colour, one of eight or your own; the frame’s **Window opacity** (30 to 100 %: how much the frosted window shows through, in the desktop app on a Mac or Windows 11) and **Grain** (off when the system asks for less transparency); the surfaces, which tint the canvas, the page and panel, and the frame, one of eight or your own; and the **Canvas** section, beside a small preview: its colour (Default follows the surfaces; a few calm colours or your own), its pattern (dots, lines, graph paper, crosses or plain) with **Spacing** (8 to 64 px) and **Contrast** (how strongly the pattern shows; notes are solid, so their text is never affected), and **Canvas grain**, off when the system asks for less transparency. Each choice shows at once. Lanka's own look is Sync with OS, one colour in Lanka blue, window opacity 50 % and grain 30 %; **Back to Lanka's look** goes back to it. The theme is also one step away: Lanka menu → **Theme**. Lanka keeps any accent readable, on every surface and behind white text, by adjusting its lightness if it has to, and takes your own surface colour gently, so text stays readable on it. States keep their own colours, so In progress stays blue and Late stays red.
+**Lanka menu → Personalize…** shows a live canvas preview. Switch between **Lines** and **Curves** to see how connectors turn. The icon tiles on the sample notes show **Light** or **Match theme**.
 
-**Colour each part**, under the surfaces, gives a part a colour of its own: the canvas, the notes, the windows (the page, the panel, dialogs and menus) or the frame (the sidebar and what is around the page and the panel). **Same** follows the surfaces; otherwise take one of the eight or your own. A part's colour shows more strongly than the surfaces do, and its text moves with it, so it stays readable anywhere on the colour wheel, in light and dark. Cool and Neutral stay plain, for white notes on a coloured canvas. Choosing a surface again colours every part alike. Black has surfaces of its own, so it hides these choices; they come back when you leave it.
+- **Colour scheme** offers Sync with OS, Light and Dark. Dark uses black surfaces by default. You can also change the scheme in **Lanka menu → Theme**.
+- **Accent colour** lets you pick a preset, enter a colour or set the frame glow at all four corners. Lanka adjusts accents for readability. In progress stays blue and Late stays red.
+- **Interface** controls the frame. Window opacity ranges from 30% to 100% on Mac and Windows 11. Grain adds texture. The system’s reduced transparency setting turns off grain on the frame and canvas.
+- **Surfaces** sets the colours of the canvas, page, panel and frame together. Choose a preset or your own colour.
+- **Canvas** has its own colour and **Background texture**. Pick Dots, Lines, Graph paper, Crosses or Plain. Adjust spacing from 8 to 64 px, change pattern contrast or add canvas grain.
+
+**Revert to defaults** restores Sync with OS, Lanka blue, 100% window opacity, 50% frame grain, right-angle connectors and light icon tiles. It keeps your preferred input device and sounds.
+
+**Colour each part**, under the surfaces, gives a part a colour of its own: the canvas, the notes, the windows (the page, the panel, dialogs and menus) or the frame (the sidebar and what is around the page and the panel). **Same** follows the surfaces; otherwise take one of the eight or your own. A part's colour shows more strongly than the surfaces do, and its text moves with it, so it stays readable anywhere on the colour wheel, in light and dark. Cool and Neutral stay plain, for white notes on a coloured canvas. Choosing a surface again colours every part alike.
 
 **Your look stays yours.** Lanka keeps the theme, accent, surfaces, part colours and pattern with your data, so they stay across restarts and updates, and never sync to a host. Diagram layout, icon tiles, the scroll wheel, sounds and the window layout stay with the window.
 
 ## Starting a canvas
 
-**New canvas** (the + beside a project, ⌘K, or the empty page) asks where to start, in a short list with **Blank** focused: ↑ ↓ move, Enter starts, Tab goes on to an optional title, Esc closes it. **Import…** at its foot brings in Markdown, a zip or issues. With no canvases yet (a first start), it opens by itself; there is no welcome canvas.
+**New canvas** (the + beside a project, ⌘K, or the empty page) asks where to start, in a short list with **Blank** focused: ↑ ↓ move, Enter starts, Tab goes on to an optional title, Esc closes it. **Import…** at its foot brings in Markdown, a zip or issues. With no canvases yet (a first start), it opens by itself; choose **Welcome to Lanka** for an example, or keep **Blank** for an empty canvas.
 
 - **Blank**: an empty canvas.
 - **A built-in template**, laid out in framed sections. Select one to preview the layout and note count before you start. The canvas's name goes into its first note.
@@ -45,6 +55,7 @@ AI agents get the same rules in their own guide: the MCP tool `read_guide`, `GET
 | **Decision record** | Context, the options as proposals to vote on, the outcome |
 | **Release plan** | Dated milestones from today, the work as tracked notes, release day |
 | **Incident review** | Summary, timeline, causes, and planned actions |
+| **Welcome to Lanka** | A weather station field test with three hands-on exercises and a prompt to try in chat |
 
 **Duplicate.** The canvas menu (▾ beside the title) → **Duplicate…** makes "Copy of …". Pick its project, as in New canvas.
 
@@ -69,6 +80,8 @@ Agents do the same: `list_templates`, `create_canvas` with a `template`, `duplic
 A note is one Markdown file. Everyone on the canvas sees it change as it's typed. One person edits a note at a time; the others see a lock with that person's name. **Ask to take over** asks that person, who sees a countdown with **Hand over** and **Keep editing**; with no answer, the note passes to you after a minute.
 
 **Reading a canvas.** Choose **Read** to start with the selected note or the first note on the map. The arrows walk through notes from top to bottom and left to right, finishing each frame before moving to the next. Choose **Exit reading** or press Esc to return to the same position and zoom.
+
+Zoom out with **−**, the mouse wheel or a pinch. The limit follows the spread of your notes and frames and adjusts as you resize the window. Click the percentage to fit everything on screen.
 
 Below 75% zoom, text notes show a larger title with a short excerpt where space allows. Tracked notes show their state, and linked pull requests and comments have a number. Hover over a note or select it to see the full text. Diagrams stay visible.
 
@@ -124,7 +137,7 @@ Use **←** and **→** to move between slides, **Home** and **End** to jump to 
 **The canvas keeps itself tidy.** Three rules hold for everyone, people and agents alike, however a note moves or appears (a drag, arrow keys, a wider note, a new note, a paste or drop, an import, undo, someone else's edit):
 
 - **No overlaps.** A note you drop on another, or a frame you drop on something, is nudged the least way off it; nothing else moves. A note that grows as someone types pushes the loose notes below it down (a frame's notes stay put). It all lands as one undo step.
-- **No stray notes.** A note can't go more than about two note widths (560 px) from its nearest note or frame. Drag past that and it stops at the limit, with a dashed edge showing how far it can go. A canvas's first note goes anywhere; a note already far off stays there until it's next moved.
+- **No stray notes.** A note stops within 560 px of its nearest neighbour, measured edge to edge even diagonally. A dashed line shows the limit. A selection or frame moves together, measured from its closest note to a note that stays put. The first note can go anywhere. Older notes already farther away stay there until moved.
 - **Frames latch.** Drag a note into a frame and the frame lights up; let go and the note joins it right where you dropped it, the frame growing to fit. Drag a note out and it leaves; the frame shrinks to the notes left, and a frame left with no notes goes (it fades as you drag its last note out). A frame never rearranges its notes: they stay where you put them. A selection joins or leaves together, by the note you hold. Each is one undo step.
 
 A canvas that opens with notes over each other (from before these rules, or edited outside Lanka) sets them apart once and says so; **Undo** puts them back as they were.
@@ -135,6 +148,9 @@ A canvas that opens with notes over each other (from before these rules, or edit
 - A highlight: `==words==` is yellow, and `==green:words==`, `==pink:words==` and `==blue:words==` are the other colours ([more](#the-right-click-menu)).
 - Lists, task boxes (`- [ ]`), quotes, tables and `---` lines.
 - A single line break is a line break.
+- **Checklist progress** updates when you tick boxes written as `- [ ]` or `- [x]`. It counts the whole note across pages, skipping quotations and code. Tracking state stays independent.
+- **Colour swatches** appear beside hex values such as #368778. Click to copy. Backticks keep a colour code literal.
+- **Cover images** span the top of a note. Put a picture alone on the first line and choose **Use image as cover** in the note tools. **Show image inline** reverses it. To set a cover in Markdown, start the image’s alt text with `cover: `, as in `![cover: Weather station]`. Keep the existing image link.
 - Pictures: drop or paste them into a note. Pictures from other sites (`![](https://…)`) come through Lanka, so those sites never see who reads the note. They must be on a public address.
 
 ### Editing a note

@@ -242,6 +242,7 @@ impl Engine {
             out.push(Value::Object(r));
         }
         out.extend(self.chat_requests(c, base, only_new)?);
+        self.filter_run_requests(&token, &mut out);
         Ok(out)
     }
 
@@ -285,7 +286,7 @@ impl Engine {
                 for r in &fresh {
                     let (id, canvas) = (r["id"].as_str().unwrap_or(""), r["canvasId"].as_str().unwrap_or(""));
                     if r["kind"] == "chat" {
-                        self.chat_delivered(id, r["at"].as_str().unwrap_or(""));
+                        self.chat_delivered(super::chats::request_chat(id), r["at"].as_str().unwrap_or(""));
                         continue;
                     }
                     self.comment_delivered(id, r["at"].as_str().unwrap_or(""));
@@ -302,7 +303,7 @@ impl Engine {
     }
 
     /// `reply`: the agent answers an ask in its thread (`resolve` closes it too), with `options` as a list under the words.
-    pub fn agent_reply(&self, c: &Caller, request: &str, text: &str, resolve: bool, options: &[String]) -> R<Value> {
+    pub fn agent_reply(&self, c: &Caller, request: &str, text: &str, resolve: bool, options: &[String], pictures: &[Value]) -> R<Value> {
         let token = Self::agent_token_of(c)?;
         let mut choices: Vec<String> = vec![];
         for o in options.iter().map(|o| crate::native::text::js_trim(o).to_string()).filter(|o| !o.is_empty()) {
@@ -313,12 +314,15 @@ impl Engine {
         if choices.len() > 6 || choices.iter().any(|o| utf16(o) > 120) {
             return Err(ApiErr::bad("At most 6 options of 120 characters"));
         }
-        if let Some(done) = self.agent_chat_reply(c, request, text, &choices)? {
+        if let Some(done) = self.agent_chat_reply(c, request, text, &choices, pictures)? {
             return Ok(done);
         }
         let root = self.comment_get(request).ok_or_else(|| ApiErr::not_found("No such request"))?;
         if self.comment_ask_token(request).as_deref() != Some(token.as_str()) {
             return Err(ApiErr::not_found("No such request"));
+        }
+        if !pictures.is_empty() {
+            return Err(ApiErr::bad("Reply pictures are available in private chats only"));
         }
         let words = if choices.is_empty() {
             text.to_string()
@@ -372,12 +376,17 @@ impl Engine {
         if self.runner_ready(token_id) {
             out.insert("ready".into(), json!(true));
         }
+        if self.runner_running(token_id) {
+            out.insert("running".into(), json!(true));
+        }
         if let Some(a) = super::attention::attention_of(token_id, now) {
             out.insert("attention".into(), a);
         } else if super::attention::is_compacting(token_id, now) {
             out.insert("compacting".into(), json!(true));
-        } else if self.runner_troubled(token_id) {
-            out.insert("trouble".into(), json!("headless"));
+        } else if let Some(issue) = self.runner_trouble(token_id)
+            && !out.contains_key("listening")
+        {
+            out.insert("trouble".into(), json!(issue));
         } else if self.ring_silent(token_id, now) {
             out.insert("trouble".into(), json!("no-monitor"));
         } else if ring && self.unpicked(token_id, now) {
@@ -397,6 +406,11 @@ impl Engine {
 
     /// `AgentApi.newAsks`: how many asks to this agent wait to be handed out (the ring's count).
     pub(crate) fn new_asks(&self, token_id: &str) -> usize {
+        let (comments, chats) = self.queued_requests(token_id);
+        comments + chats.len()
+    }
+
+    pub(super) fn queued_requests(&self, token_id: &str) -> (usize, Vec<super::chats::PendingChat>) {
         let comments = self
             .ask_pending(token_id)
             .iter()
@@ -404,10 +418,10 @@ impl Engine {
             .count();
         let chats = self
             .chat_pending(token_id)
-            .iter()
+            .into_iter()
             .filter(|p| !p.delivered_at.as_deref().is_some_and(|d| d >= p.last_at.as_str()))
-            .count();
-        comments + chats
+            .collect();
+        (comments, chats)
     }
 
     /// `CommentStore.unpick`: a run failed after picking these up: they wait again.

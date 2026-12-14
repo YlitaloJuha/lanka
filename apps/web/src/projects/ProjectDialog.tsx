@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { BarChart3, GitBranch, Plus, Trash2, Upload } from 'lucide-react';
+import { BarChart3, CornerDownLeft, FileArchive, GitBranch, Layers, Plus, Trash2 } from 'lucide-react';
 import { ESTIMATE_UNITS, NOTIFY_LEVELS, wordsOf, type EstimateUnit, type NotifyLevel, type ProjectInfo } from '@lanka/core';
 import { api, postWithProgress } from '../api.ts';
 import { setProjectSettings } from '../data/library.ts';
@@ -16,19 +16,24 @@ import { HostSection } from '../hosting/HostProject.tsx';
 export function NewProjectDialog({ onClose, onCreated, onImported }: { onClose(): void; onCreated(p: ProjectInfo): void; onImported(projectId: string): void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'create' | 'import'>();
   const picker = useRef<HTMLInputElement>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!name.trim() || busy) return;
+    setError(undefined);
+    setBusy('create');
     try {
       onCreated(await api.createProject(name.trim()));
     } catch (err) {
       setError((err as Error).message);
+      setBusy(undefined);
     }
   };
   const importZip = async (file: File) => {
+    if (busy) return;
     setError(undefined);
-    setBusy(true);
+    setBusy('import');
     const form = new FormData();
     form.append('kind', 'zip');
     form.append('file', file, file.name);
@@ -36,24 +41,26 @@ export function NewProjectDialog({ onClose, onCreated, onImported }: { onClose()
       onImported((await postWithProgress<{ projectId: string }>('/api/import/project', form, file.name)).projectId);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   };
   return (
-    <Modal title="New project" onClose={onClose} width={400}>
-      <form className="stack" onSubmit={submit}>
-        <input autoFocus placeholder="Project name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required aria-label="Project name" />
+    <Modal title="New project" onClose={onClose} width={412} className="np-dialog">
+      <form className="np-form" onSubmit={submit}>
+        <label className="np-name">
+          <span className="np-mark"><Layers size={19} aria-hidden /></span>
+          <span>Project name</span>
+          <input className="bare" data-autofocus placeholder="Untitled project" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required readOnly={!!busy} />
+        </label>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button data-intent="create" className="btn primary" disabled={!name.trim() || busy}>
-          Create project
-        </button>
-      </form>
-      <div className="np-import">
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => picker.current?.click()}>
-          <Upload size={14} /> {busy ? 'Importing…' : 'Import a project…'}
-        </button>
-        <p className="muted small">A zip from Export → Whole project as zip, on this Lanka or another: its canvases and milestones come back as a new project.</p>
+        <div className="np-actions">
+          <button type="button" className="btn ghost" disabled={!!busy} onClick={() => picker.current?.click()} title="Import canvases and milestones from a Lanka project ZIP">
+            <FileArchive size={15} aria-hidden /> {busy === 'import' ? 'Importing…' : 'Import ZIP…'}
+          </button>
+          <button data-intent="create" className="btn large primary" disabled={!name.trim() || !!busy}>
+            {busy === 'create' ? 'Creating…' : 'Create project'} <CornerDownLeft size={14} aria-hidden />
+          </button>
+        </div>
         <input
           ref={picker}
           type="file"
@@ -66,7 +73,7 @@ export function NewProjectDialog({ onClose, onCreated, onImported }: { onClose()
             if (file) void importZip(file);
           }}
         />
-      </div>
+      </form>
     </Modal>
   );
 }

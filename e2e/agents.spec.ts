@@ -38,6 +38,7 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await chat.getByRole('button', { name: 'Point at part of the canvas, or add a picture' }).click();
   await chat.getByRole('button', { name: 'Pick area' }).click();
   await expect(page.locator('.lk-area-picker')).toBeVisible();
+  await expect(chat).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('.lk-area-picker')).toHaveCount(0);
   await chat.getByRole('button', { name: 'Pick area' }).click();
@@ -55,10 +56,10 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await message.press('Enter');
   const list = page.getByRole('navigation', { name: 'Chats and asks' });
   const row = list.getByRole('button', { name: new RegExp(AGENT) });
-  await expect(row).toContainText('Waiting');
+  await expect(row).toContainText('Queued');
   // No canvas label on the chat
   await expect(row).not.toContainText('E2E Agents');
-  await expect(chat.getByText(`Waiting for ${AGENT} to pick it up`)).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
   // Not listening yet: the chat says what to tell Claude Code, with a copy button
   await expect(chat.getByText(/Not listening\. In Claude Code, say lanka listen/)).toBeVisible();
   await expect(chat.getByRole('button', { name: 'Copy lanka listen' })).toBeVisible();
@@ -67,7 +68,9 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   type Req = { id: string; kind?: string; message: string; canvas?: { title: string; notes: { title: string; focus?: true }[] }; moved?: unknown; chat: { text: string; about?: string[] }[] };
   const { requests } = (await (await request.get('/api/v1/requests/wait?timeout=0', { headers: auth })).json()) as { requests: Req[] };
   expect(requests).toEqual([expect.objectContaining({ kind: 'chat', message: 'Double the budget', canvas: expect.objectContaining({ title: 'E2E Agents', notes: [expect.objectContaining({ title: 'Budget is 12', focus: true })] }) })]);
-  await expect(row).toContainText('Working');
+  await expect(row).toContainText('Thinking');
+  await expect(row.locator('.lk-pill .lk-spin, .lk-pill .chat-ring')).toHaveCount(1);
+  await expect(chat.locator('.chat-ring')).toBeVisible();
   const chatId = requests[0]!.id;
   expect((await request.post(`/api/v1/requests/${chatId}/reply`, { headers: auth, data: { text: 'Done: it is 24 now.' } })).status()).toBe(201);
   await expect(chat.getByText('Done: it is 24 now.')).toBeVisible();
@@ -127,6 +130,49 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await expect(list.locator('.ask-archived').getByRole('button', { name: new RegExp(AGENT), includeHidden: true })).toHaveCount(1);
 });
 
+test('Cancel reply preserves the draft, rejects late answers and keeps the same chat usable', async ({ page, request }) => {
+  const name = `E2E cancel ${TAG}`;
+  await page.goto('/');
+  const { auth } = await ownAgent(page, name);
+  await newCanvas(page, 'E2E Cancel');
+  await clickCanvas(page);
+  await openAgents(page);
+  await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
+  const chat = page.getByRole('region', { name: `Chat with ${name}` });
+  const box = chat.getByLabel(`Message to ${name}`);
+  const cancel = chat.getByRole('button', { name: 'Cancel reply' });
+  const pending = async () => (await (await request.get('/api/v1/requests/wait?timeout=0', { headers: auth })).json() as { requests: { id: string; message: string }[] }).requests;
+  const reply = (id: string, text: string) => request.post(`/api/v1/requests/${id}/reply`, { headers: auth, data: { text } });
+  await expect(cancel).toHaveCount(0);
+  await box.fill('First request');
+  await box.press('Enter');
+  await expect(cancel).toBeVisible();
+  const [first] = await pending();
+  await box.fill('New question');
+  await cancel.click();
+  await expect(chat.locator('.chat-time')).toContainText('cancelled');
+  await expect(cancel).toHaveCount(0);
+  await expect(box).toHaveValue('New question');
+  await expect(chat.locator('.reply-phrase')).toHaveCount(0);
+  expect(await pending()).toEqual([]);
+  expect((await reply(first!.id, 'Late answer')).ok()).toBe(false);
+  await box.press('Enter');
+  await expect(cancel).toBeVisible();
+  const [second] = await pending();
+  expect(second!.message).toBe('New question');
+  expect((await reply(first!.id, 'Still late')).ok()).toBe(false);
+  expect((await reply(second!.id, 'New answer')).status()).toBe(201);
+  await expect(chat.getByText('New answer', { exact: true })).toBeVisible();
+  await expect(cancel).toHaveCount(0);
+  await expect(chat.locator('.chat-bubble').getByText('First request', { exact: true })).toBeVisible();
+  await box.fill('Cancel before pickup');
+  await box.press('Enter');
+  await cancel.click();
+  await expect(cancel).toHaveCount(0);
+  expect(await pending()).toEqual([]);
+  await expect(chat.locator('.chat-time').filter({ hasText: 'cancelled' })).toHaveCount(2);
+});
+
 test('archiving a waiting chat takes it off the agent queue', async ({ page, request }) => {
   await page.goto('/');
   const { auth } = await ownAgent(page, ARCHIVE);
@@ -138,7 +184,7 @@ test('archiving a waiting chat takes it off the agent queue', async ({ page, req
   const chat = page.getByRole('region', { name: `Chat with ${ARCHIVE}` });
   await chat.getByLabel(`Message to ${ARCHIVE}`).fill('Anyone there?');
   await chat.getByLabel(`Message to ${ARCHIVE}`).press('Enter');
-  await expect(chat.getByText(`Waiting for ${ARCHIVE} to pick it up`)).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toHaveLength(1);
   await win.getByRole('button', { name: 'Archive Anyone there?' }).click();
   const archived = win.locator('.ask-archived');
@@ -149,7 +195,7 @@ test('archiving a waiting chat takes it off the agent queue', async ({ page, req
   await archived.locator('summary').click();
   await archived.getByRole('button', { name: new RegExp(ARCHIVE) }).click();
   await chat.getByRole('button', { name: 'Unarchive' }).click();
-  await expect(chat.getByText(`Waiting for ${ARCHIVE} to pick it up`)).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
   await expect(chat.getByLabel(`Message to ${ARCHIVE}`)).toBeVisible();
   await expect(archived.getByRole('button', { name: new RegExp(ARCHIVE), includeHidden: true })).toHaveCount(0);
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toHaveLength(1);

@@ -17,16 +17,16 @@ export const CLI_NAMES: Record<AiCliId, string> = { claude: 'Claude Code', codex
 /** The CLI a token is for: Connect AI's own agents say so, any other token by its name. */
 export const agentCli = (t: ApiToken | undefined): AiCliId => t?.cli ?? cliOf(t?.name);
 
-type State = 'ready' | 'idle' | 'none';
-const WORDS: Record<State, string> = { ready: 'Ready', idle: 'Not running', none: 'Not connected' };
-const ACTIONS: Record<State, string> = { ready: '', idle: 'Start session', none: 'Connect AI…' };
+type State = 'ready' | 'idle' | 'none' | 'trouble';
+const WORDS: Record<State, string> = { ready: 'Ready', idle: 'Not running', none: 'Not connected', trouble: 'Needs attention' };
+const ACTIONS: Record<State, string> = { ready: '', idle: 'Start session', none: 'Connect AI…', trouble: '' };
 
 /** A CLI's agent: the newest Connect AI token for it; Claude Code's falls back to any other token of that name. */
 export function agentOf(agents: readonly ApiToken[] | undefined, cli: AiCliId): ApiToken | undefined {
   return agents?.find((a) => a.connect && agentCli(a) === cli);
 }
 
-const stateOf = (a: ApiToken | undefined): State => (!a ? 'none' : a.listening || a.ready ? 'ready' : 'idle');
+const stateOf = (a: ApiToken | undefined): State => (!a ? 'none' : a.trouble ? 'trouble' : a.listening || a.ready ? 'ready' : 'idle');
 
 interface Props {
   /** The CLI the chat's agent runs on. */

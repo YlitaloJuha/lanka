@@ -297,6 +297,24 @@
   font-size: 0.86em;
 }
 
+.lk-live .cm-lk-swatch {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.3em;
+  padding: 0;
+  vertical-align: -0.2em;
+  border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+  border-radius: 0.32em;
+  cursor: copy;
+}
+.lk-live .cm-lk-swatch:is(:hover, :focus-visible, .is-copied) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.lk-live .cm-lk-swatch.is-copied {
+  outline-color: var(--success);
+}
+
 .lk-live .cm-lk-img {
   max-width: 100%;
   border-radius: var(--radius);

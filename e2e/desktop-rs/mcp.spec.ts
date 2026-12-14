@@ -1,7 +1,7 @@
 // Connect's stdio command can discover tools while closed and use them once Lanka opens.
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -115,10 +115,23 @@ test('Connect serves tools across a manual restart without launching Lanka', asy
     data = run.data;
     await quit(run, true);
     run = undefined;
+    // Leave the marketplace version intact and simulate the files a previous app left behind.
+    const skill = path.join(plugin, 'skills', 'canvases', 'SKILL.md');
+    const currentGuide = readFileSync(skill, 'utf8');
+    writeFileSync(skill, 'outdated');
+    const config = path.join(env.CODEX_HOME, 'config.toml');
+    const before = readFileSync(config, 'utf8');
+    expect(before).toContain('"--as", "codex"');
+    writeFileSync(config, before.replace(', "--as", "codex"', '') + '\n# custom configuration\n');
     const started = await tools(entry, async () => {
       run = await startApp(data, env);
       await ownPage(run);
     });
+    await expect.poll(() => readFileSync(config, 'utf8')).toContain('"--as", "codex"');
+    expect(readFileSync(config, 'utf8')).toContain('# custom configuration');
+    await expect.poll(() => readFileSync(skill, 'utf8')).toEqual(currentGuide);
+    const reconnected = await tools({ ...entry, args: ['--mcp', '--as', 'codex'] });
+    expect(reconnected.actor).toBe(codex.actor);
     expect(started.listed).toEqual(live.listed);
     expect(started.projects.isError).toBeFalsy();
     expect(backgroundApps()).toEqual([]);

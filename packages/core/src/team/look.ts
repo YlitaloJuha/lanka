@@ -1,16 +1,16 @@
 // A person's look that follows their account (Personalize): theme, accent, surfaces, the canvas's pattern and a colour per
 // part. One rule for reading it, in browsers and on the server, and what happens when a browser and the account meet.
 
-export const LOOK_THEMES = ['system', 'light', 'dark', 'black'] as const;
+export const LOOK_THEMES = ['system', 'light', 'dark'] as const;
 export const LOOK_SURFACES = ['cool', 'neutral', 'warm', 'ocean', 'forest', 'clay', 'rose', 'plum'] as const;
 export const LOOK_PATTERNS = ['dots', 'lines', 'graph', 'cross', 'none'] as const;
 /** What can take a colour of its own. */
 export const LOOK_PARTS = ['canvas', 'notes', 'windows', 'frame'] as const;
 export const LANKA_BLUE = '#1f57e0';
-/** Window opacity: how much of the frame's tint shows where the window frosts; 50 is Lanka's own. */
-export const OPACITY_RANGE = { min: 30, max: 100, default: 50 } as const;
-/** Grain over the frame, 0 to 100; 30 is Lanka's own, 0 none. */
-export const GRAIN = { default: 30 } as const;
+/** Window opacity: how much of the frame's tint shows where the window frosts; 100 is opaque. */
+export const OPACITY_RANGE = { min: 30, max: 100, default: 100 } as const;
+/** Grain over the frame, 0 to 100; 50 is Lanka's own, 0 none. */
+export const GRAIN = { default: 50 } as const;
 /** The canvas pattern's gap in px at zoom 1 (26 is the grid) and strength (50 is Lanka's own). */
 export const PATTERN_GAP = { min: 8, max: 64, default: 26 } as const;
 export const PATTERN_STRENGTH = { default: 50 } as const;
@@ -49,9 +49,9 @@ export interface LookChoices {
   parts?: Partial<Record<LookPart, LookSurface | string>>;
   /** Four corner colours for the frame's glow, instead of the accent's one. */
   glow?: LookGlow;
-  /** Window opacity 30 to 100 (50 when not set). */
+  /** Window opacity 30 to 100 (100 when not set). */
   opacity?: number;
-  /** Grain over the frame 0 to 100 (30 when not set). */
+  /** Grain over the frame 0 to 100 (50 when not set). */
   grain?: number;
   /** Pattern gap 8 to 64 px (26 when not set). */
   patternGap?: number;
@@ -98,6 +98,7 @@ export function cleanLook(v: unknown): LookChoices {
     if (isHexColour(value)) parts[part] = value.toLowerCase();
     else if (isIn(LOOK_SURFACES, value)) parts[part] = value;
   }
+  const theme = raw.theme === 'black' ? 'dark' : raw.theme;
   const tint = isHexColour(raw.tint) ? raw.tint.toLowerCase() : undefined;
   const accent = isHexColour(raw.accent) ? raw.accent.toLowerCase() : undefined;
   const glow = cleanGlow(raw.glow);
@@ -107,7 +108,7 @@ export function cleanLook(v: unknown): LookChoices {
   const patternStrength = clamp(raw.patternStrength, 0, 100);
   const canvasGrain = clamp(raw.canvasGrain, 0, 100);
   return {
-    ...(isIn(LOOK_THEMES, raw.theme) && raw.theme !== 'system' ? { theme: raw.theme } : {}),
+    ...(isIn(LOOK_THEMES, theme) && theme !== 'system' ? { theme } : {}),
     ...(accent && accent !== LANKA_BLUE ? { accent } : {}),
     ...(!tint && isIn(LOOK_SURFACES, raw.surfaces) && raw.surfaces !== 'cool' ? { surfaces: raw.surfaces } : {}),
     ...(tint ? { tint } : {}),

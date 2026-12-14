@@ -37,14 +37,14 @@ export interface TourStop {
   targets: string[];
   /** The right panel's tab it opens at this stop (the panel is outlined too). */
   panel?: 'tasks' | 'changes' | 'comments';
-  /** The bottom Assistant panel opens at this stop. */
+  /** The floating Assistant opens at this stop. */
   assistant?: true;
   title: string;
   text: string;
   /** Only on a canvas (its panel tabs are the canvas's). */
   canvas?: true;
-  /** The card's own controls: Connect AI, Open Settings, or trackpad or mouse (the scroll wheel). */
-  action?: 'ai' | 'hosting' | 'wheel';
+  /** The card's own controls: Connect AI or Open Settings. */
+  action?: 'ai' | 'hosting';
   /** The card lists what an agent can do. */
   abilities?: true;
   /** The menu it opens (outlined with its button), and the item in it to point at. */
@@ -53,15 +53,15 @@ export interface TourStop {
 }
 
 export const TOUR_STOPS: readonly TourStop[] = [
-  { id: 'canvas', targets: ['page'], canvas: true, action: 'wheel', title: 'Your canvas', text: 'Double-click empty space to write a note. Add a table, an equation or a diagram. Lanka saves as you type.' },
+  { id: 'canvas', targets: ['page'], canvas: true, title: 'Your canvas', text: 'Double-click empty space to write. A checklist shows progress as you tick boxes. Try #368778 for a colour swatch, or put a picture first and choose Use image as cover.' },
   { id: 'projects', targets: ['projects'], title: 'Projects', text: 'Pick a canvas in the sidebar. Open the project’s Overview to see tasks on a board or timeline. Use Reviews for decisions and Git for linked repositories.' },
   { id: 'search', targets: ['search'], title: 'Search and actions', text: 'Use ⌘K to jump to a note, canvas or project. You can also create a canvas or open Help from here.' },
   { id: 'tasks', targets: ['tasks'], title: 'My tasks', text: 'See tasks assigned to you across projects, ordered by due date. Open one to see it on the canvas or tick it off here.' },
   { id: 'panel', targets: ['panel'], panel: 'tasks', canvas: true, title: 'The panel', text: 'Press ⌘. for Tasks, Changes and Comments. Select a note to see its Details and History. In Details you can assign an owner, set dates or mark a blocker.' },
-  { id: 'agents', targets: ['assistant'], assistant: true, title: 'The Assistant', text: 'Open the Assistant with ⌘J. Choose Claude Code or Codex CLI. For Codex, start a listening session in a terminal. Your assistant can', abilities: true, action: 'ai' },
+  { id: 'agents', targets: ['assistant'], assistant: true, title: 'The Assistant', text: 'Press ⌘J to chat over the canvas. Drag the title to move it and switch chats on the left. Ask Claude Code or Codex CLI to draw a flowchart in the reply. Your assistant can', abilities: true, action: 'ai' },
   { id: 'notifications', targets: ['notifications'], menu: 'inbox', title: 'Notifications', text: 'Check the bell for mentions, replies, assignments and answers from your assistant.' },
   { id: 'view', targets: ['view', 'status', 'read'], canvas: true, title: 'Canvas view', text: 'Click the percentage to fit the canvas. Choose Read to step through notes, then Exit reading or Esc to return. Status shows blockers and acceptance checks.' },
-  { id: 'menus', targets: ['lanka-menu'], menu: 'lanka', title: 'The Lanka menu', text: 'Open Personalize to change the theme, colours or scroll wheel. Choose Connect AI to set up an assistant. Help includes shortcuts and this tour.' },
+  { id: 'menus', targets: ['lanka-menu'], menu: 'lanka', title: 'The Lanka menu', text: 'In Personalize, try a theme or change Background texture. Choose Connect AI to set up an assistant. Help includes shortcuts and this tour.' },
   { id: 'hosting', targets: ['lanka-menu'], menu: 'lanka', menuItem: 'hosting', action: 'hosting', title: 'Settings', text: 'Manage team hosts, backups and Git in Settings. Open Advanced for API tokens.' },
 ];
 

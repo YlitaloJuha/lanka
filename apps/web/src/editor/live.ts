@@ -20,8 +20,9 @@ import {
   type EvaluatedRow,
   type InlineMathResult,
 } from '@lanka/core';
+import { leadingImage } from './note-visuals.ts';
 import { applyText } from './assist.ts';
-import { CalloutHead, ChipWidget, EmbedWidget, ImageWidget, MathWidget, NoteLineWidget, RowWidget, pictureUrl, type BlockEmbed, type Embeds } from './live-widgets.ts';
+import { CalloutHead, ChipWidget, ColourWidget, EmbedWidget, ImageWidget, MathWidget, NoteLineWidget, RowWidget, pictureUrl, type BlockEmbed, type Embeds } from './live-widgets.ts';
 import { tableView } from './tables.ts';
 import './live.css';
 
@@ -61,6 +62,7 @@ const inside = (carets: readonly number[], from: number, to: number) => carets.s
 // --- What the note gives the editor ---
 
 export interface LiveOptions {
+  firstPage?(): boolean;
   /** A picture's address as the page loads it (default: `pictureUrl` without the canvas's files). */
   pictureUrl?(url: string): string | undefined;
   /** Flowcharts: the note draws them into the elements this store gives it. */
@@ -318,6 +320,11 @@ export function inlineDecorations(state: EditorState, carets: readonly number[],
   }
 
   function image(node: Node) {
+    if (node.from === 0 && opts.firstPage?.() && leadingImage(doc.line(1).text)?.marker) {
+      // The note draws the cover. Keep its source editable even when the caret moves away.
+      if (state.facet(EditorView.editable)) out.push(mark('cm-lk-image-src').range(node.from, node.to));
+      return;
+    }
     if (touches(carets, node.from, node.to)) {
       out.push(mark('cm-lk-image-src').range(node.from, node.to));
       return;
@@ -411,6 +418,17 @@ export function inlineDecorations(state: EditorState, carets: readonly number[],
     for (let pos = from; pos <= to; ) {
       const l = doc.lineAt(pos);
       pos = l.to + 1;
+      if (l.text.includes('#')) {
+        for (const m of l.text.matchAll(/(?<![\w#/])#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?!\w)/gi)) {
+          const at = l.from + m.index;
+          if (at < from || at >= to || inCode(at) || inMath(at)) continue;
+          let literal = false;
+          for (let n: Node | null = tree.resolveInner(at, 1); n; n = n.parent) {
+            if (/^(?:Link|Image|Table|Escape)$/.test(n.name)) literal = true;
+          }
+          if (!literal) out.push(Decoration.widget({ widget: new ColourWidget(m[0]), side: -1 }).range(at));
+        }
+      }
       const lead = /^[ \t]*/.exec(l.text)![0].length;
       let depth = 0;
       let first = false;
@@ -461,6 +479,16 @@ export function blockDecorations(state: EditorState, carets: readonly number[]):
   const doc = state.doc;
   const store = state.facet(liveOptions).embeds;
   const editable = state.facet(EditorView.editable);
+  const opts = state.facet(liveOptions);
+  if (!editable && opts.firstPage?.()) {
+    const first = doc.line(1);
+    const image = leadingImage(first.text);
+    if (image?.marker && opts.pictureUrl?.(image.url)) {
+      let end = first.to;
+      if (doc.lines > 1) end = doc.line(2).text || doc.lines === 2 ? doc.line(2).from : doc.line(3).from;
+      out.push(hide.range(0, end));
+    }
+  }
   const drawn = store ? (state.field(embedSpans, false) ?? []).filter((e) => !touches(carets, e.from, e.to)) : [];
   for (const e of drawn) out.push(Decoration.replace({ widget: new EmbedWidget(e.info, store!, e.sourceAt, editable), block: true }).range(e.from, e.to));
   syntaxTree(state).iterate({

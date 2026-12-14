@@ -1,7 +1,8 @@
 //! Agent chats (`agents/agent-chats.ts`, core `me-doc.ts` chats): private to their person, in that person's own doc
 //! (`chats`: id → { agent, agentName, startedAt, endedAt?, archivedAt?, pickedAt?, messages, approvals }), several open at
 //! once as tabs. A message carries the canvas it came from; pictures live with comment pictures
-//! (`comment_file.comment_id` = the message id). Agents read the chats like asks (10a's `AgentApi`) through the
+//! (`comment_file.comment_id` = the message id, `canvas_id` = the originating canvas or the chat id for replies).
+//! Agents read the chats like asks (10a's `AgentApi`) through the
 //! `Engine::chat_*` methods here.
 
 use super::{Event, ORIGIN_ME};
@@ -110,6 +111,12 @@ fn read_message(v: &Value) -> Option<Value> {
     }
     if r.get("plan") == Some(&json!(true)) {
         o.insert("plan".into(), json!(true));
+    }
+    if r.get("webSearch") == Some(&json!(true)) {
+        o.insert("webSearch".into(), json!(true));
+    }
+    if r.get("cancelled") == Some(&json!(true)) {
+        o.insert("cancelled".into(), json!(true));
     }
     Some(Value::Object(o))
 }
@@ -287,8 +294,10 @@ pub struct NewMessage {
     pub area: Option<Value>,
     pub options: Vec<String>,
     pub plan: bool,
+    pub web_search: bool,
+    pub reply_to: Option<String>,
     /// Pictures kept outside the doc: the text may be empty.
-    pub attached: bool,
+    pub attachments: Vec<(String, Option<String>)>,
     pub run: Option<Value>,
 }
 
@@ -298,11 +307,17 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     if chat.ended_at.is_some() {
         return Err("The chat ended: start a new one".into());
     }
+    if input.by_agent && (cancelled(&chat) || input.reply_to.as_ref().is_some_and(|id| *id != request_id(chat_id, &chat.messages))) {
+        return Err("This request was cancelled".into());
+    }
     if !input.options.is_empty() && !input.by_agent {
         return Err("Only the agent offers choices".into());
     }
     if input.plan && input.by_agent {
         return Err("Only the person asks for a plan first".into());
+    }
+    if input.web_search && input.by_agent {
+        return Err("Only the person can request web search".into());
     }
     if input.options.len() > OPTIONS_MAX {
         return Err(format!("At most {OPTIONS_MAX} choices"));
@@ -311,7 +326,7 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
         return Err("A choice is up to 120 characters".into());
     }
     let trimmed = crate::native::text::js_trim(&input.text);
-    if trimmed.is_empty() && !input.attached {
+    if trimmed.is_empty() && input.attachments.is_empty() {
         return Err("The message needs some text".into());
     }
     if input.text.encode_utf16().count() > TEXT {
@@ -340,6 +355,9 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     }
     if input.plan {
         msg.insert("plan".into(), json!(true));
+    }
+    if input.web_search {
+        msg.insert("webSearch".into(), json!(true));
     }
     // The person's first line titles the chat
     let title = (!input.by_agent && !trimmed.is_empty() && text_of(&m, &doc.transact(), "title").is_none())
@@ -440,6 +458,11 @@ pub fn rename_chat_agent(doc: &Doc, agent: &str, name: &str) {
 }
 
 pub fn set_message_run(doc: &Doc, chat_id: &str, message_id: &str, facts: &Value) -> Result<(), String> {
+    let run = read_run(facts).ok_or("The run says how long it took, and maybe its tokens, model, steps and changes")?;
+    set_message_field(doc, chat_id, message_id, "run", run)
+}
+
+fn set_message_field(doc: &Doc, chat_id: &str, message_id: &str, key: &str, value: Value) -> Result<(), String> {
     let m = chat_map(doc, chat_id)?;
     let Some(Out::YArray(list)) = m.get(&doc.transact(), "messages") else {
         return Err("There is no such chat".into());
@@ -457,8 +480,7 @@ pub fn set_message_run(doc: &Doc, chat_id: &str, message_id: &str, facts: &Value
     let Some((at, Value::Object(mut msg))) = found else {
         return Err("The chat has no such message".into());
     };
-    let run = read_run(facts).ok_or("The run says how long it took, and maybe its tokens, model, steps and changes")?;
-    msg.insert("run".into(), run);
+    msg.insert(key.into(), value);
     tx(doc, |t| {
         list.remove(t, at);
         list.insert(t, at, any_of(&Value::Object(msg)));
@@ -582,9 +604,25 @@ fn last_time(c: &Chat, by_agent: bool) -> Option<String> {
         .max()
 }
 
+fn cancelled(c: &Chat) -> bool {
+    c.messages.last().is_some_and(|m| m["cancelled"] == true)
+}
+
+/// Retire the old reply address on cancellation, including for listeners outside Lanka.
+pub(super) fn request_id(chat: &str, messages: &[Value]) -> String {
+    match messages.iter().rfind(|m| m["cancelled"] == true).and_then(|m| m["id"].as_str()) {
+        Some(id) => format!("{chat}.{id}"),
+        None => chat.to_string(),
+    }
+}
+
+pub(super) fn request_chat(id: &str) -> &str {
+    id.split_once('.').map_or(id, |(chat, _)| chat)
+}
+
 /// The newest time the person wrote and the agent answered.
 pub fn waiting_times(c: &Chat) -> (Option<String>, Option<String>) {
-    (last_time(c, false), last_time(c, true))
+    (if cancelled(c) { None } else { last_time(c, false) }, last_time(c, true))
 }
 
 fn state_of(c: &Chat) -> JMap<String, Value> {
@@ -657,6 +695,12 @@ pub fn to_message(m: &Value, titles: &dyn Fn(&str) -> Option<String>, files: Opt
     if m.get("plan") == Some(&json!(true)) {
         o.insert("plan".into(), json!(true));
     }
+    if m.get("webSearch") == Some(&json!(true)) {
+        o.insert("webSearch".into(), json!(true));
+    }
+    if m.get("cancelled") == Some(&json!(true)) {
+        o.insert("cancelled".into(), json!(true));
+    }
     if let Some(r) = m.get("run") {
         o.insert("run".into(), r.clone());
     }
@@ -713,6 +757,7 @@ pub struct PendingChat {
     pub chat_id: String,
     pub last_at: String,
     pub delivered_at: Option<String>,
+    pub web_search: bool,
 }
 
 pub struct ApprovalInfo {
@@ -872,6 +917,9 @@ impl Engine {
             };
             add_message(d, chat_id, &m, &at).map(|id| (id, token))
         })?;
+        if !m.attachments.is_empty() {
+            self.chat_attach_files(&id, &m.attachments);
+        }
         if !m.by_agent {
             self.agents_around.emit(Event::Pending(token));
         }
@@ -879,6 +927,26 @@ impl Engine {
         self.me_doc_do(|d| chat_of(d, chat_id))
             .and_then(|c| c.messages.into_iter().find(|x| x["id"] == json!(id)))
             .ok_or_else(|| "No such chat".to_string())
+    }
+
+    /// Validate the displayed turn and retire it under the same lock used for incoming replies.
+    pub(super) fn chat_cancel(&self, chat_id: &str, message_id: &str) -> bool {
+        let Some(chat) = self.me_doc_do(|d| {
+            let chat = chat_of(d, chat_id)?;
+            let last = chat.messages.last()?;
+            if chat.ended_at.is_some() || last["id"] != message_id || last["byAgent"] == true || !state_of(&chat).contains_key("waiting") {
+                return None;
+            }
+            set_message_field(d, chat_id, message_id, "cancelled", json!(true)).ok()?;
+            unpick_chat(d, chat_id).ok()?;
+            self.runner_cancel_chat(&chat.agent, chat_id);
+            Some(chat)
+        }) else {
+            return false;
+        };
+        self.chat_expire_in(&[chat]);
+        self.chat_changed();
+        true
     }
 
     /// Archive chat: it ends (a waiting message leaves the agent's queue) and leaves the list; an empty one just goes.
@@ -935,6 +1003,7 @@ impl Engine {
                     chat_id: c.id,
                     last_at: person.unwrap_or_default(),
                     delivered_at: c.picked_at,
+                    web_search: c.messages.iter().rev().find(|m| m["byAgent"] != true).is_some_and(|m| m["webSearch"] == true),
                 })
             })
             .collect()
@@ -1024,7 +1093,7 @@ impl Engine {
     // --- Pictures: `comment_file` rows whose comment is the message ---
 
     /// An agent chat message takes its pictures, each with its description.
-    pub fn chat_attach_files(&self, message_id: &str, files: &[(String, Option<String>)]) {
+    fn chat_attach_files(&self, message_id: &str, files: &[(String, Option<String>)]) {
         let db = self.db.lock().expect("db");
         for (id, alt) in files {
             let alt = alt.as_deref().map(|a| slice16(crate::native::text::js_trim(a), 200)).filter(|a| !a.is_empty());

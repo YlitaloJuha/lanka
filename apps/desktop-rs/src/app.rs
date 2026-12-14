@@ -597,7 +597,7 @@ fn create_window(app: &AppHandle, shell: &Arc<Shell>, visible: bool) -> tauri::R
                 use tauri::window::{Effect, EffectState};
                 b.transparent(true)
                     .effects(WindowEffectsConfig {
-                        effects: vec![Effect::UnderWindowBackground],
+                        effects: vec![Effect::Sidebar],
                         state: Some(EffectState::FollowsWindowActiveState),
                         radius: None,
                         color: None,
@@ -605,7 +605,7 @@ fn create_window(app: &AppHandle, shell: &Arc<Shell>, visible: bool) -> tauri::R
                     })
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(12.0, 18.0))
+                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 22.0))
             }
             #[cfg(not(target_os = "macos"))]
             b

@@ -5,6 +5,9 @@ import { EditorView, WidgetType } from '@codemirror/view';
 import type { CalloutKind, EvaluatedRow, InlineMathResult } from '@lanka/core';
 import { CALLOUT_LABELS } from '@lanka/core';
 
+import { copyText } from '../ui/CopyButton.tsx';
+import { announce } from '../ui/announce.ts';
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** Lucide's icons (ISC), as the formatted note draws them. */
@@ -95,6 +98,35 @@ export function pictureUrl(url: string, assetUrl?: (path: string) => string): st
   if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('//')) return undefined;
   if (u.startsWith('/') || u.startsWith('#')) return u;
   return assetUrl ? assetUrl(u.replace(/^\.\//, '')) : u;
+}
+
+export class ColourWidget extends WidgetType {
+  readonly hex: string;
+  constructor(hex: string) {
+    super();
+    this.hex = hex;
+  }
+  eq(other: ColourWidget) {
+    return this.hex === other.hex;
+  }
+  toDOM() {
+    const button = el('button', 'cm-lk-swatch nodrag nopan');
+    button.type = 'button';
+    button.title = `Copy ${this.hex}`;
+    button.setAttribute('aria-label', button.title);
+    button.style.backgroundColor = this.hex;
+    button.onmousedown = (e) => e.preventDefault();
+    button.onclick = async (e) => {
+      e.stopPropagation();
+      const ok = await copyText(this.hex);
+      announce(ok ? `Copied ${this.hex}` : 'Select the colour code to copy it.');
+      if (ok) {
+        button.classList.add('is-copied');
+        setTimeout(() => button.classList.remove('is-copied'), 1200);
+      }
+    };
+    return button;
+  }
 }
 
 export class ImageWidget extends WidgetType {

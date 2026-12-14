@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 interface AppBridge {
   isApp?: boolean;
   frost?: 'mac' | 'win';
+  setTheme?(theme: 'light' | 'dark' | null): void;
   showMe?(): void;
   update?: { state(): Promise<AppUpdate>; on(listener: (state: AppUpdate) => void): void; restart(): void };
 }
@@ -19,6 +20,12 @@ export const APP_DOWNLOAD = 'https://github.com/YlitaloJuha/lanka/releases/lates
 const bridge = () => (window as { lankaApp?: AppBridge }).lankaApp;
 
 export const isApp = () => !!bridge()?.isApp;
+
+// Match the native blur to the selected colours. Null restores the system appearance.
+export function setFrostTheme(theme: 'light' | 'dark' | null) {
+  const app = bridge();
+  if (app?.frost) app.setTheme?.(theme);
+}
 
 /** The app's window blurs what's behind it: the frame lets it through (styles.css `data-frost`); on a Mac its top strip holds the
  *  window buttons and moves the window. */

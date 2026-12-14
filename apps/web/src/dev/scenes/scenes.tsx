@@ -14,9 +14,11 @@ import { TRACK_NODE } from '../../editor/canvas-context.ts';
 import { FeatureBoard } from '../../projects/FeatureViews.tsx';
 import { MilestoneCards } from '../../projects/Milestones.tsx';
 import { ProjectGit } from '../../projects/ProjectGit.tsx';
-import { AgentChat } from '../../agents/AgentChat.tsx';
+import { AgentsWindow } from '../../agents/AgentsWindow.tsx';
+import { setFrontChat } from '../../agents/front-chat.ts';
+import { AssistantPanel } from '../../shell/AssistantPanel.tsx';
 import type { PeerState } from '../../presence.ts';
-import { AGENTS, BEA, CANVASES, CHAT, FLOW, ITEMS, MAYA, MILESTONES, PROJECT, REPO_SUMMARY, SNOOZE, SPEC, day, noteIds } from './demo.ts';
+import { BEA, CANVASES, CHAT, FLOW, ITEMS, MAYA, MILESTONES, PROJECT, REPO_SUMMARY, SNOOZE, SPEC, day, noteIds } from './demo.ts';
 import { STAGE } from './stage.ts';
 import { seedDoc } from './fake-api.ts';
 
@@ -25,8 +27,8 @@ const later = async () => {};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The app around a scene: the signed-in person (Maya) on the team's project, its right panel open at `tab`, `panelWidth` wide. */
-function Demo({ page = 'canvas', tab, panelWidth, children }: { page?: 'canvas' | 'project'; tab?: string; panelWidth?: number; children: ReactNode }) {
-  useState(() => localStorage.setItem('lanka.frame', JSON.stringify({ panel: !!tab, tab: tab ?? 'tasks', assistant: false, size: { panel: panelWidth } })));
+function Demo({ page = 'canvas', tab, panelWidth, assistant = false, children }: { assistant?: boolean; page?: 'canvas' | 'project'; tab?: string; panelWidth?: number; children: ReactNode }) {
+  useState(() => localStorage.setItem('lanka.frame', JSON.stringify({ panel: !!tab, tab: tab ?? 'tasks', assistant, size: { panel: panelWidth, ...(assistant ? { list: 195, assistantWidth: 750, assistant: 392 } : {}) } })));
   useEffect(() => startLibrary(MAYA), []);
   const canvas = page === 'canvas' ? { canvas: { id: CANVASES.frost.id, title: CANVASES.frost.title, role: 'editor' as const } } : {};
   return <ShellProvider ctx={{ me: MAYA, project: { id: PROJECT.id, name: PROJECT.name, role: 'owner', repo: REPO_SUMMARY }, page, ...canvas }}>{children}</ShellProvider>;
@@ -96,7 +98,7 @@ export function LiveScene() {
   return (
     <Demo tab="comments" panelWidth={428}>
       <Win x={0} y={0} w={740} h={STAGE.h}>
-        <DemoCanvas view={{ x: 40, y: 76, zoom: 1.15 }} peers={[bea]} notes={[{ name: 'spec', x: 0, y: 0, w: 470, body: `${SPEC}\n${TYPED}`, track: { state: 'in-progress', owner: ownerToken(MAYA), start: day(-6), due: day(8) } }]} />
+        <DemoCanvas view={{ x: 82, y: 88, zoom: 1.1 }} peers={[bea]} notes={[{ name: 'spec', x: 0, y: 0, w: 470, body: `${SPEC}\n${TYPED}`, track: { state: 'in-progress', owner: ownerToken(MAYA), start: day(-6), due: day(8) } }]} />
       </Win>
       <Win x={760} y={0} w={430} h={STAGE.h}>
         <PanelSlot />
@@ -219,25 +221,22 @@ export async function showPulls() {
 // --- AI assistant ---
 
 export function AiScene() {
+  useState(() => setFrontChat(CHAT.id));
   return (
-    <Demo>
-      <Win x={0} y={0} w={560} h={STAGE.h}>
+    <Demo assistant>
+      <Win x={0} y={0} w={STAGE.w} h={STAGE.h}>
         <DemoCanvas
-          view={{ x: 20, y: 76, zoom: 0.78 }}
+          view={{ x: 76, y: 61, zoom: 0.84 }}
           notes={[
-            { name: 'flow', x: 0, y: 0, w: 640, body: `## Alert flow\n${FLOW}` },
-            { name: 'done-when', x: 70, y: 235, w: 400, title: 'Done when', body: DONE_WHEN, track: { state: 'planned', owner: ownerToken(MAYA), due: day(6) } },
+            { name: 'field', x: 0, y: 0, w: 372, title: 'Field test', body: '![cover: Weather station above the valley](/frost-valley.svg)\n\nClear #368778 · Frost #B65745' },
+            { name: 'done-when', x: 0, y: 252, w: 372, title: 'Done when', body: DONE_WHEN },
           ]}
         />
-      </Win>
-      <Win x={580} y={0} w={610} h={STAGE.h}>
-        <AgentChat chatId={CHAT.id} me={MAYA} agent={AGENTS[0]} agents={AGENTS} canvas={{ id: CANVASES.frost.id, title: CANVASES.frost.title }} onBack={noop} onCurrent={noop} onConnect={noop} onPickAgent={noop} />
+        <div style={{ position: 'absolute', inset: '0 0 0 393px' }}>
+          <AssistantPanel />
+          <AgentsWindow me={MAYA} onOpenCanvas={noop} onTokens={noop} />
+        </div>
       </Win>
     </Demo>
   );
-}
-
-export async function openProviders() {
-  document.querySelector<HTMLElement>('.chat-provider')?.click();
-  await sleep(300);
 }

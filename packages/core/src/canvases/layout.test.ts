@@ -94,7 +94,16 @@ describe('no stray notes', () => {
 
   it('holds a multi-selection as one, by the notes that stay', () => {
     const out = arrange(lay([r('a', 0, 0), r('m1', 3000, 3000), r('m2', 3300, 3000)]), { moved: ['m1', 'm2'] });
-    expect(pos(out.points)).toEqual({ m1: [200 + MAX_GAP, 100 + MAX_GAP], m2: [500 + MAX_GAP, 100 + MAX_GAP] });
+    const [a, b] = out.points;
+    expect(Math.hypot(a!.x - 200, a!.y - 100)).toBeCloseTo(MAX_GAP);
+    expect(b!.x - a!.x).toBeCloseTo(300);
+    expect(b!.y).toBe(a!.y);
+  });
+
+  it('uses the nearest real note across a sparse selection, even at a diagonal', () => {
+    const out = arrange(lay([r('a', 0, 0), r('b', 620, 660), r('c', -2000, 0)]), { moved: ['b', 'c'] });
+    expect(out.shift).toEqual({ x: -84, y: -112 });
+    expect(pos(out.points)).toEqual({ b: [536, 548], c: [-2084, -112] });
   });
 
   it('leaves a canvas’s first note free', () => {

@@ -1,4 +1,4 @@
-// The frame's own state per browser (`lanka.frame`): whether the right panel and the bottom Assistant panel show, the panel's tab, and the sizes.
+// The frame's own state per browser (`lanka.frame`): whether the right panel and the floating Assistant show, the panel's tab, and the sizes.
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -18,10 +18,10 @@ export interface Frame {
   panel: boolean;
   /** As last picked; a page without it shows its twin (`tabFor`). */
   tab: PanelTab;
-  /** The bottom Assistant panel shows. */
-  assistant: boolean;
-  /** `list`: the Assistant's chat list beside an open chat; `assistant`: the bottom panel's height. */
-  size: { sidebar: number; panel: number; list: number; assistant: number };
+  /** Keep existing open/closed preferences and remember a minimized chat. */
+  assistant: boolean | 'collapsed';
+  /** `list`: the Assistant's chat list beside an open chat; `assistant`: the floating window’s height. */
+  size: { sidebar: number; panel: number; list: number; assistant: number; assistantWidth: number };
 }
 
 const KEY = 'lanka.frame';
@@ -32,19 +32,21 @@ export const SIZES = {
   sidebar: { initial: 248, min: 200, max: 400 },
   panel: { initial: 376, min: 300, max: 640 },
   list: { initial: 232, min: 168, max: 420 },
-  assistant: { initial: 340, min: 200, max: 720 },
+  assistant: { initial: 376, min: 248, max: 960 },
+  assistantWidth: { initial: 830, min: 340, max: 1440 },
 } as const;
 
-const DEFAULT: Frame = { panel: false, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.initial, panel: SIZES.panel.initial, list: SIZES.list.initial, assistant: SIZES.assistant.initial } };
+const DEFAULT: Frame = { panel: false, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.initial, panel: SIZES.panel.initial, list: SIZES.list.initial, assistant: SIZES.assistant.initial, assistantWidth: SIZES.assistantWidth.initial } };
 
 const isTab = (t: unknown): t is PanelTab => PANEL_TABS.some((x) => x.id === t);
 const clamp = (n: unknown, s: { initial: number; min: number; max: number }) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.min(s.max, Math.max(s.min, n))) : s.initial;
-const sizesOf = (raw: { sidebar?: unknown; panel?: unknown; list?: unknown; assistant?: unknown } | undefined): Frame['size'] => ({
+const sizesOf = (raw: { sidebar?: unknown; panel?: unknown; list?: unknown; assistant?: unknown; assistantWidth?: unknown } | undefined): Frame['size'] => ({
   sidebar: clamp(raw?.sidebar, SIZES.sidebar),
   panel: clamp(raw?.panel, SIZES.panel),
   list: clamp(raw?.list, SIZES.list),
   assistant: clamp(raw?.assistant, SIZES.assistant),
+  assistantWidth: clamp(raw?.assistantWidth, SIZES.assistantWidth),
 });
 
 const TWINS: Partial<Record<PanelTab, PanelTab>> = { details: 'tasks', tasks: 'details', history: 'changes', changes: 'history' };
@@ -67,7 +69,13 @@ function fromOldLayout(raw: string): Frame {
 export function readFrame(): Frame {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Frame> | null;
-    if (saved) return { ...(saved.collapsed === true ? { collapsed: true } : {}), panel: !!saved.panel, tab: isTab(saved.tab) ? saved.tab : DEFAULT.tab, assistant: !!saved.assistant, size: sizesOf(saved.size) };
+    if (saved) return {
+      ...(saved.collapsed === true ? { collapsed: true } : {}),
+      panel: !!saved.panel,
+      tab: isTab(saved.tab) ? saved.tab : DEFAULT.tab,
+      assistant: saved.assistant === 'collapsed' ? 'collapsed' : saved.assistant === true,
+      size: sizesOf(saved.size),
+    };
   } catch {
     // a damaged entry: start over
   }

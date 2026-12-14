@@ -695,6 +695,37 @@ const engineeringReview = (name: string): SectionCanvas => ({
   ],
 });
 
+/** Also used by the example library. A real, editable exercise, never assigned to the person trying it. */
+export const welcomeCanvas = (name: string): SectionCanvas => ({
+  title: name,
+  rows: [[
+    {
+      title: 'Field notes',
+      accent: '368778',
+      columns: [[
+        { title: name, w: 340, body: lines(`# ${name}`, 'Can we warn growers before the first frost? Click any note to edit it. Drag the header to move it.') },
+        { title: 'First light', w: 340, body: lines('![cover: Weather station above the valley](/frost-valley.svg)', '', 'The forecast drops below freezing at 05:00. Send a warning three hours earlier.', '', 'Try **Show image inline** in the note tools, then **Use image as cover**.') },
+      ]],
+    },
+    {
+      title: 'Prepare a field test',
+      accent: '3b82f6',
+      columns: [[
+        { title: 'Before sunrise', w: 340, body: lines('Tick a box to update the bar above.', '', '- [x] Pair the station', '- [ ] Check the 02:00 alert', '- [ ] Test snooze until 06:00') },
+        { title: 'Alert colours', w: 340, body: lines('Clear #368778 · Watch #ECA94B · Frost #B65745', '', 'Click a swatch to copy its hex code. Change the digits to try a new colour.') },
+      ]],
+    },
+    {
+      title: 'Review the flow',
+      accent: '895ac8',
+      columns: [[
+        { title: 'Frost alert', w: 340, body: lines(fence + 'mermaid', 'flowchart LR', 'A[Forecast] --> B[Alert]', fence, '', 'Click a shape to change its label. Where should snooze go?') },
+        { title: 'Ask the Assistant', w: 340, body: lines('Connect Claude Code or Codex CLI in the Lanka menu. Open **Assistant** and try this prompt.', '', '> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.', '', 'Drag the chat by its title to compare the answer with your notes.') },
+      ]],
+    },
+  ]],
+});
+
 /** The built-in templates, in the order New canvas offers them. */
 export const CANVAS_TEMPLATES: readonly CanvasTemplate[] = [
   { id: 'feature-spec', title: 'Feature spec', description: 'The problem, a tracked flow, its interface, acceptance checks and the plan.', sections: featureSpec },
@@ -703,6 +734,7 @@ export const CANVAS_TEMPLATES: readonly CanvasTemplate[] = [
   { id: 'decision-record', title: 'Decision record', description: 'One decision: its forces, the options as proposals to vote on, and the outcome.', sections: decisionRecord },
   { id: 'release-plan', title: 'Release plan', description: 'Dated milestones, the work as tracked notes, and the release-day checklist.', sections: releasePlan },
   { id: 'incident-review', title: 'Incident review', description: 'A blameless look back: what happened when, why, and tracked actions.', sections: incidentReview },
+  { id: 'welcome', title: 'Welcome to Lanka', description: 'Try a cover, a checklist, a palette and an Assistant review on a sample field test.', sections: welcomeCanvas },
 ];
 
 /** A built-in template's notes, frames and bodies (by note id) for a canvas called `name`. */

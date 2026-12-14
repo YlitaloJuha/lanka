@@ -67,7 +67,9 @@ impl Engine {
     /// `askApproval`: the agent asks its person in their chat to allow a step. The approval's id and state.
     pub fn agent_ask_approval(&self, c: &Caller, tool_name: &str, input: &Value) -> R<Value> {
         let agent = agent_of(c)?;
-        let chat = self.chat_open(&agent.token_id, &agent.name, false);
+        let chat = self
+            .runner_chat(&agent.token_id)
+            .unwrap_or_else(|| self.chat_open(&agent.token_id, &agent.name, false));
         let (tool, detail) = approval_words(tool_name, input);
         let made = self.chat_ask_approval(&chat, &tool, &detail).map_err(ApiErr::bad)?;
         self.notify_send(
@@ -153,7 +155,12 @@ impl Engine {
 
     fn chat_request(&self, c: &Caller, base: &str, chat: &str, at: &str, listed: &std::collections::HashMap<String, String>) -> Option<Value> {
         let info = self.chat_info(chat)?;
-        let rows = self.chat_messages(chat);
+        let mut rows = self.chat_messages(chat);
+        if rows.last().is_some_and(|m| m["cancelled"] == true) {
+            return None;
+        }
+        let request = super::chats::request_id(chat, &rows);
+        rows.retain(|m| m["cancelled"] != true);
         let by_agent = |m: &Value| m["byAgent"] == json!(true);
         let person: Vec<&Value> = rows.iter().filter(|m| !by_agent(m)).collect();
         let newest = person.last()?;
@@ -181,7 +188,7 @@ impl Engine {
                 p["width"] = f["width"].clone();
                 p["height"] = f["height"].clone();
                 p["bytes"] = f["bytes"].clone();
-                p["url"] = json!(format!("{base}/api/v1/requests/{}/pictures/{}", encode(chat), encode(fid)));
+                p["url"] = json!(format!("{base}/api/v1/requests/{}/pictures/{}", encode(&request), encode(fid)));
                 pictures.push((mid.to_string(), p));
             }
         }
@@ -260,9 +267,12 @@ impl Engine {
                 o
             })
             .collect();
-        let mut r = json!({ "id": chat, "kind": "chat", "from": from, "message": newest["text"] });
+        let mut r = json!({ "id": request, "kind": "chat", "from": from, "message": newest["text"] });
         if newest["plan"] == json!(true) {
             r["planFirst"] = json!(true);
+        }
+        if newest["webSearch"] == true {
+            r["webSearch"] = json!(true);
         }
         r["chat"] = json!(chat_rows);
         if let Some(cv) = canvas {
@@ -276,8 +286,9 @@ impl Engine {
     }
 
     /// `reply` in a chat: the agent's answer, with the choices it offers; its person is told.
-    pub(super) fn agent_chat_reply(&self, c: &Caller, chat: &str, text: &str, choices: &[String]) -> R<Option<Value>> {
+    pub(super) fn agent_chat_reply(&self, c: &Caller, request: &str, text: &str, choices: &[String], pictures: &[Value]) -> R<Option<Value>> {
         let agent = agent_of(c)?;
+        let chat = super::chats::request_chat(request);
         let Some(info) = self.chat_info(chat) else { return Ok(None) };
         if info.token_id != agent.token_id {
             return Err(ApiErr::not_found("No such request"));
@@ -287,13 +298,24 @@ impl Engine {
         }
         let m = NewMessage {
             by_agent: true,
+            reply_to: Some(request.to_string()),
             text: text.to_string(),
             options: clean_options(choices),
+            attachments: self.save_reply_pictures(chat, &agent.token_id, pictures)?,
             ..Default::default()
         };
-        let row = self.chat_add(chat, &m).map_err(ApiErr::bad)?;
+        let row = self.chat_add(chat, &m).map_err(|err| {
+            self.discard_reply_pictures(chat, &m.attachments);
+            ApiErr::bad(err)
+        })?;
         self.notify_send(&[self.person_id()], "chat", json!({ "by": info.agent_name, "chatId": chat }));
-        Ok(Some(to_message(&row, &|_| None, None)))
+        let mid = row["id"].as_str().expect("message id");
+        let files = if m.attachments.is_empty() {
+            None
+        } else {
+            self.chat_files_for(&[mid.to_string()]).remove(mid)
+        };
+        Ok(Some(to_message(&row, &|_| None, files.as_ref())))
     }
 }
 
@@ -301,15 +323,12 @@ impl Engine {
     /// `askPictureFile`: where a picture of an ask or a chat is kept: its canvas and file id.
     pub(super) fn agent_picture_target(&self, c: &Caller, request: &str, pid: &str) -> R<(String, String)> {
         let agent = agent_of(c)?;
-        if let Some(info) = self.chat_info(request) {
+        let chat = super::chats::request_chat(request);
+        if let Some(info) = self.chat_info(chat) {
             if info.token_id != agent.token_id {
                 return Err(ApiErr::not_found("No such request"));
             }
-            let ids: Vec<String> = self
-                .chat_messages(request)
-                .iter()
-                .filter_map(|m| m["id"].as_str().map(str::to_string))
-                .collect();
+            let ids: Vec<String> = self.chat_messages(chat).iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
             let has = self.chat_files_for(&ids).values().flatten().any(|f| f["id"] == pid);
             let canvas: Option<String> = has
                 .then(|| {

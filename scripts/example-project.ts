@@ -10,6 +10,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { decodeManifest, encodeManifest, FORMAT_VERSION, isoNow, newId, sanitizeFolderName, type CanvasManifest } from '../packages/core/src/canvases/format.ts';
 import { encodeProjectFile, PROJECT_FILE, projectFolderName } from '../packages/core/src/canvases/project-file.ts';
+import { welcomeCanvas } from '../packages/core/src/canvases/canvas-templates.ts';
 import { layoutSections, type SectionCanvas, type SectionReuse } from '../packages/core/src/canvases/sections.ts';
 
 type Canvas = SectionCanvas;
@@ -22,6 +23,7 @@ const lines = (...l: string[]) => l.join('\n');
 const TOUR: Canvas = {
   title: 'Lanka · Tour',
   rows: [
+    ...welcomeCanvas('Welcome to Lanka').rows,
     [
       {
         title: 'Start here',
@@ -58,7 +60,7 @@ const TOUR: Canvas = {
                 '- Choose **Read** or press F on a selected note. Step through notes with the arrows. **Exit reading** or Esc returns to the canvas.',
                 '- ⌘F finds text on this canvas; ⌘K goes to any canvas, project or note.',
                 '- ⌘. opens the panel: the canvas’s Tasks, Changes and Comments, or a selected note’s Details.',
-                '- ⌘J opens the Assistant.',
+                '- ⌘J opens a floating Assistant. Drag its title, or resize it from the top or right.',
                 '- ? shows every shortcut and the note syntax, and Take the tour.',
               ),
             },
@@ -136,7 +138,8 @@ const TOUR: Canvas = {
               body: lines(
                 '## AI',
                 '- Lanka menu → **Connect AI…**: Claude Code or Codex CLI, on your own subscription. No API keys.',
-                '- The **Assistant** (⌘J): chat with your agent. It sees the canvas you are on and follows you to the next one.',
+                '- Switch sessions in the list beside your chat. Choose the provider and model below your message.',
+                '- Ask for a table, a flowchart or a sequence diagram right in the conversation.',
                 '- Right-click words → **Ask the Assistant**: explain, challenge, turn into a flowchart or tasks.',
                 '- For Codex CLI, start a listening session in a terminal. Keep it open for replies in Lanka.',
                 "- Lanka's Claude Code plugin: `/lanka:listen` answers your chats, `/lanka:spec` keeps specs current while you code, `/lanka:bring` brings a repo's docs and specs in.",
@@ -845,6 +848,13 @@ for (const c of [TOUR, ARCHITECTURE, MATH]) {
   };
   const { manifest, bodies } = build(c, now, reuse);
   await mkdir(path.join(dir, 'text'), { recursive: true });
+  if (c === TOUR) {
+    await mkdir(path.join(dir, 'files'), { recursive: true });
+    const asset = 'lanka-frost-valley.svg';
+    const target = path.join(dir, 'files', asset);
+    if (!existsSync(target)) await writeFile(target, await readFile(new URL('../apps/web/public/frost-valley.svg', import.meta.url)));
+    for (const entry of bodies) entry[1] = entry[1].replace('](/frost-valley.svg)', `](files/${asset})`);
+  }
   for (const [rel, body] of bodies) await writeFile(path.join(dir, rel), body + '\n');
   const kept = new Set(manifest.blocks.map((b) => b.id));
   for (const b of old?.manifest.blocks ?? []) {

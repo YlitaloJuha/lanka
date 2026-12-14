@@ -100,6 +100,53 @@ pub async fn get(State(e): Shared, Path(id): Path<String>) -> Response<Body> {
     .await
 }
 
+/// Wake the same agent for pending work without resending the message or its attachments.
+pub async fn retry(
+    State(e): Shared,
+    Path(id): Path<String>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    req: Request,
+) -> Response<Body> {
+    if !super::claude::allowed(peer, req.headers()) {
+        return super::claude::not_here();
+    }
+    blocking(move || {
+        let Some(info) = e.chat_info(&id) else { return error(404, "No such chat") };
+        let token = &info.token_id;
+        if !e
+            .chat_pending(token)
+            .iter()
+            .any(|p| p.chat_id == id && p.delivered_at.as_ref().is_none_or(|at| at < &p.last_at))
+        {
+            return error(409, "This message has already been picked up.");
+        }
+        if !e.runner_ready(token) || e.agent_listening(token) || e.runner_running(token) {
+            return error(409, "Check the agent’s status before retrying.");
+        }
+        e.runner_poke(token);
+        no_content()
+    })
+    .await
+}
+
+pub async fn cancel(State(e): Shared, Path(id): Path<String>, req: Request) -> Response<Body> {
+    if !param_ok(&id) {
+        return error(400, "Invalid chat id");
+    }
+    let b = match body_of(req, &S::Obj(vec![("messageId", id_schema())], &["messageId"])).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    blocking(move || {
+        if e.chat_cancel(&id, b["messageId"].as_str().unwrap_or("")) {
+            no_content()
+        } else {
+            error(409, "This message is no longer waiting for a reply.")
+        }
+    })
+    .await
+}
+
 pub async fn archive(State(e): Shared, Path(id): Path<String>) -> Response<Body> {
     if !param_ok(&id) {
         return error(400, "params/id must NOT have more than 80 characters");
@@ -158,6 +205,7 @@ fn message_schema() -> S {
                 S::Arr(4, Box::new(S::Obj(vec![("id", id_schema()), ("alt", S::Str(0, 200))], &["id"]))),
             ),
             ("plan", S::Bool),
+            ("webSearch", S::Bool),
         ],
         &["text"],
     )
@@ -222,8 +270,9 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
         text,
         canvas_id: canvas.clone(),
         area: if canvas.is_some() { focus } else { None },
-        attached: !sent.is_empty(),
+        attachments: sent,
         plan: b["plan"] == json!(true),
+        web_search: b["webSearch"] == json!(true),
         ..Default::default()
     };
     let row = match e.chat_add(chat_id, &new) {
@@ -231,9 +280,6 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
         Err(m) => return error(400, m),
     };
     let mid = row["id"].as_str().unwrap_or("").to_string();
-    if !sent.is_empty() {
-        e.chat_attach_files(&mid, &sent);
-    }
     let titles = e.canvas_titles();
     let files = e.chat_files_for(std::slice::from_ref(&mid));
     reply(201, &to_message(&row, &|c| titles.get(c).cloned(), files.get(&mid)))
@@ -248,4 +294,6 @@ pub fn routes(router: axum::Router<Arc<Engine>>) -> axum::Router<Arc<Engine>> {
         .route("/api/agent-chats/{id}/unarchive", post(unarchive))
         .route("/api/agent-chats/{id}/approvals/{aid}", post(approve))
         .route("/api/agent-chats/{id}/messages", post(write))
+        .route("/api/agent-chats/{id}/retry", post(retry))
+        .route("/api/agent-chats/{id}/cancel", post(cancel))
 }

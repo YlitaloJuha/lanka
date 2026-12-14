@@ -198,7 +198,9 @@ export const api = {
   /** The ongoing chat with an agent (made when there is none); `fresh`: New chat. */
   openAgentChat: (tokenId: string, fresh?: boolean) => request<{ id: string }>('POST', '/api/agent-chats', { tokenId, ...(fresh ? { fresh } : {}) }),
   agentChat: (id: string) => request<AgentChat>('GET', `/api/agent-chats/${encodeURIComponent(id)}`),
-  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; plan?: boolean }) =>
+  retryAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/retry`, {}),
+  cancelAgentChat: (id: string, messageId: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/cancel`, { messageId }),
+  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; plan?: boolean; webSearch?: boolean }) =>
     request<AgentChatMessage>('POST', `/api/agent-chats/${encodeURIComponent(id)}/messages`, body),
   archiveAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/archive`),
   unarchiveAgentChat: (id: string) => request<{ current: boolean }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/unarchive`),

@@ -38,7 +38,10 @@ export function navigate(path: string, { still = false } = {}) {
   if (location.pathname + location.search === path) return;
   const to = path.split('?')[0]!;
   const newPage = !still && to !== location.pathname && !inSettings(to) && !inSettings(location.pathname);
-  history.pushState(null, '', path);
+  // Keep the Mac arrows on Lanka pages, even across a reload and with a startup page behind them.
+  const titlebar = document.documentElement.hasAttribute('data-titlebar');
+  if (titlebar) history.replaceState({ ...history.state, lankaForward: true }, '');
+  history.pushState(titlebar ? { lankaBack: true } : null, '', path);
   const draw = () => {
     inNavigate = true;
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -62,14 +65,20 @@ export function setQueryParam(name: string, value: string | undefined) {
   const url = new URL(location.href);
   if (value === undefined) url.searchParams.delete(name);
   else url.searchParams.set(name, value);
-  history.replaceState(null, '', url.pathname + url.search);
+  history.replaceState(history.state, '', url.pathname + url.search);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
 /** Swaps the address without a history entry (an old address that moved). */
 export function replacePath(path: string) {
-  history.replaceState(null, '', path);
+  history.replaceState(history.state, '', path);
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+export function useHistoryButtons() {
+  const back = useSyncExternalStore(subscribe, () => !!history.state?.lankaBack);
+  const forward = useSyncExternalStore(subscribe, () => !!history.state?.lankaForward);
+  return { back, forward };
 }
 
 export function usePathname(): string {
