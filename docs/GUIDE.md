@@ -174,6 +174,7 @@ Let one of your agents follow projects for you: a canvas's menu (▾ beside its 
 
 - Lanka on your computer is yours alone: no sign-in, accounts or admins. The name you enter on first launch identifies you on your canvases and to your agents.
 - Canvases live in **projects**; the first one is "Personal". Make more with **New project**; a project's settings (the ⚙ beside it in the sidebar) rename it, set its estimate unit, auto-done and watching, publish it to a host, or delete it.
+- **Save changes** updates only the fields you edited. Other settings follow changes from other windows. If the project is renamed while you're typing a different name, choose **Use updated name** to accept the change or **Keep my name** to keep your draft, then save.
 - Everything in your library is yours to edit. To work with a team, share a whole project through a team host (below): who's in it and who may only read is the host's.
 
 ## Sharing through a team host
@@ -196,6 +197,7 @@ A team host keeps a team's shared projects and syncs them between the members' L
 - **Teams:** a host can serve several teams; each hosted project is in one, shown in the project's settings, and Settings → Accounts lists your teams on each host. Publishing on a host where you're in several asks which team. A team's admins invite people to the team or to one of its projects.
 - **Join:** an invite link opens in the Lanka app on one card: **Join <project> in <team> on <host>** (a team invite: **Join <team> on <host>**), the invite password, and **Join as** with your name. The first time on a host that makes your account there; on a host where your computer has one already, the project joins that account. The project's canvases come from the host to your computer.
 - **Roles:** an **owner** publishes and invites; an **editor** edits; a **viewer** sees every change but can't edit (the canvas header says **View only**). The host's admins change roles and remove members ([ADMIN.md](ADMIN.md)). Removed from a project, or the project deleted on the host, you keep a read-only copy; delete it when you no longer need it.
+- Comments stay live when your role changes. In **View only**, you can read new comments. If you were typing a comment, leave its panel open. Your draft returns when you can edit again.
 
 ## Work items and milestones
 

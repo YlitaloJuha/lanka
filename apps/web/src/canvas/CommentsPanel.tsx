@@ -1,6 +1,6 @@
 // Comments tab of the canvas panel: threads per note, replies, resolve, @mentions.
 
-import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Check, Clock3, LocateFixed, Pencil, RotateCcw, ScanSearch, Trash2, X } from 'lucide-react';
 import type * as Y from 'yjs';
 import { capQuote, locateQuote, mentionedIds, nodeDisplayTitle, nodePages, nodesMap, type AppUser, type CanvasArea, type Comment, type CommentThread, type DocFile, type NoteQuote, type Person } from '@lanka/core';
@@ -126,29 +126,33 @@ export function CommentsPanel({ canvasId, doc, threads, focusNode, thread, selec
         )}
       </div>
       {target && (
-        <div className="cm-new">
-          <span className="cm-new-label">Comment on “{title(target)}”</span>
-          {quoted && <ThreadQuote quote={quoted} pages={pagesOf(target)} draft onRemove={() => quoteDraft.clear(canvasId)} />}
-          <Composer
-            key={target}
-            canvasId={canvasId}
-            keep={`comment:${canvasId}:${target}`}
-            inThread={0}
-            people={people}
-            placeholder={quoted ? 'Comment on these words… @ to mention' : 'Write a comment… @ to mention'}
-            submitLabel="Comment"
-            focusKey={thread ? undefined : focusKey}
-            send={async (text, files) => {
-              writeComment(canvasId, { nodeId: target, text, ...(files.length ? { files } : {}), ...(quoted ? { quote: quoted } : {}) });
-              markStep('comment');
-              if (quoted) quoteDraft.clear(canvasId);
-            }}
-          />
-        </div>
+        <Activity mode={readOnly ? 'hidden' : 'visible'}>
+          <div className="cm-new">
+            <span className="cm-new-label">Comment on “{title(target)}”</span>
+            {quoted && <ThreadQuote quote={quoted} pages={pagesOf(target)} draft onRemove={() => quoteDraft.clear(canvasId)} />}
+            <Composer
+              key={target}
+              canvasId={canvasId}
+              keep={`comment:${canvasId}:${target}`}
+              inThread={0}
+              people={people}
+              placeholder={quoted ? 'Comment on these words… @ to mention' : 'Write a comment… @ to mention'}
+              submitLabel="Comment"
+              focusKey={thread ? undefined : focusKey}
+              send={async (text, files) => {
+                writeComment(canvasId, { nodeId: target, text, ...(files.length ? { files } : {}), ...(quoted ? { quote: quoted } : {}) });
+                markStep('comment');
+                if (quoted) quoteDraft.clear(canvasId);
+              }}
+            />
+          </div>
+        </Activity>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {byNote.size === 0 && (
-        <p className="lk-panel-empty">{show === 'open' ? (only ? 'No open comments on this note.' : 'No open comments. Select a note to comment on it.') : 'Nothing resolved yet.'}</p>
+        <p className="lk-panel-empty">
+          {show === 'resolved' ? 'Nothing resolved yet.' : only ? 'No open comments on this note.' : readOnly ? 'No open comments.' : 'No open comments. Select a note to comment on it.'}
+        </p>
       )}
       {[...byNote].map(([nodeId, list]) => (
         <Fragment key={nodeId}>
@@ -252,7 +256,6 @@ function Thread({
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState<string>();
   const root = thread.comments[0]!;
-  const canResolve = !readOnly || root.authorId === me.id;
   const pictures = threadPictures(thread.comments, thread.ask ? root.authorId : undefined);
 
   const remove = (c: Comment) => {
@@ -316,7 +319,7 @@ function Thread({
                 </>
               )}
             </span>
-            {!c.deleted && (c.authorId === me.id || canManage) && (
+            {!readOnly && !c.deleted && (c.authorId === me.id || canManage) && (
               <span className="cm-actions">
                 {c.authorId === me.id && (
                   <button className="icon" title="Edit" onClick={() => setEditing(c.id)}>
@@ -329,21 +332,24 @@ function Thread({
               </span>
             )}
           </header>
+          {!c.deleted && editing === c.id && (
+            <Activity mode={readOnly ? 'hidden' : 'visible'}>
+              <MentionInput
+                people={people}
+                placeholder="Edit comment"
+                initial={c.text}
+                submitLabel="Save"
+                onCancel={() => setEditing(undefined)}
+                onSubmit={async (text) => {
+                  await run(async () => editCommentText(canvasId, thread.id, c.id, text));
+                  setEditing(undefined);
+                }}
+              />
+            </Activity>
+          )}
           {c.deleted ? (
             <div className="cm-text is-deleted">Deleted</div>
-          ) : editing === c.id ? (
-            <MentionInput
-              people={people}
-              placeholder="Edit comment"
-              initial={c.text}
-              submitLabel="Save"
-              onCancel={() => setEditing(undefined)}
-              onSubmit={async (text) => {
-                await run(async () => editCommentText(canvasId, thread.id, c.id, text));
-                setEditing(undefined);
-              }}
-            />
-          ) : c.text ? (
+          ) : editing === c.id && !readOnly ? null : c.text ? (
             c.agent ? <AgentText text={c.text} /> : <CommentText text={c.text} />
           ) : !c.files?.length ? (
             <div className="cm-text is-deleted">Attachment removed</div>
@@ -352,36 +358,37 @@ function Thread({
             canvasId={canvasId}
             all={pictures}
             commentId={c.id}
-            canRemove={(p) => p.authorId === me.id || !!canManage}
+            canRemove={(p) => !readOnly && (p.authorId === me.id || !!canManage)}
             onRemoved={reload}
             {...(!c.deleted ? { files: c.files } : {})}
           />
         </div>
       ))}
       {thread.resolvedAt && <p className="cm-resolved">Resolved by {thread.resolvedBy} · {relativeTime(thread.resolvedAt)}</p>}
-      {replying ? (
-        <Composer
-          canvasId={canvasId}
-          keep={`reply:${thread.id}`}
-          inThread={thread.comments.reduce((n, c) => n + (c.deleted ? 0 : (c.files?.length ?? 0)), 0)}
-          people={people}
-          placeholder="Reply… @ to mention"
-          submitLabel="Reply"
-          focusKey={target}
-          onCancel={() => setReplying(false)}
-          send={async (text, files) => {
-            writeComment(canvasId, { threadId: thread.id, text, ...(files.length ? { files } : {}) });
-            markStep('comment');
-            setReplying(false);
-          }}
-        />
-      ) : (
+      {replying && (
+        <Activity mode={readOnly ? 'hidden' : 'visible'}>
+          <Composer
+            canvasId={canvasId}
+            keep={`reply:${thread.id}`}
+            inThread={thread.comments.reduce((n, c) => n + (c.deleted ? 0 : (c.files?.length ?? 0)), 0)}
+            people={people}
+            placeholder="Reply… @ to mention"
+            submitLabel="Reply"
+            focusKey={target}
+            onCancel={() => setReplying(false)}
+            send={async (text, files) => {
+              writeComment(canvasId, { threadId: thread.id, text, ...(files.length ? { files } : {}) });
+              markStep('comment');
+              setReplying(false);
+            }}
+          />
+        </Activity>
+      )}
+      {(!replying || readOnly) && (
         <footer>
-          <button className="btn small" onClick={() => setReplying(true)}>
-            Reply
-          </button>
+          {!readOnly && <button className="btn small" onClick={() => setReplying(true)}>Reply</button>}
           {thread.comments.some((c) => c.authorId === me.id || (!c.deleted && mentionedIds(c.text).includes(me.id))) && <FollowButton threadId={thread.id} />}
-          {canResolve && (
+          {!readOnly && (
             <button data-intent="complete" className="btn small" onClick={() => void run(async () => setResolved(canvasId, thread.id, !thread.resolvedAt))}>
               {thread.resolvedAt ? (
                 <>
