@@ -23,9 +23,11 @@ async function quiet(page: Page) {
 async function firstStart(page: Page, url: string, who: { name: string }) {
   await page.goto(url);
   await page.getByLabel('What should Lanka call you?').fill(who.name);
+  await page.getByRole('button', { name: 'Trackpad', exact: true }).click();
   await page.getByRole('button', { name: 'Start' }).click();
   const prompt = page.getByRole('dialog', { name: 'New canvas' });
   await prompt.getByLabel('Title').fill('E2E Start');
+  expect(await page.evaluate(() => localStorage.getItem('lanka.wheel'))).toBe('pan');
   await prompt.getByRole('button', { name: 'Create canvas' }).click();
   await expect(page.getByRole('banner').getByRole('textbox')).toHaveValue('E2E Start');
   await quiet(page);

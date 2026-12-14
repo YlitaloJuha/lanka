@@ -2,9 +2,9 @@
 // views, and Deleted at the very bottom.
 
 import type { ReactNode } from 'react';
-import { Bell, Bot, ListTodo, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Bot, ListTodo, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
 import type { ProjectInfo } from '@lanka/core';
-import { navigate, usePathname } from '../router.ts';
+import { navigate, useHistoryButtons, usePathname } from '../router.ts';
 import { ResizeHandle } from '../ui/ResizeHandle.tsx';
 import { usePopover } from '../ui/usePopover.ts';
 import { MarkAllRead, NotificationsList, type Notifications } from '../notifications/Bell.tsx';
@@ -27,6 +27,16 @@ export interface NavProps extends MenuActions {
   onDeleted(): void;
 }
 
+function HistoryButtons() {
+  const { back, forward } = useHistoryButtons();
+  return (
+    <div className="nav-history">
+      <button className="icon" title="Go back" disabled={!back} onClick={() => history.back()}><ArrowLeft size={15} aria-hidden /></button>
+      <button className="icon" title="Go forward" disabled={!forward} onClick={() => history.forward()}><ArrowRight size={15} aria-hidden /></button>
+    </div>
+  );
+}
+
 export function Nav(p: NavProps) {
   const shell = useShell();
   const path = usePathname();
@@ -35,17 +45,19 @@ export function Nav(p: NavProps) {
   const touring = typeof useOnboarding()?.tour === 'object';
   const rail = !touring && shell.frame.collapsed;
   const toggle = rail ? 'Expand sidebar' : 'Collapse sidebar';
+  const titlebar = document.documentElement.hasAttribute('data-titlebar');
   const SidebarIcon = rail ? PanelLeftOpen : PanelLeftClose;
   return (
     <div className={`shell-side shell-left${rail ? ' is-rail' : ''}`} style={rail ? undefined : { width: shell.frame.size.sidebar }}>
       <div className="nav" role="navigation" aria-label="Sidebar">
-        <div className="nav-top">
-          <AppMenu {...p} />
+        <div className={titlebar ? 'nav-top mac-bar' : 'nav-top'}>
+          {!titlebar && <AppMenu {...p} />}
           {!touring && (
             <button type="button" className="icon" title={toggle} aria-label={toggle} aria-expanded={!rail} onClick={shell.toggleSidebar}>
               <SidebarIcon size={16} aria-hidden />
             </button>
           )}
+          {titlebar && <><AppMenu {...p} /><HistoryButtons /></>}
           <Inbox notes={p.notes} projects={p.projects} />
         </div>
         <div className="nav-rows">

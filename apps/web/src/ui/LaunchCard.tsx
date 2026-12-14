@@ -3,12 +3,12 @@
 import type { ReactNode } from 'react';
 import { Logo } from './Logo.tsx';
 
-export function LaunchCard({ title, help, level = 1, children }: { title: ReactNode; help?: ReactNode; level?: 1 | 2; children?: ReactNode }) {
+export function LaunchCard({ title, help, mark, level = 1, children }: { title: ReactNode; help?: ReactNode; mark?: ReactNode; level?: 1 | 2; children?: ReactNode }) {
   const H = level === 1 ? 'h1' : 'h2';
   return (
     <div className="launch-card">
       <header className="launch-head">
-        <Logo size={36} />
+        {mark ?? <Logo size={36} />}
         <H>{title}</H>
         {help && <p>{help}</p>}
       </header>

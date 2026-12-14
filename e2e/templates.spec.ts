@@ -111,3 +111,19 @@ test('Duplicate copies a canvas; offered as a template, New canvas starts from i
   await expect(made.getByRole('radio', { name: /^Feature spec/ })).toBeVisible();
   await expect(made.getByRole('radio', { name: /^Copy of E2E Original/ })).toHaveCount(0);
 });
+
+test('the optional welcome canvas teaches visual Markdown with a local cover', async ({ browser }) => {
+  const page = await pageAs(browser, 'ann');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New canvas in Personal' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New canvas' });
+  await dialog.locator('[data-template="welcome"]').click();
+  await dialog.getByLabel('Title').fill('E2E First light');
+  await dialog.getByLabel('Title').press('Enter');
+  const cover = page.locator('.lk-note-cover');
+  await expect(cover).toBeVisible();
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('progressbar', { name: 'Checklist' })).toHaveAttribute('aria-valuenow', '33');
+  await expect(page.locator('.cm-lk-swatch')).toHaveCount(3);
+  await expect(page.locator('.mermaid svg').first()).toBeVisible();
+});

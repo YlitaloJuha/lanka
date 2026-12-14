@@ -102,6 +102,8 @@ pub struct Wait {
 /// What the agents' stores keep in memory.
 pub struct Around {
     events: broadcast::Sender<Event>,
+    /// Bridge sessions that read this engine's guide or received a refresh cue after a restart.
+    guided: Mutex<std::collections::HashSet<(String, String)>>,
     /// Watch waits per token.
     pub watch_waits: Mutex<HashMap<String, Wait>>,
     /// Ring polls per token.
@@ -119,6 +121,7 @@ impl Default for Around {
     fn default() -> Around {
         Around {
             events: broadcast::channel(256).0,
+            guided: Mutex::default(),
             watch_waits: Mutex::default(),
             ring_seen: Mutex::default(),
             runner: Default::default(),

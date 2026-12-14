@@ -86,8 +86,7 @@ test('T6 a canvas held in its own project nests there, also when a holder elsewh
   // Canvas ids are random: a holder in the other project whose id sorts before the one in this project
   let other: { id: string; note: string } | undefined;
   for (let i = 0; i < 40 && !other; i++) {
-    const res = await request.post('/api/v1/canvases', { headers: auth, data: { title: `T6 elsewhere ${i}`, projectId: project, visibility: 'project' } });
-    const id = ((await res.json()) as { id: string }).id;
+    const id = await apiCanvas(request, auth, `T6 elsewhere ${i}`, 'project', project);
     if (id < same.id) other = { id, note: await apiNote(request, auth, id, 'x\n\n```mermaid\nflowchart LR\n  a[Pay] --> b[Ship]\n```\n') };
   }
   test.skip(!other, 'no canvas id sorted first');

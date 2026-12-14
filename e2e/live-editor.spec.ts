@@ -166,3 +166,26 @@ test('words selected in the editor get a comment with their quote, marked in the
   await expect(comments.locator('.cm-thread').filter({ hasText: 'Why not gRPC?' }).locator('.cm-quote')).toHaveText('JSON over HTTP');
   await expect.poll(() => marked('.cm-lk-quoted[data-thread]')).toBe('JSON over HTTP');
 });
+
+test('a cover, copyable swatches and progress derived from the Markdown survive edits', async ({ page, context }) => {
+  const source = '![cover: Trail](/icon-192.png)\n\nPine #34835B and `#123456`.\n\n- [x] Map\n- [ ] Walk\n\n```md\n- [ ] Example\n```';
+  const { textOf, note } = await noteOf(page, 'Trail', source);
+  const cover = note.getByRole('img', { name: 'Trail', exact: true });
+  await expect(cover).toBeVisible();
+  // Compare both widths in one frame, in note units, even while the canvas eases to its initial zoom.
+  await expect.poll(() => cover.evaluate((img) => img.clientWidth - img.parentElement!.clientWidth)).toBe(0);
+  const progress = note.getByRole('progressbar', { name: 'Checklist' });
+  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await expect(note.locator('.cm-lk-swatch')).toHaveCount(1);
+  if (context.browser()?.browserType().name() === 'chromium') {
+    await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+    await note.getByRole('button', { name: 'Copy #34835B' }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('#34835B');
+  }
+  expect(await textOf()).toBe(source);
+  await note.locator('.lk-node-title').click();
+  await page.keyboard.press('Enter');
+  await editor(page).locator('.cm-lk-taskmark').last().click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect.poll(textOf).toBe(source.replace('[ ] Walk', '[x] Walk'));
+});

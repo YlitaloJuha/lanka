@@ -120,11 +120,12 @@ fn fonts() -> Arc<resvg::usvg::fontdb::Database> {
 }
 
 fn svg_to_png(b: &[u8]) -> Option<Vec<u8>> {
-    let opts = resvg::usvg::Options {
-        fontdb: fonts(),
+    let font = resvg::usvg::FontdbResolver::new(fonts);
+    let resolvers = resvg::usvg::Resolvers {
+        font: &font,
         ..Default::default()
     };
-    let tree = resvg::usvg::Tree::from_data(b, &opts).ok()?;
+    let tree = resvg::usvg::Tree::from_data(b, &Default::default(), &resolvers).ok()?;
     let size = tree.size().to_int_size();
     if u64::from(size.width()) * u64::from(size.height()) > MAX_PIXELS {
         return None;

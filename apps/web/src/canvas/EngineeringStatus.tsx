@@ -124,12 +124,18 @@ function StatusPin({ node, tasks, checks, trace, review }: {
 }) {
   const [picked, setPicked] = useState<string>();
   const width = node.measured?.width ?? 0;
-  const x = node.position.x + width, y = node.position.y + (node.measured?.height ?? 0);
-  const zoom = useViewportStore((s) => {
+  const x = node.position.x + width;
+  const bottom = node.position.y + (node.measured?.height ?? 0);
+  // A cover or checklist can push the bottom below the viewport. Keep the action on the visible edge.
+  const zoom = useViewportStore((s) => s.transform[2]);
+  const edge = useViewportStore((s) => {
     const [left, top, z] = s.transform;
-    return left + x * z > 0 && left + x * z <= s.width && top + y * z >= 0 && top + y * z < s.height ? z : 0;
+    if (left + x * z <= 0 || left + x * z > s.width || top + bottom * z < 0) return;
+    if (top + bottom * z <= s.height - 22) return 'bottom';
+    if (top + node.position.y * z >= 22 && top + node.position.y * z < s.height) return 'top';
   });
-  if (!zoom || !width || node.dragging) return null;
+  if (!edge || !zoom || !width || node.dragging) return null;
+  const y = edge === 'top' ? node.position.y : bottom;
   const index = Math.max(0, tasks?.findIndex((t) => t.item.key === picked) ?? 0);
   const task = tasks?.[index];
   const look = task && stateLook(task.item);
@@ -143,7 +149,7 @@ function StatusPin({ node, tasks, checks, trace, review }: {
   const done = checks ? checks.total > 0 && checks.total === checks.checked : look === 'done';
   const tone = stale || task?.blocked || look === 'late' ? 'waiting' : done ? 'complete' : 'active';
   return (
-    <div className={`lk-blocker-pin lk-status-pin is-${tone} nodrag nopan`} style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom}) translate(calc(-100% - 5px), -25%)` }}>
+    <div className={`lk-blocker-pin lk-status-pin is-${tone} nodrag nopan`} style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom}) translate(calc(-100% - 5px), ${edge === 'top' ? '-80%' : '-20%'})` }}>
       <button title={label} aria-label={label} style={{ maxWidth: Math.max(32, space) }} onClick={() => {
         if (checks) review(node.id);
         else if (task) trace(node.id, task.item.key, task.item.label);

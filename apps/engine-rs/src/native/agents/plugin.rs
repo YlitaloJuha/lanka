@@ -230,6 +230,14 @@ pub fn build_plugin(origin: &str, app: Option<&AppExe>) -> Built {
     Built { version, files, marketplace }
 }
 
+fn plugin_matches(built: &Built, folder: &Path) -> bool {
+    std::fs::read_to_string(folder.join(".claude-plugin/marketplace.json")).is_ok_and(|s| s == pretty(&built.marketplace))
+        && built
+            .files
+            .iter()
+            .all(|(name, body)| std::fs::read_to_string(folder.join(PLUGIN_NAME).join(name)).is_ok_and(|s| &s == body))
+}
+
 /// The plugin folder and its marketplace file; `source` is relative, so the folder can move.
 fn write_built(built: &Built, folder: &Path) -> std::io::Result<()> {
     let root = folder.join(PLUGIN_NAME);
@@ -380,6 +388,12 @@ pub fn run_claude(file: &Path, args: &[&str], input: Option<&str>) -> Ran {
     }
 }
 
+fn update_installed(claude: &Path, plugin: &str) -> bool {
+    run_claude(claude, &["plugin", "marketplace", "update", PLUGIN_NAME], None).code == 0 && run_claude(claude, &["plugin", "update", plugin], None).code == 0
+}
+
+const INSTALLED: &str = ".lanka-installed-version";
+
 /// The plugin in place: moved from another Lanka (one at a time), updated, or new.
 fn put_plugin(claude: &Path, config_dir: &Path, here: &Path, add: &dyn Fn() -> i32) -> Result<String, String> {
     let plugin = format!("{PLUGIN_NAME}@{PLUGIN_NAME}");
@@ -400,9 +414,11 @@ fn put_plugin(claude: &Path, config_dir: &Path, here: &Path, add: &dyn Fn() -> i
         return Ok(format!("Moved Lanka’s plugin here from {from}"));
     }
     if there {
-        run_claude(claude, &["plugin", "marketplace", "update", PLUGIN_NAME], None);
-        run_claude(claude, &["plugin", "update", &plugin], None);
-        return Ok(UPDATED.into());
+        return if update_installed(claude, &plugin) {
+            Ok(UPDATED.into())
+        } else {
+            Err("Claude Code couldn’t update Lanka’s plugin. Try again.".into())
+        };
     }
     if add() != 0 {
         return Err(failed());
@@ -453,6 +469,7 @@ impl Engine {
             })
             .map_err(fail)?,
         ];
+        let _ = std::fs::write(folder.join(INSTALLED), &built.version);
         let mut made = false;
         if in_use && done[0] == UPDATED {
             done.push("Kept its token: a Claude Code session is using it".into());
@@ -495,32 +512,45 @@ impl Engine {
     /// After Lanka updates: the plugin folder Connect wrote, rewritten when Lanka's plugin changed, and Claude Code's copy updated when it comes from here.
     pub fn refresh_local_plugin(&self) -> &'static str {
         let folder = self.claude_folder();
-        let Some(had) = std::fs::read_to_string(folder.join(".claude-plugin/marketplace.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .and_then(|v| v["plugins"][0]["version"].as_str().map(str::to_string))
-        else {
+        if !folder.is_dir() {
             return "none";
-        };
+        }
         let built = build_plugin(&self.claude_origin(), self.claude_app().as_ref());
-        if had == built.version {
-            return "current";
-        }
-        if write_built(&built, &folder).is_err() {
-            return "none";
-        }
-        let config_dir = self.claude_config_dir();
-        let Some(claude) = self.claude_find().filter(|_| claude_elsewhere(&config_dir, &folder).is_none()) else {
-            return "written";
-        };
-        let plugin = format!("{PLUGIN_NAME}@{PLUGIN_NAME}");
-        if !run_claude(&claude, &["plugin", "list"], None).stdout.contains(&plugin) {
-            return "written";
-        }
-        run_claude(&claude, &["plugin", "marketplace", "update", PLUGIN_NAME], None);
-        run_claude(&claude, &["plugin", "update", &plugin], None);
-        "updated"
+        refresh_plugin(&folder, &built, &self.claude_config_dir(), || self.claude_find())
     }
+}
+
+fn refresh_plugin(folder: &Path, built: &Built, config_dir: &Path, find: impl FnOnce() -> Option<PathBuf>) -> &'static str {
+    let installed = folder.join(INSTALLED);
+    if !plugin_matches(built, folder) {
+        // The folder and the CLI's installed copy are separate. A failed update must retry on the next launch.
+        if std::fs::write(&installed, "").is_err() || write_built(built, folder).is_err() {
+            return "pending";
+        }
+    } else if std::fs::read_to_string(&installed).is_ok_and(|v| v == built.version) {
+        return "current";
+    }
+    let plugin = format!("{PLUGIN_NAME}@{PLUGIN_NAME}");
+    let Some(settings) = std::fs::read_to_string(config_dir.join("settings.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+    else {
+        return "pending";
+    };
+    if settings["enabledPlugins"][&plugin] == false || claude_elsewhere(config_dir, folder).is_some() {
+        return "written";
+    }
+    let Some(claude) = find() else {
+        return "pending";
+    };
+    let list = run_claude(&claude, &["plugin", "list"], None);
+    if list.code != 0 || !list.stdout.contains(&plugin) || !update_installed(&claude, &plugin) {
+        return "pending";
+    }
+    if std::fs::write(installed, &built.version).is_err() {
+        return "pending";
+    }
+    "updated"
 }
 
 #[cfg(test)]
@@ -543,6 +573,49 @@ mod tests {
         .collect();
         let e = Engine::open(&crate::config::engine_config(&env), &env).expect("engine");
         assert_eq!(e.claude_origin(), "http://127.0.0.1:3456");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn upgrade_retries_failed_installs_and_respects_disabled_plugins() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let folder = d.path().join("marketplace");
+        let settings = d.path().join("settings.json");
+        let bin = d.path().join("fake-cli");
+        let built = build_plugin("https://lanka.lan", None);
+        write_built(&built, &folder).unwrap();
+        std::fs::write(&settings, r#"{"enabledPlugins":{"lanka@lanka":false}}"#).unwrap();
+        let no_cli = || panic!("must not run the CLI");
+        assert_eq!(refresh_plugin(&folder, &built, d.path(), no_cli), "written");
+        std::fs::write(&settings, r#"{"enabledPlugins":{"lanka@lanka":true}}"#).unwrap();
+        let fake = |exit| {
+            std::fs::write(&bin, format!("#!/bin/sh\ncase \"$*\" in\n'plugin list') echo lanka@lanka;;\n'plugin marketplace update lanka') exit 0;;\n'plugin update lanka@lanka') exit {exit};;\n*) exit 7;;\nesac\n")).unwrap();
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o700)).unwrap();
+            refresh_plugin(&folder, &built, d.path(), || Some(bin.clone()))
+        };
+        assert_eq!(fake(1), "pending");
+        assert!(!folder.join(INSTALLED).exists());
+        assert_eq!(fake(0), "updated");
+        assert_eq!(refresh_plugin(&folder, &built, d.path(), no_cli), "current");
+        std::fs::write(folder.join(PLUGIN_NAME).join("skills/canvases/SKILL.md"), "stale").unwrap();
+        assert_eq!(fake(1), "pending");
+        assert!(plugin_matches(&built, &folder));
+        assert_eq!(fake(0), "updated");
+    }
+
+    #[test]
+    fn upgrade_repairs_old_instructions_even_with_a_current_marketplace() {
+        let d = tempfile::tempdir().unwrap();
+        let built = build_plugin("https://lanka.lan", None);
+        write_built(&built, d.path()).unwrap();
+        let path = d.path().join(PLUGIN_NAME).join("skills/canvases/SKILL.md");
+        assert!(plugin_matches(&built, d.path()));
+        std::fs::write(&path, "obsolete instructions").unwrap();
+        assert!(!plugin_matches(&built, d.path()));
+        write_built(&built, d.path()).unwrap();
+        assert!(plugin_matches(&built, d.path()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), built.files["skills/canvases/SKILL.md"]);
     }
 
     #[test]

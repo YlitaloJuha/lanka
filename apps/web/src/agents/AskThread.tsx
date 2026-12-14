@@ -3,7 +3,7 @@
 // the canvas's Comments show.
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BellRing, Bot, Check, Clock3, Hourglass, RotateCcw, ScanSearch } from 'lucide-react';
+import { BellRing, Bot, Check, Hourglass, RotateCcw, ScanSearch } from 'lucide-react';
 import type { AgentAttention, ApiToken, AppUser, CanvasArea, MyAsk } from '@lanka/core';
 import { setResolved, writeComment } from '../data/project.ts';
 import { PaneHead } from './PaneHead.tsx';
@@ -11,7 +11,7 @@ import { AgentText, CommentText } from '../markdown/CommentText.tsx';
 import { formatClock, formatDateTime, formatTime, relativeTime } from '../ui/dates.ts';
 import { firstLine } from './AskList.tsx';
 import { askState } from './useAsks.ts';
-import { useConnecting } from './connecting.ts';
+import { TROUBLE, useConnecting } from './connecting.ts';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
 import { describe, FocusTools } from './AskComposer.tsx';
@@ -19,6 +19,7 @@ import { PictureButtons, PictureChips, usePictureDraft } from './PictureDraft.ts
 import { PictureRow, threadPictures } from './Pictures.tsx';
 import { LIMITS } from '@lanka/core';
 import { Throbber } from '../ui/Throbber.tsx';
+import { ReplyProgress } from './ReplyProgress.tsx';
 
 const covers = (t: MyAsk) => {
   if (!t.ask.area && !t.nodeId) return 'the whole canvas';
@@ -28,12 +29,6 @@ const covers = (t: MyAsk) => {
 
 /** The newest focus in the thread: a follow-up's own, else the ask's. */
 const lastArea = (t: MyAsk): CanvasArea | undefined => t.comments.findLast((c) => c.area)?.area ?? t.ask.area;
-
-const TROUBLE = {
-  'no-monitor': { short: "Monitor didn't start", fix: "Claude Code didn't start Lanka's ring there: background (--bg) sessions and some company settings and providers don't run plugin monitors. Run /lanka:listen in a Claude Code window you keep open." },
-  headless: { short: "Claude Code didn't answer", fix: 'Lanka ran Claude Code for you and it left your message untouched. Check it works in a terminal, or press Connect again in Connect Claude Code.' },
-  'no-tools': { short: 'Not picking up asks', fix: "Claude Code hears the asks but doesn't fetch them; in that session, run /mcp reconnect all." },
-} as const;
 
 /** What an agent on its usage limit says about the message waiting for it. */
 export const limitWords = (name: string, a: AgentAttention) => `${name} hit its usage limit${a.resetsAt ? `, until ${formatTime(a.resetsAt)}` : ''}. Your message stays here.`;
@@ -227,11 +222,7 @@ export function AskThread({ ask: t, me, agent, reload, onBack, onOpenCanvas, onS
             );
           })}
           <p className="chat-system ask-state" aria-live="polite">
-            {state === 'waiting' && (
-              <>
-                <Clock3 size={13} /> Waiting for {t.ask.agentName} to pick it up
-              </>
-            )}
+            {state === 'waiting' && (agent?.trouble ? <span><b>{TROUBLE[agent.trouble].short}.</b> {TROUBLE[agent.trouble].fix}</span> : <ReplyProgress />)}
             {state === 'working' &&
               (agent?.attention?.kind === 'usage_limit' ? (
                 <>
@@ -246,9 +237,7 @@ export function AskThread({ ask: t, me, agent, reload, onBack, onOpenCanvas, onS
                   <Throbber /> {t.ask.agentName} is compacting its conversation
                 </>
               ) : (
-                <>
-                  <Throbber /> {t.ask.agentName} is working on it
-                </>
+                <ReplyProgress picked />
               ))}
             {state === 'resolved' && `Resolved by ${t.resolvedBy} · ${relativeTime(t.resolvedAt!)}`}
           </p>

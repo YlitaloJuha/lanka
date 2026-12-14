@@ -11,6 +11,7 @@
 //   node scripts/desktop-rs.ts test [--no-bundle] [playwright args]
 //       the web app, the engine, an `--features e2e` build, then e2e/desktop-rs.
 
+import { buildDmg } from './mac-dmg.ts';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
@@ -70,8 +71,18 @@ if (command === 'stage') {
   const updater = { bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.LANKA_UPDATER_PUBKEY ?? '', endpoints: [] } } };
   const dev = process.env.LANKA_DEV_BUILD === '1';
   const devConfig = { productName: 'Lanka Dev', identifier: 'io.github.ylitalojuha.lanka.dev', plugins: { 'deep-link': { desktop: { schemes: ['lanka-dev'] } } } };
-  const configs = ['tauri.bundle.conf.json', ...(signing && !dev ? [JSON.stringify(updater)] : []), ...(dev ? [JSON.stringify(devConfig)] : [])];
-  run(path.join(root, 'node_modules/.bin/tauri'), ['build', ...configs.flatMap((c) => ['--config', c]), ...(debug ? ['--debug'] : []), ...extra], desktop);
+  // Have Tauri sign the whole local bundle, including the sidecar, before it creates any updater archive.
+  const localMac = process.platform === 'darwin' && !process.env.APPLE_CERTIFICATE && !process.env.APPLE_SIGNING_IDENTITY;
+  const configs = ['tauri.bundle.conf.json', ...(localMac ? [JSON.stringify({ bundle: { macOS: { signingIdentity: '-' } } })] : []), ...(signing && !dev ? [JSON.stringify(updater)] : []), ...(dev ? [JSON.stringify(devConfig)] : [])];
+  // Explicit bundle selections stay with Tauri (including the updater's app-only test).
+  const installer = process.platform === 'darwin' && !extra.some((arg) => /^(-b|--bundles|--no-bundle)(=|$)/.test(arg));
+  run(path.join(root, 'node_modules/.bin/tauri'), ['build', ...configs.flatMap((c) => ['--config', c]), ...(debug ? ['--debug'] : []), ...(installer ? ['--bundles', 'app'] : []), ...extra], desktop);
+  if (installer) {
+    const at = extra.findIndex((a) => a === '--target' || a === '-t');
+    const target = at >= 0 ? extra[at + 1] : extra.find((a) => a.startsWith('--target='))?.slice(9);
+    const bundle = path.join(root, 'target', target ?? '', debug ? 'debug' : 'release', 'bundle', 'macos');
+    await buildDmg(path.join(bundle, dev ? 'Lanka Dev.app' : 'Lanka.app'), (target ?? hostTriple()).split('-')[0]!);
+  }
 } else if (command === 'test') {
   if (!flag('--no-bundle')) {
     run('pnpm', ['--filter', '@lanka/web', 'build'], root, { NODE_ENV: 'production' });

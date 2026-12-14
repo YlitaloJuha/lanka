@@ -118,6 +118,32 @@ test('pictures go with a chat message, show in the chat, and reach only the agen
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await expect(chat.getByRole('button', { name: /^Open picture \d of 2/ })).toHaveCount(2);
 
+  // A failed attachment leaves the request open. Drawings and images arrive with a single reply.
+  const reply = `/api/v1/requests/${requests[0]!.id}/reply`;
+  const picture = { name: 'totals.png', alt: 'Totals in blue', base64: png(50, 50, 220).toString('base64') };
+  const other = await ownAgent(page, 'Other picture agent');
+  expect((await request.post(reply, { headers: other.auth, data: { text: 'Not my chat', pictures: [picture] } })).status()).toBe(404);
+  const linked = { svg: '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.org/picture.png"/></svg>' };
+  expect((await request.post(reply, { headers: auth, data: { text: 'Linked', pictures: [linked] } })).status()).toBe(415);
+  const bad = await request.post(reply, { headers: auth, data: { text: 'Bad picture', pictures: [picture, { base64: 'ZGF0YQ==' }] } });
+  expect(bad.status()).toBe(415);
+  const drawing = { name: 'chart.svg', alt: 'Rising totals', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><path d="M0 50L100 0V50Z" fill="teal"/></svg>' };
+  const answer = await request.post(reply, { headers: auth, data: { text: 'Here are both views.', pictures: [picture, drawing] } });
+  expect(answer.status()).toBe(201);
+  const { files } = (await answer.json()) as { files: { id: string }[] };
+  expect(files).toHaveLength(2);
+  const path = `/api/v1/requests/${requests[0]!.id}/pictures/${files[0]!.id}`;
+  expect((await request.get(path, { headers: other.auth })).status()).toBe(404);
+  expect((await request.get(path, { headers: auth })).headers()['content-type']).toBe('image/webp');
+  await expect(chat.getByText('Bad picture')).toHaveCount(0);
+  await expect(chat.getByText('Here are both views.')).toBeVisible();
+  const chart = chat.getByRole('button', { name: /Open picture \d of 4: Rising totals/ });
+  await expect(chart.locator('img')).toHaveJSProperty('naturalWidth', 100);
+  await expect(chat.getByRole('button', { name: /Open picture \d of 4: Totals in blue/ }).locator('img')).toHaveJSProperty('naturalWidth', 64);
+  await chart.click();
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Download' })).toHaveAttribute('download', 'chart.webp');
+  await page.keyboard.press('Escape');
+
   // Private to the chat: the canvas's Comments hold nothing of it
   const canvasId = new URL(page.url()).pathname.split('/').pop()!;
   const threads = await page.evaluate(async (canvasId) => ((await (await fetch(`/api/canvases/${canvasId}/comments`)).json()) as { threads: unknown[] }).threads.length, canvasId);
@@ -127,4 +153,6 @@ test('pictures go with a chat message, show in the chat, and reach only the agen
   await picker.setInputFiles([10, 60, 110, 160, 210].map((v, i) => ({ name: `p${i}.png`, mimeType: 'image/png', buffer: png(v, v, v) })));
   await expect(chat.getByRole('alert')).toContainText('At most 4 pictures per message');
   await expect(chips.getByRole('listitem')).toHaveCount(4);
+  // The next browser has its own read markers. Leave no new answers in its inbox.
+  expect((await page.request.post(`/api/agent-chats/${requests[0]!.id}/archive`)).status()).toBe(204);
 });

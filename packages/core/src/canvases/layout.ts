@@ -56,7 +56,7 @@ export interface Arranged {
   frames: LayoutFrame[];
   /** The frame the moved notes are in after the move. */
   joined?: string;
-  /** The reach that held the move back (`MAX_GAP` around the nearest other note or frame), and how far it held it. */
+  /** The reach that held the move back (`MAX_GAP` around the nearest other note), and how far it held it. */
   held?: Box;
   shift?: { x: number; y: number };
 }
@@ -69,19 +69,24 @@ export const frameRoom = (box: Box): Box => ({ ...box, y: box.y - FRAME_LABEL_RO
 /** Where a note may lie and still be within `gap` of `near`. */
 export const reachOf = (near: Box, gap = MAX_GAP): Box => ({ x: near.x - gap, y: near.y - gap, w: near.w + 2 * gap, h: near.h + 2 * gap });
 
-/** How far `box` must move to be within `gap` of one of `others` (nothing when it is, or when there are none), and the reach it meets. */
-export function withinReach(box: Box, others: readonly Box[], gap = MAX_GAP): { x: number; y: number; held?: Box } {
+/** The shortest translation to bring a moving note within the gap of a stationary one.
+ * Measure actual edges, including around corners. Empty space in a selection or frame is not an anchor. */
+export function withinReach(box: Box | readonly Box[], others: readonly Box[], gap = MAX_GAP): { x: number; y: number; held?: Box } {
   const into = (at: number, size: number, lo: number, span: number) => (at + size < lo ? lo - at - size : at > lo + span ? lo + span - at : 0);
-  let best: { x: number; y: number; held: Box; d: number } | undefined;
-  for (const o of others) {
-    const reach = reachOf(o, gap);
-    const x = into(box.x, box.w, reach.x, reach.w);
-    const y = into(box.y, box.h, reach.y, reach.h);
-    if (!x && !y) return { x: 0, y: 0 };
-    const d = Math.hypot(x, y);
-    if (!best || d < best.d) best = { x, y, held: reach, d };
+  let best: { x: number; y: number; near: Box; d: number } | undefined;
+  const moving: readonly Box[] = 'x' in box ? [box] : box;
+  for (const b of moving) {
+    for (const o of others) {
+      const x = into(b.x, b.w, o.x, o.w);
+      const y = into(b.y, b.h, o.y, o.h);
+      const d = Math.hypot(x, y);
+      if (d <= gap) return { x: 0, y: 0 };
+      if (!best || d < best.d) best = { x, y, near: o, d };
+    }
   }
-  return best ? { x: best.x, y: best.y, held: best.held } : { x: 0, y: 0 };
+  if (!best) return { x: 0, y: 0 };
+  const scale = (best.d - gap) / best.d;
+  return { x: best.x * scale, y: best.y * scale, held: reachOf(best.near, gap) };
 }
 
 /** Each frame's box from the notes in it. */
@@ -243,15 +248,12 @@ export function arrange(layout: Layout, change: LayoutChange = {}): Arranged {
   const loose = [...moved].filter((id) => !inWhole.has(id));
   const out: Arranged = { points: [], frames: [] };
 
-  // Within reach: the moved notes as one, by the notes and frames that stay
-  if (moved.size) {
-    const box = boundingBox([...moved].map((id) => at.get(id)!))!;
-    const stay = [...at.values()].filter((r) => !moved.has(r.id));
-    const stayFrames = layout.frames.flatMap((f) => {
-      const b = whole.has(f.id) ? undefined : groupFrame(present(f).filter((m) => !moved.has(m)).map((m) => at.get(m)!));
-      return b ? [b] : [];
-    });
-    const shift = withinReach(box, [...stay, ...stayFrames]);
+  // Keep the selection together, relative to the closest pair of notes across its boundary.
+  if (moved.size && moved.size < at.size) {
+    const moving: Box[] = [];
+    const stay: Box[] = [];
+    for (const r of at.values()) (moved.has(r.id) ? moving : stay).push(r);
+    const shift = withinReach(moving, stay);
     if (shift.held) {
       for (const id of moved) {
         const n = at.get(id)!;

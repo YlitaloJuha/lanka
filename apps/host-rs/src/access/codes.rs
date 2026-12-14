@@ -31,7 +31,7 @@ pub fn normal_code(typed: &str) -> String {
 
 fn derive(code: &str, salt: &[u8]) -> Vec<u8> {
     // Node's scrypt with N = 2^15, r = 8, p = 1, 32 bytes
-    let params = scrypt::Params::new(15, 8, 1, 32).expect("scrypt params");
+    let params = scrypt::Params::new(15, 8, 1).expect("scrypt params");
     let mut out = vec![0u8; 32];
     scrypt::scrypt(normal_code(code).as_bytes(), salt, &params, &mut out).expect("scrypt");
     out

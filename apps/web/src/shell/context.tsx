@@ -25,9 +25,10 @@ export interface ShellApi {
   togglePanel(focus?: boolean): void;
   /** The panel is open at this tab. */
   showing(tab: PanelTab): boolean;
-  /** The bottom Assistant panel; `focus` moves focus into it. */
+  /** The floating Assistant; `focus` moves focus into it. */
   assistantOpen: boolean;
   openAssistant(focus?: boolean): void;
+  collapseAssistant(): void;
   closeAssistant(): void;
   toggleAssistant(focus?: boolean): void;
   /** New answers, for the sidebar row. */
@@ -87,7 +88,8 @@ const focusPanel = (tries = 2) =>
 const focusAssistant = (tries = 2) =>
   setTimeout(() => {
     const body = document.querySelector<HTMLElement>('[data-panel="assistant"]');
-    const first = body?.querySelector<HTMLElement>('[data-autofocus], textarea, .assistant-body :is(input:not([type=hidden]), button, a[href], [tabindex]:not([tabindex="-1"]))');
+    const composer = body?.querySelector<HTMLElement>('[data-autofocus], textarea:not(:disabled)');
+    const first = composer?.getClientRects().length ? composer : body?.querySelector<HTMLElement>('.assistant-body :is(input:not([type=hidden]), button, a[href], [tabindex]:not([tabindex="-1"]))');
     if (!first && tries > 0) return void focusAssistant(tries - 1);
     (first ?? body)?.focus({ preventScroll: true });
   }, tries === 2 ? 0 : 60);
@@ -141,14 +143,15 @@ export function ShellProvider({ ctx, children }: { ctx: ShellContext; children: 
     },
     [panelOpen, openPanel, closePanel],
   );
-  const assistantOpen = frame.assistant;
+  const assistantOpen = frame.assistant === true;
   const openAssistant = useCallback(
     (focus = false) => {
-      update((f) => (f.assistant ? f : { ...f, assistant: true }));
+      update((f) => (f.assistant === true ? f : { ...f, assistant: true }));
       if (focus) focusAssistant();
     },
     [update],
   );
+  const collapseAssistant = useCallback(() => update((f) => (f.assistant === true ? { ...f, assistant: 'collapsed' } : f)), [update]);
   const closeAssistant = useCallback(() => update((f) => (f.assistant ? { ...f, assistant: false } : f)), [update]);
   const toggleAssistant = useCallback(
     (focus = false) => {
@@ -187,6 +190,7 @@ export function ShellProvider({ ctx, children }: { ctx: ShellContext; children: 
       showing,
       assistantOpen,
       openAssistant,
+      collapseAssistant,
       closeAssistant,
       toggleAssistant,
       assistantBadge,
@@ -205,7 +209,7 @@ export function ShellProvider({ ctx, children }: { ctx: ShellContext; children: 
       setInbox,
       offer,
     }),
-    [ctx, frame, update, tabs, tab, panelOpen, leaving, openPanel, closePanel, togglePanel, showing, assistantOpen, openAssistant, closeAssistant, toggleAssistant, assistantBadge, setSize, slots, slotRef, badges, setBadge, hints, setHint, palette, inbox, offer],
+    [ctx, frame, update, tabs, tab, panelOpen, leaving, openPanel, closePanel, togglePanel, showing, assistantOpen, openAssistant, collapseAssistant, closeAssistant, toggleAssistant, assistantBadge, setSize, slots, slotRef, badges, setBadge, hints, setHint, palette, inbox, offer],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
@@ -251,7 +255,7 @@ export function ShellPortal({ slot, children }: { slot: 'page' | 'chips' | 'acti
 }
 
 /**
- * The bottom Assistant panel, filled by the Assistant while this is mounted: `children` show while it is open. `badge`
+ * The floating Assistant, filled by the Assistant while this is mounted: `children` show while it is open. `badge`
  * (new answers) shows on the sidebar row either way.
  */
 export function InAssistant({ badge, children }: { badge?: Badge; children: ReactNode }) {
@@ -262,6 +266,6 @@ export function InAssistant({ badge, children }: { badge?: Badge; children: Reac
     setAssistantBadge(badge);
   }, [badgeKey, setAssistantBadge]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setAssistantBadge(undefined), [setAssistantBadge]);
-  const body = shell.assistantOpen ? shell.slot('assistant') : null;
+  const body = shell.frame.assistant ? shell.slot('assistant') : null;
   return body ? createPortal(children, body) : null;
 }

@@ -1,10 +1,11 @@
-// The composer's quiet row of controls: the model of Lanka's own runs of the connected CLI (every model it offers, its own
+// The composer's quiet row of controls: the model of Lanka's own runs of the connected CLI (suggested models, its own
 // default first, any other id typed in) and, for Claude Code, the effort (saved for each run it starts; a session you have open
 // keeps its own until /model or /effort in its window), and Plan first.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronDown, ClipboardList, Pencil } from 'lucide-react';
+import { Check, ChevronDown, ClipboardList, Globe, Pencil } from 'lucide-react';
 import { AGENT_EFFORTS, AI_MODELS, MODEL_ID, modelName, type AgentThinking, type AiCli, type AiCliId } from '@lanka/core';
+import { ProviderLogo } from './ProviderLogo.tsx';
 import { api } from '../api.ts';
 import { Detail, DetailCard } from '../ui/Detail.tsx';
 import { useMenuKeys, usePopover } from '../ui/usePopover.ts';
@@ -17,7 +18,7 @@ interface Choice {
 
 export const cliOf = (name: string | undefined): AiCliId => (/codex/i.test(name ?? '') ? 'codex' : 'claude');
 
-function Picker({ label, value, choices, onPick, up, other }: { label: string; value: string; choices: readonly Choice[]; onPick(id: string): void; up?: boolean; other?: boolean }) {
+function Picker({ label, value, choices, onPick, up, other, cli }: { cli?: AiCliId; label: string; value: string; choices: readonly Choice[]; onPick(id: string): void; up?: boolean; other?: boolean }) {
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
@@ -43,7 +44,8 @@ function Picker({ label, value, choices, onPick, up, other }: { label: string; v
     <div className="chat-pick" ref={box}>
       <Detail tip={open ? undefined : <DetailCard title={label} aside={name} sub={now?.blurb} />}>
         <button type="button" className="chat-chip" aria-haspopup="menu" aria-expanded={open} aria-label={`${label}: ${name}`} onClick={() => setOpen((o) => !o)}>
-          {chip}
+          {cli && <ProviderLogo cli={cli} size={14} />}
+          <span className="chat-choice">{chip}</span>
           <ChevronDown size={12} aria-hidden />
         </button>
       </Detail>
@@ -61,6 +63,7 @@ function Picker({ label, value, choices, onPick, up, other }: { label: string; v
                 onPick(c.id);
               }}
             >
+              {cli && <ProviderLogo cli={cli} size={16} />}
               <span className="chat-pick-words">
                 <span>{c.name}</span>
                 <small>{c.blurb}</small>
@@ -70,6 +73,7 @@ function Picker({ label, value, choices, onPick, up, other }: { label: string; v
           ))}
           {other && !choices.some((c) => c.id === value) && (
             <button type="button" role="menuitemradio" aria-checked onClick={() => setOpen(false)}>
+              {cli && <ProviderLogo cli={cli} size={16} />}
               <span className="chat-pick-words">
                 <span>{value}</span>
                 <small>Your own model id</small>
@@ -107,15 +111,29 @@ function Picker({ label, value, choices, onPick, up, other }: { label: string; v
 }
 
 /** Model (every CLI) and effort (Claude Code) for Lanka's own runs. `onChanged`: the slash command that changes an open session the same way. */
-export function RunPickers({ cli = 'claude', labelled = false, up = false, onChanged }: { cli?: AiCliId; labelled?: boolean; up?: boolean; onChanged?(command: string): void }) {
+interface RunPickerProps {
+  cli?: AiCliId;
+  labelled?: boolean;
+  up?: boolean;
+  onChanged?(command: string): void;
+}
+
+export function RunPickers(props: RunPickerProps) {
   const [thinking, setThinking] = useState<AgentThinking>();
   const [clis, setClis] = useState<AiCli[]>();
-  const [error, setError] = useState<string>();
   useEffect(() => {
     void api.claudeLocal().then((i) => setThinking(i.thinking), () => {});
     void api.aiClis().then((r) => setClis(r.clis), () => {});
   }, []);
-  if (!thinking) return null;
+  return thinking && <RunControls {...props} thinking={thinking} setThinking={setThinking} clis={clis} />;
+}
+
+export function RunControls({ cli = 'claude', labelled = false, up = false, onChanged, thinking, setThinking, clis }: RunPickerProps & {
+  thinking: AgentThinking;
+  setThinking(next: AgentThinking): void;
+  clis: AiCli[] | undefined;
+}) {
+  const [error, setError] = useState<string>();
   const save = (next: AgentThinking, command?: string) => {
     const was = thinking;
     setThinking(next);
@@ -136,11 +154,11 @@ export function RunPickers({ cli = 'claude', labelled = false, up = false, onCha
     save({ ...thinking, models: { ...rest, ...(id ? { [cli]: id } : {}) } });
   };
   const own = clis?.find((c) => c.id === cli)?.defaultModel;
-  const choices: Choice[] = [{ id: '', name: own ? `Default (${modelName(own)})` : 'Default', blurb: 'What the CLI picks itself: nothing is passed' }, ...AI_MODELS[cli]];
+  const choices: Choice[] = [{ id: '', name: own ? `Default (${modelName(own)})` : 'Default', blurb: 'Use the CLI’s own choice' }, ...AI_MODELS[cli]];
   return (
     <div className="chat-pickers">
       {labelled && <span className="muted small">Lanka’s runs use</span>}
-      <Picker label="Model" value={model} choices={choices} up={up} other onPick={chooseModel} />
+      <Picker label="Model" cli={cli} value={model} choices={choices} up={up} other onPick={chooseModel} />
       {cli === 'claude' && (
         <Picker
           label="Effort"
@@ -159,12 +177,22 @@ export function RunPickers({ cli = 'claude', labelled = false, up = false, onCha
   );
 }
 
+export function WebSearch({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
+  return (
+    <Detail tip={<DetailCard title="Web search" sub="Ask the agent to search the web and link its sources for this message.">Search queries go to the provider. Availability depends on your agent.</DetailCard>}>
+      <button type="button" className={`chat-chip ${on ? 'is-on' : ''}`} aria-label="Web search" aria-pressed={on} onClick={() => onChange(!on)}>
+        <Globe size={14} aria-hidden /><span>Web</span>
+      </button>
+    </Detail>
+  );
+}
+
 /** Plan first: the next message asks for a plan, and nothing changes before you agree. Shift-Tab in the composer too. */
 export function PlanFirst({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
   return (
     <Detail tip={<DetailCard title="Plan first" sub="The agent plans first and asks before changing anything">Shift-Tab turns it on or off</DetailCard>}>
-      <button type="button" className={`chat-chip ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
-        <ClipboardList size={13} aria-hidden /> Plan first
+      <button type="button" className={`chat-chip ${on ? 'is-on' : ''}`} aria-label="Plan first" aria-pressed={on} onClick={() => onChange(!on)}>
+        <ClipboardList size={13} aria-hidden /><span>Plan first</span>
       </button>
     </Detail>
   );

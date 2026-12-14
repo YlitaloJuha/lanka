@@ -166,7 +166,7 @@ export async function recentlyDeleted(page: Page) {
   return bin;
 }
 
-/** The Assistant, the bottom panel, opened from the sidebar, on any page. */
+/** The floating Assistant, opened from the sidebar on any page. */
 export async function openAgents(page: Page) {
   const region = page.getByRole('region', { name: 'Assistant', exact: true });
   if (!(await region.isVisible())) await page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: /^Assistant/ }).click();
@@ -247,6 +247,7 @@ export async function freshEngine(): Promise<{ url: string; stop(): Promise<void
 export async function firstStart(page: Page, name: string) {
   await page.goto('/');
   await page.getByLabel('What should Lanka call you?').fill(name);
+  await page.getByRole('button', { name: 'Trackpad', exact: true }).click();
   await page.getByRole('button', { name: 'Start' }).click();
 }
 

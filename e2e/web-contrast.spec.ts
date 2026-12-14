@@ -1,7 +1,7 @@
 // Personalize (shell/look.ts, look-colours.ts, LookDialog.tsx, CanvasPattern in Canvas.tsx), on the built app.
 // Every visible text must keep 4.5:1 (3:1 when large) on the canvas page, in the Lanka menu and in the dialog, in both themes,
 // with each surface tone (ours and your own from extreme colours) and each accent (ours and extreme ones of your own).
-// Then: Back to Lanka's look, a reload, and a theme switch while a look is on.
+// Then: Revert to defaults, a reload, and a theme switch while a look is on.
 
 import { writeFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from './test.ts';
@@ -148,7 +148,7 @@ const inlineTokens = (page: Page) =>
   });
 const computed = (page: Page, names: string[]) => page.evaluate((names) => Object.fromEntries(names.map((n) => [n, getComputedStyle(document.documentElement).getPropertyValue(n).trim()])), names);
 
-test('Back to Lanka’s look: every token, the pattern and the theme come back, and stay back after a reload', async ({ page, request }) => {
+test('Revert to defaults: every token, the pattern and the theme come back, and stay back after a reload', async ({ page, request }) => {
   const url = await seed(page, request);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.evaluate(() => {
@@ -168,10 +168,10 @@ test('Back to Lanka’s look: every token, the pattern and the theme come back, 
   await page.getByRole('button', { name: 'Lanka menu' }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
-  await dialog.getByRole('button', { name: /^Back to Lanka/ }).click();
+  await dialog.getByRole('button', { name: 'Revert to defaults' }).click();
   await expect(dialog.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Sync with OS' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByRole('radiogroup', { name: 'Surfaces' }).getByRole('radio', { name: /Cool/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(dialog.getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: /Dots/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('combobox', { name: 'Background texture' })).toHaveValue('dots');
   await expect(dialog.getByRole('radiogroup', { name: 'Accent colour' }).getByRole('radio', { name: 'Lanka blue' })).toHaveAttribute('aria-checked', 'true');
   expect(await inlineTokens(page), 'no look tokens left on <html>').toEqual({});
   expect(await computed(page, names)).toEqual(lanka);
@@ -253,8 +253,7 @@ test('each canvas pattern shows as chosen, Plain shows none, and the choice stay
     }
     await page.getByRole('button', { name: 'Lanka menu' }).click();
     await page.getByRole('menuitem', { name: /Personalize/ }).click();
-    const label = { dots: 'Dots', lines: 'Lines', graph: 'Graph paper', cross: 'Crosses', none: 'Plain' }[pattern];
-    await expect(page.getByRole('dialog', { name: 'Personalize' }).getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: label })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('dialog', { name: 'Personalize' }).getByRole('combobox', { name: 'Background texture' })).toHaveValue(pattern);
     await page.keyboard.press('Escape');
   }
   await page.evaluate(() => localStorage.removeItem('lanka.look'));

@@ -6,5 +6,5 @@
   "remote": {
     "urls": ["http://127.0.0.1:*/*"]
   },
-  "permissions": ["allow-show-me", "allow-update-state", "allow-update-restart", "allow-retry", "allow-notify", "allow-drag"]
+  "permissions": ["allow-show-me", "allow-update-state", "allow-update-restart", "allow-retry", "allow-notify", "allow-drag", "core:window:allow-set-theme"]
 }

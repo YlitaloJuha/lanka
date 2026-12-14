@@ -3,7 +3,7 @@
 
 import type { ReactNode } from 'react';
 import { Logo, Wordmark } from '../../ui/Logo.tsx';
-import { AiScene, DiagramsScene, GitScene, LiveScene, PlanScene, editSnooze, openProviders, showPulls, trackDoneWhen } from './scenes.tsx';
+import { AiScene, DiagramsScene, GitScene, LiveScene, PlanScene, editSnooze, showPulls, trackDoneWhen } from './scenes.tsx';
 import { STAGE } from './stage.ts';
 import './panel.css';
 
@@ -53,10 +53,9 @@ export const PANELS: PanelSpec[] = [
   {
     name: 'ai',
     pill: 'AI assistant',
-    title: 'Ask Codex to check the spec.',
-    line: 'Compare a diagram with the acceptance criteria. Turn a gap into a task on the same canvas.',
+    title: 'Review the plan on the canvas.',
+    line: 'Keep your notes in view. Ask Codex CLI or Claude Code to draw the missing step in the conversation.',
     scene: AiScene,
-    act: openProviders,
   },
 ];
 

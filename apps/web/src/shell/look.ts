@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { cleanLook, type LookChoices, type LookPart } from '@lanka/core';
 import { lookChange, lookLive } from '../motion.ts';
-import { ACCENTS, BLACK, LOOK_TOKENS, accentTokens, glowLayers, grainLayer, partRules, surfaceTone } from './look-colours.ts';
+import { ACCENTS, LOOK_TOKENS, accentTokens, glowLayers, grainLayer, partRules, surfaceTone } from './look-colours.ts';
 
 export type Look = Omit<LookChoices, 'theme'>;
 
@@ -39,9 +39,7 @@ function applyParts(css: string) {
 export function applyLook(look: Look = readLook()) {
   const root = document.documentElement;
   for (const k of LOOK_TOKENS) root.style.removeProperty(k);
-  // The Black theme has surfaces of its own
-  const black = !!root.dataset.black;
-  const tone = black ? BLACK : surfaceTone(look);
+  const tone = surfaceTone(look);
   const lanka = (!look.accent || look.accent === ACCENTS[0].hex) && !tone?.['--frame-bg'] && !look.glow;
   const side = root.dataset.theme === 'dark' ? 1 : 0;
   for (const [k, values] of Object.entries({ ...tone, ...(lanka ? {} : accentTokens(look.accent ?? ACCENTS[0].hex, tone, look.glow)) })) root.style.setProperty(k, values[side]);
@@ -49,7 +47,7 @@ export function applyLook(look: Look = readLook()) {
   if (look.opacity) root.style.setProperty('--look-opacity', `${look.opacity}%`);
   if (look.grain !== undefined) root.style.setProperty('--frame-grain', look.grain ? grainLayer(look.grain) : 'none');
   if (look.canvasGrain) root.style.setProperty('--canvas-grain', grainLayer(look.canvasGrain));
-  applyParts(black ? '' : partRules(look, side));
+  applyParts(partRules(look, side));
 }
 
 /** Writes this browser's copy. */

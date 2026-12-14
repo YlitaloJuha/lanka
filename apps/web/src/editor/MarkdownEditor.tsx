@@ -141,6 +141,7 @@ export function MarkdownEditor(props: Props) {
           lankaTokens,
           lankaEditor({ variables: () => p().variables ?? new Map() }, [slashSource(assistOf(ytext, setBar, p))], () => !!p().editing),
           livePreview({
+            firstPage: () => p().page === 0,
             pictureUrl: (url) => p().pictureUrl?.(url),
             ...(canDraw ? { embeds } : {}),
             scope: () => p().scope ?? NO_SCOPE,

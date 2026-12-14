@@ -13,7 +13,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
-    <img alt="A feature on a Lanka canvas: Markdown notes with checklists, a flowchart with icons whose shapes carry states, a sequence diagram and a table" src="docs/images/canvas-light.png" width="100%">
+    <img alt="A frost alert plan with an illustrated field note, colour swatches, checklist progress, forecast table and two diagrams" src="docs/images/canvas-light.png" width="100%">
   </picture>
 </p>
 
@@ -34,7 +34,7 @@ It stays small on purpose: one app per person, one host per team, plain files on
   </picture>
 </p>
 
-- **Markdown notes on a canvas.** Headings, lists, tables, code, callouts, math and pictures, with frames to group them. Each note is a Markdown file you can open in any editor.
+- **Markdown notes on a canvas.** Tick a checklist and the progress bar follows. Copy a hex colour from its swatch or turn the first picture into a cover. Group notes, tables, equations and code in frames. Each note is a Markdown file you can open in any editor.
 - **Diagrams from text.** Flowcharts and sequence diagrams in Mermaid's syntax, drawn by Lanka itself, with icons and pictures in their shapes. Click a shape to edit it; the text stays the source.
 - **Together, live.** Everyone sees each keystroke and pointer. Comments quote the words they mean and carry pictures and PDFs; **What changed** shows what moved since you last looked, and **History** keeps every version.
 - **Templates are worked examples.** A feature spec, design doc, decision record, release plan and incident review, each filled in as a real case, so you see how a good one reads before you overwrite it.
@@ -81,16 +81,16 @@ It stays small on purpose: one app per person, one host per team, plain files on
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-ai-dark.jpg">
-    <img alt="Codex CLI compares a frost alert diagram with the field test checklist and spots a missing snooze check." src="docs/images/feature-ai.jpg" width="100%">
+    <img alt="Codex CLI draws the snooze decision in a floating conversation alongside the field test notes and chat history." src="docs/images/feature-ai.jpg" width="100%">
   </picture>
 </p>
 
-- **Ask Codex CLI** to compare a diagram with its acceptance criteria. In the example above, the checklist says alerts pause until 06:00, but the diagram goes straight to the phone. Ask Codex to add the missing check and create a task for the load test.
-- **Choose who answers.** Link Codex CLI or Claude Code in [Connect AI](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli). Use your existing subscription and open the Assistant with ⌘J. Each agent has its own chat.
+- **Ask for a diagram in chat.** In this field test, growers can snooze frost alerts until 06:00. Codex draws the decision in the reply so you can check it against the plan before changing the canvas.
+- **Choose who answers.** Link Codex CLI or Claude Code in [Connect AI](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli). Use your existing subscription and open the Assistant with ⌘J. Switch conversations in the list on the left. Drag the title or resize the chat to keep the notes you need in view.
 - **Work from your terminal or an MCP app.** Lanka’s tools return text in the terminal. In [hosts that render MCP Apps](docs/CLAUDE-CODE.md#mcp-app-views), explore a canvas, move a card on the board or check progress on a milestone timeline. Compare an agent’s edits to text, diagrams and tasks in the chat or in [Review changes](docs/MANUAL.md#what-changed). Claude Code also gets a plugin that keeps the spec current as you code.
 
 <p align="center">
-  <img alt="The Assistant under the canvas: Claude Code answers a question about the open canvas" src="docs/images/assistant.png" width="100%">
+  <img alt="The floating Assistant shows three sessions and a Codex reply with an inline flowchart over the field test canvas" src="docs/images/assistant.png" width="100%">
 </p>
 
 ## Teams
@@ -104,6 +104,7 @@ It stays small on purpose: one app per person, one host per team, plain files on
 - **Plain files.** Every canvas is a folder of Markdown and JSON on your disk, readable by people, scripts and agents.
 - **Your machines.** Your data stays on your computer and your team's host, with no cloud service in between.
 - **Open, all the way down.** MIT licensed, built only on openly licensed code, fonts and images.
+- **Try it on a field test.** Choose **Welcome to Lanka** in New canvas for an editable example with a cover, palette, checklist and an Assistant prompt.
 - **Made for long days.** Choose light or dark mode and an accent for the frosted frame. Navigate with the keyboard, zoom the canvas or read one note at a time.
 
 ## Get Lanka

@@ -7,7 +7,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AGENT_ABILITIES, TOUR_END, TOUR_STOPS, TOUR_TIPS, type TourStop } from '@lanka/core';
-import { setWheelMode, useWheelMode } from '../shell/wheel.ts';
 import { navigate } from '../router.ts';
 import { useShell, type ShellApi } from '../shell/context.tsx';
 import type { Frame } from '../shell/frame.ts';
@@ -93,7 +92,6 @@ export function TourHost({ onConnect }: { onConnect(): void }) {
   const [pos, setPos] = useState<{ left: number; top: number }>();
   const card = useRef<HTMLElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  const wheel = useWheelMode();
 
   // The stops for this person and page, fixed while the tour runs (so a page change can't shift them)
   useEffect(() => {
@@ -240,20 +238,6 @@ export function TourHost({ onConnect }: { onConnect(): void }) {
           )}
           {stop?.action === 'ai' && (
             <button type="button" className="btn small" onClick={onConnect}>Connect AI</button>
-          )}
-          {stop?.action === 'wheel' && (
-            <div className="tour-wheel">
-              <span className="small">You move around with</span>
-              <div className="segmented" role="group" aria-label="You move around with">
-                <button type="button" className={wheel === 'pan' ? 'is-on' : undefined} aria-pressed={wheel === 'pan'} onClick={() => setWheelMode('pan')}>
-                  A trackpad
-                </button>
-                <button type="button" className={wheel === 'zoom' ? 'is-on' : undefined} aria-pressed={wheel === 'zoom'} onClick={() => setWheelMode('zoom')}>
-                  A mouse
-                </button>
-              </div>
-              <span className="muted small">{wheel === 'pan' ? 'Two fingers pan, pinch zooms.' : 'The wheel zooms; drag with the right button to pan.'} Personalize, in the Lanka menu, changes it later.</span>
-            </div>
           )}
           {stop?.action === 'hosting' && (
             <button

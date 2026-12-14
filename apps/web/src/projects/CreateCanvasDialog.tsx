@@ -1,3 +1,4 @@
+import { ChevronDown, Layers, LayoutGrid } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { CanvasEntry, ProjectInfo, TemplateInfo } from '@lanka/core';
 import { api } from '../api.ts';
@@ -66,26 +67,34 @@ export function CreateCanvasDialog({
     <Modal title={duplicate ? 'Duplicate canvas' : 'New canvas'} onClose={onClose} width={duplicate ? 480 : 664} className="create-canvas">
       <form className="stack" onSubmit={submit}>
         {!duplicate && <TemplatePicker templates={templates} value={template} onChange={setTemplate} onPick={() => void submit()} />}
-        <input
-          {...(duplicate ? { 'data-autofocus': true } : {})}
-          placeholder={chosen?.title ?? 'Untitled Canvas'}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={LIMITS.title}
-          aria-label="Title"
-        />
+        <label className="entry-box">
+          <LayoutGrid size={16} aria-hidden />
+          <input
+            className="bare"
+            {...(duplicate ? { 'data-autofocus': true } : {})}
+            placeholder={chosen?.title ?? 'Untitled Canvas'}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={LIMITS.title}
+            aria-label="Title"
+          />
+        </label>
         {duplicate && <p className="field-hint">{COPY_HINT}</p>}
         {chosen?.kind === 'team' && <p className="field-hint">A canvas from a team template starts clean: owners and dates cleared, work Planned.</p>}
         {choices.length > 1 && (
           <label className="field">
             Project
-            <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              {choices.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <span className="entry-box">
+              <Layers size={16} aria-hidden />
+              <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+                {choices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} aria-hidden />
+            </span>
           </label>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}

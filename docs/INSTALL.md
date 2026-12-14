@@ -6,9 +6,11 @@
 
 **Lanka 1.0.0 is available as source.** [Build the desktop app](#building-the-app) for your computer. When installers are published, they will appear on the [GitHub releases page](https://github.com/YlitaloJuha/lanka/releases). The Apple silicon build uses a disk image (`.dmg`) and the Windows x64 build uses an installer (`-setup.exe`). Check the notes for that build’s signing status.
 
+**Install on a Mac.** Open the disk image, drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
+
 **Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.0. This version upgrades the journal to schema 55 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
 
-On first launch, enter your name. You can start working locally without creating a team account.
+On first launch, enter your name and choose Mouse or Trackpad. You can start working locally without creating a team account.
 
 Lanka lives in the menu bar: **Open Lanka**, **Start at login** and **Quit Lanka**. Closing the window keeps it running. Its data stays in the app's own folder (`~/Library/Application Support/io.github.ylitalojuha.lanka`, `%LOCALAPPDATA%\io.github.ylitalojuha.lanka` on Windows), backed up every night. An older Lanka's data there is moved to the new layout at the first start, after a backup.
 
@@ -16,7 +18,7 @@ Lanka lives in the menu bar: **Open Lanka**, **Start at login** and **Quit Lanka
 
 **Work with your team:** an invite link and its password from a project's owner bring you onto your team's host. The link opens the host's page: **Open in Lanka** brings up one card in the app, where you type the invite password and **Join as** your name. That makes your account there; your computer then signs in with a key of its own, with no password to remember (**Lanka menu → Settings… → Accounts**; **Add a device** there brings your other computers). To share a project of yours, open its settings and choose **Publish to <host>…**; then **Invite** (in the canvas header or the project's settings) makes an invite link and password to send. Hosted projects show beside your own and sync through the host, also after time offline; a Mac may ask once for Local Network access: allow it.
 
-**Connect AI** in the Lanka menu links Codex CLI or Claude Code to your canvases. Keep Lanka running while you use its tools. For Codex CLI, choose **Start a session in a terminal** to answer messages from the Assistant. Claude Code can answer in the background through its plugin. See the [setup guide](GUIDE.md#connect-ai-claude-code-and-codex-cli).
+**Connect AI** in the Lanka menu links Codex CLI or Claude Code to your canvases. Keep Lanka running while you use its tools. Open **AI chat** and send a message. Both providers can answer in the background. A terminal session is optional. See the [setup guide](GUIDE.md#connect-ai-claude-code-and-codex-cli).
 
 **Updates.** A build with the updater configured checks for published updates at startup and once a day. Choose **Restart to update** when prompted. If you see **Download Lanka …**, install the new build manually. For a build from source, pull the changes and rebuild.
 
@@ -29,7 +31,7 @@ pnpm install --frozen-lockfile
 node scripts/desktop-rs.ts build
 ```
 
-That builds the engine and the web app in, then `tauri build`: `target/release/bundle/macos/Lanka.app` and the DMG on a Mac (without Finder's window layout, `CI=true`, where the terminal may not script Finder), the NSIS installer on Windows. `Lanka --quit` quits a running Lanka. `LANKA_DESKTOP_DATA=<folder>` runs it on other data.
+On Mac, install Python 3.11 or later with pip for the DMG step. Set `PYTHON` to select its executable. The build downloads three pinned build tools into a temporary directory, verifies their hashes and writes the Finder layout without controlling Finder. It produces `target/release/bundle/macos/Lanka.app` and an image in `target/release/bundle/dmg`. Windows uses the NSIS installer. `Lanka --quit` quits a running Lanka. `LANKA_DESKTOP_DATA=<folder>` runs it on other data.
 
 For development on a Mac, use `LANKA_DEV_BUILD=1 node scripts/desktop-rs.ts build`. **Lanka Dev** keeps a separate library in `~/Library/Application Support/io.github.ylitalojuha.lanka.dev`. Back it up separately from the standard app.
 
@@ -88,7 +90,7 @@ and, in another terminal, the engine with a key of your own (16 characters or mo
 LANKA_ENGINE_KEY=<16+ characters> cargo run -p lanka-engine
 ```
 
-The web app runs with live reload on 5173 and the engine on 3000 ([CONTRIBUTING.md](CONTRIBUTING.md)). The engine refuses to start without a key and answers only a browser that holds it: open the web app, then in its console run `document.cookie = 'lanka-engine=<key>; path=/; SameSite=Strict'` and reload. `pnpm build` then the engine alone serves the built web app at `http://localhost:3000` (the same cookie there). The first visit asks your name: the engine is one person's, like the desktop app.
+The web app runs with live reload on 5173 and the engine on 3000 ([CONTRIBUTING.md](CONTRIBUTING.md)). The engine refuses to start without a key and answers only a browser that holds it: open the web app, then in its console run `document.cookie = 'lanka-engine=<key>; path=/; SameSite=Strict'` and reload. `pnpm build` then the engine alone serves the built web app at `http://localhost:3000` (the same cookie there). The first visit asks for your name and input device because the engine is one person's, like the desktop app.
 
 The engine reads `LANKA_*` settings from its environment, and stops at start with a clear message when one is wrong. The backup ones and the upload limit are also set in **Settings**; one set in the environment shows there read-only.
 

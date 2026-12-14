@@ -121,7 +121,7 @@ test('an answer’s steps fold into one line that opens; its footer and the note
   await expect(card.getByLabel('12 lines added, 3 removed').first()).toBeVisible();
 });
 
-test('Plan first goes with the next message only, and Shift-Tab turns it on', async ({ page, request }) => {
+test('Plan first and Web search apply to one message and Shift-Tab toggles planning', async ({ page, request }) => {
   const AGENT = `E2E plan agent ${TAG}`;
   await page.goto('/');
   const { auth } = await ownAgent(page, AGENT);
@@ -132,12 +132,54 @@ test('Plan first goes with the next message only, and Shift-Tab turns it on', as
   const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
   const box = chat.getByLabel(`Message to ${AGENT}`);
   const plan = chat.getByRole('button', { name: 'Plan first' });
+  const search = chat.getByRole('button', { name: 'Web search', exact: true });
+  await expect(search).toHaveAttribute('aria-pressed', 'false');
+  await search.click();
+  await expect(search).toHaveAttribute('aria-pressed', 'true');
   await box.fill('Rework the checkout');
   await box.press('Shift+Tab');
   await expect(plan).toHaveAttribute('aria-pressed', 'true');
   await box.press('Enter');
   await expect(plan).toHaveAttribute('aria-pressed', 'false');
+  await expect(search).toHaveAttribute('aria-pressed', 'false');
   await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('plan first');
-  const [ask] = ((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: { message: string; planFirst?: boolean }[] }).requests;
-  expect(ask).toMatchObject({ message: 'Rework the checkout', planFirst: true });
+  await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('web search');
+  const pending = async () => (await (await request.get('/api/v1/requests', { headers: auth })).json() as {
+    requests: { id: string; message: string; planFirst?: boolean; webSearch?: boolean }[];
+  }).requests;
+  const [ask] = await pending();
+  expect(ask).toMatchObject({ message: 'Rework the checkout', planFirst: true, webSearch: true });
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="teal"/></svg>';
+  await page.route('**/api/image**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  const text = '[Publisher](https://example.org/brand)\n\n![Original artwork](https://example.org/brand.png)\n\n[![Badge](https://example.org/badge.png)](https://example.org/about)';
+  const pictures = [{ name: 'chart.svg', alt: 'Chart', svg }];
+  expect((await request.post(`/api/v1/requests/${ask!.id}/reply`, { headers: auth, data: { text, pictures } })).status()).toBe(201);
+  await expect(chat.getByRole('link', { name: 'Publisher' })).toHaveAttribute('href', 'https://example.org/brand');
+  const artwork = chat.getByRole('img', { name: 'Original artwork' });
+  await expect(artwork).toHaveAttribute('src', '/api/image?u=https%3A%2F%2Fexample.org%2Fbrand.png');
+  await artwork.scrollIntoViewIfNeeded();
+  await expect(artwork).toHaveJSProperty('naturalWidth', 512);
+  expect((await artwork.boundingBox())!.height).toBeLessThanOrEqual(100);
+  const open = chat.getByRole('button', { name: 'Open picture: Original artwork' });
+  await expect(chat.getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://example.org/about');
+  await expect(chat.getByRole('button', { name: 'Open picture: Badge' })).toBeVisible();
+  await open.click();
+  const viewer = page.getByRole('dialog', { name: 'Picture', exact: true });
+  const large = viewer.getByRole('img', { name: 'Original artwork' });
+  await expect(large).toHaveAttribute('src', '/api/image?u=https%3A%2F%2Fexample.org%2Fbrand.png');
+  await expect(large).toHaveJSProperty('naturalWidth', 512);
+  expect((await large.boundingBox())!.height).toBeGreaterThan(300);
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  const attached = chat.getByRole('button', { name: /Open picture 1 of 1: Chart/ });
+  await expect(attached).toHaveCSS('height', '96px');
+  await attached.click();
+  await expect(page.getByRole('dialog', { name: 'Picture 1 of 1' }).getByRole('link', { name: 'Download' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await box.fill('Keep this one local');
+  await box.press('Enter');
+  await expect(chat.getByText('Keep this one local', { exact: true })).toBeVisible();
+  const [next] = await pending();
+  expect(next?.message).toBe('Keep this one local');
+  expect(next?.webSearch).toBeUndefined();
 });

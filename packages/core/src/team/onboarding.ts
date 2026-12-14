@@ -4,7 +4,7 @@
 import type { TourState } from './tour.ts';
 
 export const ONBOARDING_STEPS = [
-  { id: 'canvas', title: 'Open a canvas', hint: 'Start one blank or from a template, or open one from the sidebar.' },
+  { id: 'canvas', title: 'Open a canvas', hint: 'Try the Welcome to Lanka template or start with a blank canvas.' },
   { id: 'tour', title: 'Take the tour', hint: 'Help → Take the tour: two minutes, every part of Lanka and what your AI agent can do.' },
   { id: 'note', title: 'Write a note', hint: 'Double-click empty space, type, then press Esc.' },
   { id: 'diagram', title: 'Edit a diagram', hint: 'Click a shape in a diagram: rename it, reshape it or give it an icon.' },
@@ -12,7 +12,7 @@ export const ONBOARDING_STEPS = [
   { id: 'features', title: 'Open Tasks', hint: 'The panel (⌘.) lists what the canvas tracks. Click a row to see it.' },
   { id: 'comment', title: 'Comment on a note', hint: 'The speech bubble in a note’s header. Type @ to mention someone.' },
   { id: 'changes', title: 'See what changed', hint: 'Changes, in the panel: what others changed since you last looked.' },
-  { id: 'ask', title: 'Ask an agent', hint: 'Assistant, in the sidebar: write to your AI assistant about a canvas.' },
+  { id: 'ask', title: 'Ask an agent', hint: 'Open Assistant and ask for a diagram of the steps in a note.' },
 ] as const;
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]['id'];

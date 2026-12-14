@@ -6,7 +6,7 @@ import { LANKA_BLUE, LOOK_PARTS, OPACITY_RANGE, PATTERN_STRENGTH, isHexColour, t
 export { isHexColour };
 
 const LIGHT_SURFACE = '#eef1f5';
-const DARK_SURFACE = '#1a212c';
+const DARK_SURFACE = '#0d0d0e';
 /** Lanka's own tone is no tokens: the frames furthest from text in each theme, for `--accent-strong`, the accent for text on the frame. */
 const LIGHT_FRAME = '#e9e3d6';
 const DARK_FRAME = '#322e27';
@@ -193,23 +193,23 @@ export const ACCENTS = [
   { id: 'slate', label: 'Slate', hex: '#4b5668' },
 ] as const;
 
-/** Lanka's own cool slate replaces no token: styles.css is the look itself. These are its values, from there, for a part that differs from the rest. */
+/** Lanka's default light and dark surfaces replace no token: styles.css is the look itself. These are its values, from there, for a part that differs from the rest. */
 export const COOL: Tokens = {
-  '--bg': ['#f4f6f9', '#0b0f16'],
-  '--sidebar': ['#eef1f5', '#0e131b'],
-  '--panel': ['#ffffff', '#141a23'],
-  '--elevated': ['#ffffff', '#1a212c'],
-  '--island': ['#ffffff', '#141a23'],
-  '--line': ['#e1e5ec', '#222a36'],
-  '--line-strong': ['#ccd2dc', '#313b4a'],
-  '--hover': ['#e9edf2', '#1c2330'],
-  '--active': ['#dfe4eb', '#252e3c'],
-  '--frame-bg': ['#e4e8ee', '#262d38'],
-  '--chart-track': ['#e9edf2', '#222a36'],
-  '--fg': ['#111723', '#e7ecf3'],
-  '--fg-2': ['#343d4d', '#bec6d3'],
-  '--muted': ['#5c6677', '#8f99a9'],
-  '--faint': ['#646b78', '#808a9a'],
+  '--bg': ['#f4f6f9', '#000000'],
+  '--sidebar': ['#eef1f5', '#000000'],
+  '--panel': ['#ffffff', '#0a0a0b'],
+  '--elevated': ['#ffffff', '#0d0d0e'],
+  '--island': ['#ffffff', '#000000'],
+  '--line': ['#e1e5ec', '#262629'],
+  '--line-strong': ['#ccd2dc', '#3a3a3e'],
+  '--hover': ['#e9edf2', '#18181a'],
+  '--active': ['#dfe4eb', '#232325'],
+  '--frame-bg': ['#e4e8ee', '#000000'],
+  '--chart-track': ['#e9edf2', '#1e1e20'],
+  '--fg': ['#111723', '#f4f4f5'],
+  '--fg-2': ['#343d4d', '#c9c9ce'],
+  '--muted': ['#5c6677', '#9c9ca3'],
+  '--faint': ['#646b78', '#909097'],
 };
 
 /** Lanka's blue on its own tone, from styles.css too. */
@@ -255,25 +255,6 @@ const WARM: Tokens = {
   '--fg-2': ['#413b30', '#cbc4b7'],
   '--muted': ['#655e50', '#9f9788'],
   '--faint': ['#6a6354', '#938b7c'],
-};
-
-/** The Black theme's surfaces: black pages, frame and windows, with lines and cards just lifted off them. Dark side only. */
-export const BLACK: Tokens = {
-  '--bg': ['#000000', '#000000'],
-  '--sidebar': ['#000000', '#000000'],
-  '--panel': ['#0a0a0b', '#0a0a0b'],
-  '--elevated': ['#0d0d0e', '#0d0d0e'],
-  '--island': ['#000000', '#000000'],
-  '--line': ['#262629', '#262629'],
-  '--line-strong': ['#3a3a3e', '#3a3a3e'],
-  '--hover': ['#18181a', '#18181a'],
-  '--active': ['#232325', '#232325'],
-  '--frame-bg': ['#000000', '#000000'],
-  '--chart-track': ['#1e1e20', '#1e1e20'],
-  '--fg': ['#f4f4f5', '#f4f4f5'],
-  '--fg-2': ['#c9c9ce', '#c9c9ce'],
-  '--muted': ['#9c9ca3', '#9c9ca3'],
-  '--faint': ['#909097', '#909097'],
 };
 
 /** A tone from a hue, gently: surfaces take its colour, text only a hint of it. */
@@ -353,7 +334,7 @@ export const PART_SCOPES: Record<LookPart, string> = {
   canvas: '.lk-canvas, .cv-preview',
   notes: '.lk-node, .cv-preview-note',
   windows: '.shell-main, .panel, dialog, .popover, .menu, .tip-card, .toast',
-  frame: '.app.shell',
+  frame: '.app.shell, .look-preview',
 };
 
 /** The tokens of styles.css made from others: :root works them out from its own, so a part has to again. */

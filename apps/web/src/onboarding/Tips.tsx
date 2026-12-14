@@ -18,7 +18,7 @@ const TIP_TEXT: Record<TipId, { title: string; text: string }> = {
   features: { title: 'Tasks', text: 'Everything this canvas tracks, by state. Click a row: Lanka takes you there and fades the rest.' },
   changes: { title: 'What changed', text: 'Outlines mark changed notes. Open Changes in the panel (⌘.) for the full list, including who changed each note and when.' },
   comments: { title: 'Comments', text: 'Type @ to mention someone: they get a notification. Show takes you to the note.' },
-  agents: { title: 'Assistant', text: 'Choose an assistant beside the model picker. Ask about the whole canvas or use Pick area to focus on a few notes.' },
+  agents: { title: 'Assistant', text: 'Drag the title to move the chat. Drag the top or right edge to resize it. Use Pick area to ask about specific notes.' },
 };
 
 let queue: { id: TipId; path: string }[] = [];
@@ -60,7 +60,7 @@ export function TipHost() {
         <Compass size={16} className="tip-icon" aria-hidden />
         <div className="tip-body">
           <b>A 2-minute tour?</b>
-          <p>Explore the canvas, track tasks and connect an assistant. Stop any time.</p>
+          <p>Try visual notes, track work and chat over the canvas. Stop any time.</p>
           <div className="tip-actions">
             <button type="button" className="btn small primary" onClick={startTour}>
               Start the tour

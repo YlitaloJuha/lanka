@@ -67,16 +67,16 @@ test('an accent, a tone and your own colour; back to Lanka’s look', async ({ p
   await page.evaluate(() => localStorage.setItem('lanka.look', JSON.stringify({ accent: '#0d7a6e', surfaces: 'warm' })));
   await page.reload();
 
-  // Back to Lanka's look: nothing of it stays
+  // Revert to defaults: nothing of it stays
   const last = await open();
-  await last.getByRole('button', { name: "Back to Lanka's look" }).click();
+  await last.getByRole('button', { name: "Revert to defaults" }).click();
   await expect.poll(() => css('--accent-fill')).toBe(accentBefore);
   expect(await css('--frame-bg')).toBe(frameBefore);
   expect(await page.evaluate(() => localStorage.getItem('lanka.look'))).toBeNull();
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent'))).toBe('');
 });
 
-test('Lanka’s own look: Sync with OS, one colour in Lanka blue, half window opacity and some grain; no grain is kept', async ({ page }) => {
+test('Lanka’s own look: Sync with OS, one colour in Lanka blue, full window opacity and 50% grain; no grain is kept', async ({ page }) => {
   await page.goto('/');
   const frame = page.locator('.app.shell');
   await expect(frame).toHaveCSS('background-image', /feTurbulence/);
@@ -84,10 +84,10 @@ test('Lanka’s own look: Sync with OS, one colour in Lanka blue, half window op
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   for (const name of ['Sync with OS', 'One colour', 'Lanka blue']) await expect(dialog.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
-  await expect(dialog.getByRole('slider', { name: 'Window opacity' })).toHaveAttribute('aria-valuenow', '50');
+  await expect(dialog.getByRole('slider', { name: 'Window opacity' })).toHaveAttribute('aria-valuenow', '100');
   await expect(dialog.getByRole('slider', { name: 'Window opacity' })).toHaveAttribute('aria-valuemin', '30');
   const grain = dialog.getByRole('slider', { name: 'Grain', exact: true });
-  await expect(grain).toHaveAttribute('aria-valuenow', '30');
+  await expect(grain).toHaveAttribute('aria-valuenow', '50');
   expect(await page.evaluate(() => localStorage.getItem('lanka.look'))).toBeNull();
 
   // No grain is a choice of its own, and stays after a reload
@@ -122,17 +122,17 @@ test('more surface colours, your own too, and the canvas’s pattern; a bad save
   // The pattern shows at once behind the dialog, and goes
   const pattern = page.locator('.lk-canvas .react-flow__background-pattern');
   await expect(pattern).toHaveClass(/dots/);
-  await dialog.getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: 'Lines' }).click();
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('lines');
   await expect(pattern).toHaveClass(/lines/);
-  await dialog.getByRole('radio', { name: 'Crosses' }).click();
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('cross');
   await expect(pattern).toHaveClass(/cross/);
-  await dialog.getByRole('radio', { name: 'Graph paper' }).click();
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('graph');
   await expect(pattern).toHaveCount(2);
-  await dialog.getByRole('radio', { name: 'Plain' }).click();
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('none');
   await expect(pattern).toHaveCount(0);
 
   // Spacing and strength change the dots; both are saved with the look
-  await dialog.getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: 'Lines' }).click();
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('lines');
   const gap = () => page.locator('.lk-canvas .react-flow__background-pattern').evaluate((el) => el.closest('svg')!.querySelector('pattern')!.getAttribute('width'));
   const defaultGap = await gap();
   await dialog.getByRole('slider', { name: 'Pattern spacing' }).press('End');
@@ -229,15 +229,11 @@ test('a colour per part: each its own, with its own text, on its own; a surface 
   await part('Canvas').getByRole('radio', { name: 'Default' }).click();
   await expect.poll(() => paint(CANVAS)).toBe(before.canvas);
 
-  // Black has surfaces of its own: no part rules, no choices for them; the choices are still there after
-  await dialog.getByRole('radio', { name: 'Black' }).click();
-  await expect(page.locator('#lk-look-parts')).toHaveCount(0);
-  await expect(dialog.getByText('Colour each part')).toHaveCount(0);
-  await expect.poll(() => paint(NOTE)).toBe('rgb(10, 10, 11)');
-  // Its frame and windows are black too, and a line draws the islands
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--frame-bg').trim())).toBe('#000000');
-  await expect(dialog).toHaveCSS('background-color', 'rgb(13, 13, 14)');
-  await expect(page.locator('.shell-main')).toHaveCSS('border-top-color', 'rgb(38, 38, 41)');
+  // Dark uses the black base and still honours explicit colours for each part.
+  await dialog.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('#lk-look-parts')).toHaveCount(1);
+  await expect(dialog.getByText('Colour each part')).toBeVisible();
+  await expect.poll(() => paint(NOTE)).not.toBe('rgb(10, 10, 11)');
   await dialog.getByRole('radio', { name: 'Light' }).first().click();
   await expect(page.locator('#lk-look-parts')).toHaveCount(1);
 
@@ -260,7 +256,7 @@ test('Dark and Light win over the system, in the built app', async ({ page }) =>
   await page.goto('/');
   const body = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = 'rgb(244, 246, 249)';
-  const dark = 'rgb(11, 15, 22)';
+  const dark = 'rgb(0, 0, 0)';
   await expect.poll(body).toBe(light);
   await page.getByRole('button', { name: 'Lanka menu' }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
@@ -271,7 +267,7 @@ test('Dark and Light win over the system, in the built app', async ({ page }) =>
   // A chosen look follows too, and survives a reload before the first paint
   await dialog.getByRole('radio', { name: 'Warm' }).click();
   await expect.poll(body).toBe('rgb(18, 16, 12)');
-  await dialog.getByRole('radio', { name: 'Cool' }).click();
+  await dialog.getByRole('radiogroup', { name: 'Surfaces' }).getByRole('radio', { name: 'Default' }).click();
   await expect.poll(body).toBe(dark);
   await page.reload();
   await expect.poll(body).toBe(dark);
@@ -369,8 +365,8 @@ test('with a keyboard alone: the menu, the dialog, and focus back', async ({ pag
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('radio', { name: 'Cool' })).toBeFocused();
 
-  // Back to Lanka's look takes back everything in the dialog, Theme too
-  await dialog.getByRole('button', { name: "Back to Lanka's look" }).click();
+  // Revert to defaults takes back everything in the dialog, Theme too
+  await dialog.getByRole('button', { name: "Revert to defaults" }).click();
   await expect(dialog.getByRole('radio', { name: 'Sync with OS' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByRole('radio', { name: 'Lanka blue' })).toHaveAttribute('aria-checked', 'true');
 
@@ -415,16 +411,84 @@ test('an accent colour map: four corners with a preview, a turn, opacity and gra
   await page.keyboard.press('PageUp');
   await expect.poll(() => css('--frame-glows')).not.toBe(turned);
   await dialog.getByRole('slider', { name: 'Window opacity' }).focus();
-  await page.keyboard.press('End');
-  await expect.poll(() => css('--look-opacity')).toBe('100%');
+  await page.keyboard.press('PageDown');
+  await expect.poll(() => css('--look-opacity')).toBe('90%');
   await dialog.getByRole('slider', { name: 'Grain', exact: true }).focus();
   await page.keyboard.press('PageUp');
   await expect.poll(() => css('--frame-grain')).toContain('feTurbulence');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lanka.look') ?? '{}'));
   expect(saved.glow.corners).toHaveLength(4);
-  expect(saved).toMatchObject({ opacity: 100, grain: 40 });
+  expect(saved).toMatchObject({ opacity: 90, grain: 60 });
 
   // Back to one colour: the glow is the accent's again
   await dialog.getByRole('radio', { name: 'One colour' }).click();
   await expect.poll(() => css('--frame-glows')).toBe('');
+});
+
+test('Mac title bar keeps the Lanka controls beside the traffic lights, including with a collapsed sidebar', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, { lankaApp: { isApp: true, frost: 'mac' } }));
+  await page.goto('/tasks');
+  const menu = page.getByRole('button', { name: 'Lanka menu' });
+  const back = page.getByRole('button', { name: 'Go back', exact: true });
+  const next = page.getByRole('button', { name: 'Go forward', exact: true });
+  const bar = page.locator('.nav-top');
+  await expect(menu).toBeVisible();
+  for (const toggle of ['Collapse sidebar', 'Expand sidebar']) {
+    const button = bar.getByRole('button', { name: toggle });
+    await expect(menu.locator('.brand-mark')).toBeVisible();
+    await expect(menu.locator('.brand-word')).toBeVisible();
+    let edge = 76;
+    for (const control of [button, menu, back, next, bar.locator('.nav-bell')]) {
+      const box = (await control.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(edge);
+      expect(box.y + box.height / 2).toBeCloseTo(18);
+      edge = box.x + box.width;
+    }
+    await button.click();
+  }
+  await expect(next).toBeDisabled();
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Settings…' }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await back.click();
+  await expect(page).toHaveURL(/\/tasks/);
+  await page.reload();
+  await next.click();
+  await expect(page).toHaveURL(/\/settings/);
+});
+
+test('Personalize shows the selected accent in one live canvas preview', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('menuitem', { name: 'Personalize…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Personalize' });
+  await expect(dialog.locator('.scheme-card')).toHaveCount(3);
+  await expect(dialog.locator('.look-swatch')).toHaveCount(8);
+  const preview = dialog.locator('.cv-preview');
+  await expect(preview).toHaveCount(1);
+  await dialog.getByRole('radio', { name: 'Dark' }).click();
+  await expect(dialog).toHaveCSS('background-color', 'rgb(13, 13, 14)');
+  const link = preview.locator('.cv-link path').first();
+  const tile = preview.locator('.cv-icon').first();
+  const lines = await link.getAttribute('d');
+  await expect(tile).toBeVisible();
+  const lightTile = await tile.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await dialog.getByRole('radio', { name: 'Curves' }).click();
+  await expect(link).not.toHaveAttribute('d', lines!);
+  await dialog.getByRole('radio', { name: 'Match theme' }).click();
+  await expect.poll(() => tile.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(lightTile);
+  await dialog.getByRole('radio', { name: 'Lines', exact: true }).click();
+  await expect(link).toHaveAttribute('d', lines!);
+  const ink = () => preview.locator('.cv-link').evaluate((el) => getComputedStyle(el).color);
+  const initial = await ink();
+  const teal = dialog.getByRole('radio', { name: 'Teal', exact: true });
+  await teal.click();
+  await expect(teal).toHaveAttribute('aria-checked', 'true');
+  await expect.poll(ink).not.toBe(initial);
+  await expect(preview.locator('.cv-preview-note').first()).toHaveCSS('border-top-color', await ink());
+  await expect(dialog.getByRole('slider', { name: 'Window opacity' })).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Curves' }).click();
+  await dialog.getByRole('button', { name: 'Revert to defaults' }).click();
+  await expect(link).toHaveAttribute('d', lines!);
+  await expect(dialog.getByRole('radiogroup', { name: 'Icon tiles' }).getByRole('radio', { name: 'Light' })).toBeChecked();
 });

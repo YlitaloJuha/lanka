@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 256">
+  <title>Weather station above a valley at first light</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#98cce0"/><stop offset="1" stop-color="#ffebbc"/>
+    </linearGradient>
+    <path id="pine" d="M0 0L-14 40h6l-12 26h40L8 40h6Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v256H0z"/>
+  <circle cx="181" cy="96" r="52" fill="#fff5cf"/>
+  <path fill="#90b6b8" d="M0 98l75 35 62-18 83 21 91-84 98 77 51-9 75 29 105-62v169H0z"/>
+  <path fill="#edf6eb" d="M251 107l60-55 59 46-47-21-10 15-12-17z"/>
+  <path fill="#487f86" d="M0 144l58-33 114 60 136-57 96 48 93-20 143 7v107H0z"/>
+  <path fill="#235961" d="M0 137q100 29 194 51t186-5l260-49v122H0z"/>
+  <path fill="#87c7c1" d="M389 179c-6 21-165 15-102 38s-25 34-48 39h-55c19-20 146-19 83-36s105-31 122-41"/>
+  <g fill="#123d49">
+    <path d="M0 190q105 0 196 66H0zm294 66q204-108 346-84v84z"/>
+    <use href="#pine" x="30" y="143"/><use href="#pine" x="57" y="164"/><use href="#pine" x="600" y="116"/><use href="#pine" x="573" y="144"/><use href="#pine" x="635" y="137"/>
+    <path d="M505 62h6v146h-6zM485 98h46v29h-46zm-9-27h64v4h-64z"/>
+    <circle cx="476" cy="73" r="8"/><circle cx="540" cy="73" r="8"/>
+    <path d="M440 152h60l-14 26h-60zM458 175h6v55h-6z"/>
+  </g>
+  <path stroke="#87c7c1" stroke-width="2" d="M440 165h44m-27-11-12 22m33-22-12 22m27-69h29m-29 9h29"/>
+</svg>

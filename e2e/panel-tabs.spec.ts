@@ -113,10 +113,12 @@ test('no plug in the Assistant: a message no Claude picks up offers Connect Clau
   // Nobody comes: after a while the chat offers Connect, which opens the dialog
   await message.fill('Anyone there?');
   await message.press('Enter');
-  await expect(chat.getByText(`Waiting for ${AGENT} to pick it up`)).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
   const offer = chat.getByRole('status').filter({ hasText: 'No Claude Code picked this up' });
   await expect(offer).toHaveCount(0);
-  await page.clock.fastForward('00:25');
+  await page.clock.fastForward('00:06');
+  await expect(chat.locator('.reply-phrase')).toHaveText('Knocking on the door…');
+  await page.clock.fastForward('00:19');
   await expect(offer).toBeVisible();
   await offer.getByRole('button', { name: 'Connect AI…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect AI' });

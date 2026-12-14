@@ -79,8 +79,8 @@ test('two browsers follow each other, colour per part and theme too, with no rel
   // Surfaces and the pattern
   await dialog.getByRole('radio', { name: 'Warm' }).click();
   await expect.poll(() => css(other, '--frame-bg')).toContain('#e9e3d6');
-  await dialog.getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: 'Lines' }).click();
-  await expect(otherDialog.getByRole('radiogroup', { name: 'Canvas pattern' }).getByRole('radio', { name: 'Lines' })).toHaveAttribute('aria-checked', 'true');
+  await dialog.getByRole('combobox', { name: 'Background texture' }).selectOption('lines');
+  await expect(otherDialog.getByRole('combobox', { name: 'Background texture' })).toHaveValue('lines');
 
   // One part on its own: the frame, and only the frame
   await dialog.getByText('Colour each part').click();
@@ -100,8 +100,8 @@ test('two browsers follow each other, colour per part and theme too, with no rel
   await expect(wheel(otherDialog).getByRole('radio', { checked: true })).toHaveText(otherWheel!);
   await dialog.getByRole('button', { name: 'Done' }).click();
 
-  // Back to Lanka's look follows as well: the same answer on both, and nothing left in either
-  await otherDialog.getByRole('button', { name: "Back to Lanka's look" }).click();
+  // Revert to defaults follows as well: the same answer on both, and nothing left in either
+  await otherDialog.getByRole('button', { name: "Revert to defaults" }).click();
   await expect.poll(async () => (await saved(laptop))[0]).toBeNull();
   await expect.poll(() => css(laptop, '--accent-fill')).toContain('#1f57e0');
   await expect(laptop.locator('#lk-look-parts')).toHaveCount(0);
@@ -192,10 +192,22 @@ test('a browser with a look of its own meets the account: nothing is lost withou
     await dialog.getByRole('radio', { name: 'Green' }).click();
     await expect(question(third)).toHaveCount(0);
     await expect.poll(() => css(empty, '--accent-fill')).toContain('#1e7a45');
-    await dialog.getByRole('button', { name: "Back to Lanka's look" }).click();
+    await dialog.getByRole('button', { name: "Revert to defaults" }).click();
     await expect.poll(async () => (await accountLook(third)).look).toEqual({});
   } finally {
     await engine.stop();
   }
 });
 
+
+test('a light frame requests light native glass even on a dark desktop', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    localStorage.setItem('lanka.lookSync', 'off');
+    localStorage.setItem('lanka.theme', 'light');
+    Object.assign(window, { lankaApp: { frost: 'mac', setTheme: (theme: string) => { document.documentElement.dataset.material = theme; } } });
+  });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-frost', 'mac');
+  await expect(page.locator('html')).toHaveAttribute('data-material', 'light', { timeout: 1500 });
+});

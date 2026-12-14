@@ -35,19 +35,19 @@
   --modal-pad-b: 20px;
   --modal-gap: 14px;
 
-  --bg: light-dark(#f4f6f9, #0b0f16);
-  --sidebar: light-dark(#eef1f5, #0e131b);
-  --panel: light-dark(#ffffff, #141a23);
-  --elevated: light-dark(#ffffff, #1a212c);
-  --line: light-dark(#e1e5ec, #222a36);
-  --line-strong: light-dark(#ccd2dc, #313b4a);
-  --hover: light-dark(#e9edf2, #1c2330);
-  --active: light-dark(#dfe4eb, #252e3c);
-  --fg: light-dark(#111723, #e7ecf3);
-  --fg-2: light-dark(#343d4d, #bec6d3);
-  --muted: light-dark(#5c6677, #8f99a9);
+  --bg: light-dark(#f4f6f9, #000000);
+  --sidebar: light-dark(#eef1f5, #000000);
+  --panel: light-dark(#ffffff, #0a0a0b);
+  --elevated: light-dark(#ffffff, #0d0d0e);
+  --line: light-dark(#e1e5ec, #262629);
+  --line-strong: light-dark(#ccd2dc, #3a3a3e);
+  --hover: light-dark(#e9edf2, #18181a);
+  --active: light-dark(#dfe4eb, #232325);
+  --fg: light-dark(#111723, #f4f4f5);
+  --fg-2: light-dark(#343d4d, #c9c9ce);
+  --muted: light-dark(#5c6677, #9c9ca3);
   /* Text-grade: at least 4.5:1 on every surface */
-  --faint: light-dark(#646b78, #808a9a);
+  --faint: light-dark(#646b78, #909097);
   --accent: light-dark(#1f57e0, #4c8dff);
   --accent-strong: light-dark(#1743bb, #86b2ff);
   --accent-fill: light-dark(#1f57e0, #2d68e6);
@@ -79,7 +79,7 @@
   --chart-6: light-dark(#008300, #008300);
   --chart-7: light-dark(#6250d6, #9085e9);
   --chart-other: light-dark(#b4bcc8, #4a5464);
-  --chart-track: light-dark(#e9edf2, #222a36);
+  --chart-track: light-dark(#e9edf2, #1e1e20);
 
   --syntax: light-dark(#6b4fd8, #a796ff);
   --info: light-dark(#0b75a8, #38bdf8);
@@ -132,14 +132,14 @@
   /* Frame and islands: the frame sits behind the sidebar; the page and the right panel are solid islands on it, at least
      1.20:1 apart. The frame is a tint of --frame-bg with a glow of the accent; see-through where the app's window blurs
      what's behind it (data-frost, desktop.ts), solid elsewhere. Text on the frame uses --frame-muted or stronger. */
-  --frame-bg: light-dark(#e4e8ee, #262d38);
+  --frame-bg: light-dark(#e4e8ee, #000000);
   --frame-opacity: 100%;
   --frame-tint: color-mix(in srgb, var(--frame-bg) var(--frame-opacity), transparent);
   --frame-glow: light-dark(color-mix(in srgb, var(--accent) 12%, transparent), color-mix(in srgb, var(--accent-fill) 25%, transparent));
   --frame-glow-far: color-mix(in srgb, var(--frame-glow) 55%, transparent);
   --frame-muted: color-mix(in srgb, var(--fg-2) 65%, var(--muted));
   --titlebar-h: 0px;
-  --island: light-dark(#ffffff, #141a23);
+  --island: light-dark(#ffffff, #000000);
   --island-radius: 10px;
   --island-gap: 4px;
   --header-h: 44px;
@@ -167,9 +167,15 @@ body,
   background: var(--bg);
 }
 
+/* Shared by diagram icons, the icon picker and the Personalize preview. */
+html:not([data-icon-tiles='theme']) {
+  --icon-tile-light: light-dark(#f3f4f6, #e4e7ec);
+  --icon-ink-light: #30343b;
+}
+
 /* The app's window blurs what's behind it (vibrancy, Mica): the frame lets it through, unless the system asks for less transparency */
 :root[data-frost] {
-  --frame-opacity: var(--look-opacity, 50%);
+  --frame-opacity: var(--look-opacity, 100%);
 }
 
 :root[data-frost],
@@ -186,7 +192,7 @@ body,
 
 /* A Mac window without a title bar of its own: the frame's top strip holds the window buttons and moves the window */
 :root[data-titlebar] {
-  --titlebar-h: 28px;
+  --titlebar-h: 36px;
 }
 
 .lk-titlebar {
@@ -1270,6 +1276,55 @@ body.is-resizing-rows * {
   background: var(--app-bg);
 }
 
+/* Start a name or canvas title on a writing line, with the icon beside it. */
+.entry-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--muted);
+  cursor: text;
+}
+
+.entry-box::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 1px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.entry-box:hover::after {
+  border-color: var(--muted);
+}
+
+.entry-box:focus-within {
+  color: var(--accent-strong);
+}
+
+.entry-box:focus-within::after {
+  border-bottom: 2px solid var(--accent);
+}
+
+.entry-box:has([aria-invalid='true'])::after {
+  border-color: var(--danger);
+}
+
+.entry-box input.bare,
+.entry-box select,
+.entry-box select:focus {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--control-lg) + 6px);
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  font-size: var(--text-note);
+  color: var(--fg);
+}
+
 /* Launch screens: the first start and Join (ui/LaunchCard.tsx), one small card in the middle */
 .launch {
   display: grid;
@@ -1813,17 +1868,91 @@ svg.lk-label-check {
   border-top: none;
 }
 
-.np-import {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+.np-dialog .modal-head .icon {
+  color: var(--faint);
+  border-radius: 50%;
 }
 
-.np-import p {
-  margin: 0;
+.np-dialog .modal-head .icon svg { width: 14px; height: 14px; }
+.np-dialog .modal-head .icon:hover { color: var(--fg); }
+
+.np-form {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.np-name {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--bg) 60%, var(--elevated));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--muted);
+  cursor: text;
+}
+
+.np-name:focus-within {
+  background: var(--elevated);
+  border-color: color-mix(in srgb, var(--accent) 56%, var(--line));
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.np-mark {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: calc(var(--control-lg) + var(--space-3));
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.np-name input {
+  padding: 0;
+  border: none;
+  min-width: 0;
+  font-size: var(--text-h2);
+  font-weight: 550;
+  color: var(--fg);
+  background: none;
+  caret-color: var(--accent);
+}
+.np-name input::placeholder { font-weight: 400; color: var(--faint); }
+@media (forced-colors: none) { .np-name input:focus { outline: none; } }
+
+.np-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.np-actions .ghost { color: var(--muted); padding-inline: var(--space-3); }
+.np-actions .primary {
+  margin-left: auto;
+  gap: var(--space-5);
+  border-radius: var(--radius);
+  font-weight: 550;
+}
+@media (max-width: 380px) {
+  .np-dialog .modal-body { padding-inline: var(--space-5); }
+  .np-dialog .modal-head { padding-inline: var(--space-5); }
+  .np-actions .primary { padding-inline: var(--space-5); gap: var(--space-3); }
+  .np-actions .ghost { font-size: var(--text-small); }
+  .np-actions .primary svg { display: none; }
+}
+.np-actions .primary:disabled {
+  opacity: 1;
+  background: var(--hover);
+  color: var(--muted);
+  box-shadow: none;
 }
 
 .pd-head {

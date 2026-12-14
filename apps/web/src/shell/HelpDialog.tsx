@@ -25,7 +25,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     [
       ['Sidebar', 'The Lanka menu, the bell, Search, My tasks, Assistant, your projects with their canvases and views, and Deleted at the bottom'],
       ['Panel', 'Nothing selected: the canvas’s Tasks, Changes (Recently deleted in its ⋯) and Comments. A note selected: its Details (state, assignee, dates, labels, milestone), Comments and History'],
-      ['Assistant', `The chat with your AI assistant, in a panel under the page on every page: the chats in a narrow list (New chat and Close at its top), drag its top edge to resize; ${mod}J opens and closes it`],
+      ['Assistant', `Choose AI chat on the canvas or press ${mod}J. Use − to collapse it. Drag the title to move it, the top or right edge to resize it. Switch chats on the left.`],
       ['← →', 'Move along the panel’s tabs'],
       ['↑ ↓', 'In the Assistant’s list: move between the filter and the chats; Enter opens one'],
       ['My tasks', 'What you own on every canvas, by due date (blocked last, then by priority); tick one done (Undo puts it back), click it to see it. The sidebar counts what is late and what needs you'],
@@ -102,6 +102,9 @@ const SHORTCUTS: [string, [string, string][]][] = [
 const SYNTAX: [string, string][] = [
   ['/', 'In a note you edit: a menu that writes any of these for you'],
   ['# Heading', 'Headings; **bold**, *italic*, `code`, lists, - [ ] tasks, tables, links'],
+  ['- [ ] Walk', 'A checklist shows its progress across the whole note. Tick a box to update it.'],
+  ['#368778', 'Click the swatch beside a hex colour to copy the code.'],
+  ['![cover: Hill](files/hill.png)', 'Put a picture alone on the first line. Choose Use image as cover in the note tools.'],
   ['> [!tip] Title', 'A callout: note, tip, important, warning, caution, info, success'],
   ['@price = 12', 'A variable. The lines below it in the same note can use it'],
   ['@price * @count', 'A line of variables and numbers shows its result'],

@@ -133,7 +133,8 @@ fn reach_of(near: &Bx, gap: f64) -> Bx {
     }
 }
 
-fn within_reach(b: &Bx, others: &[Bx]) -> Option<(f64, f64)> {
+/// Edge to edge, including diagonals. Empty space inside a frame or selection is not an anchor.
+fn gap_vector(b: &Bx, o: &Bx) -> (f64, f64) {
     let into = |at: f64, size: f64, lo: f64, span: f64| {
         if at + size < lo {
             lo - at - size
@@ -143,20 +144,35 @@ fn within_reach(b: &Bx, others: &[Bx]) -> Option<(f64, f64)> {
             0.0
         }
     };
+    (into(b.x, b.w, o.x, o.w), into(b.y, b.h, o.y, o.h))
+}
+
+fn within_reach(moving: &[Bx], others: &[Bx]) -> Option<(f64, f64)> {
     let mut best: Option<(f64, f64, f64)> = None;
-    for o in others {
-        let r = reach_of(o, MAX_GAP);
-        let x = into(b.x, b.w, r.x, r.w);
-        let y = into(b.y, b.h, r.y, r.h);
-        if x == 0.0 && y == 0.0 {
-            return None;
-        }
-        let d = hypot(x, y);
-        if best.is_none_or(|(_, _, bd)| d < bd) {
-            best = Some((x, y, d));
+    for b in moving {
+        for o in others {
+            let (x, y) = gap_vector(b, o);
+            let d = hypot(x, y);
+            if d <= MAX_GAP {
+                return None;
+            }
+            if best.is_none_or(|(_, _, bd)| d < bd) {
+                best = Some((x, y, d));
+            }
         }
     }
-    best.map(|(x, y, _)| (x, y))
+    best.map(|(x, y, d)| {
+        let scale = (d - MAX_GAP) / d;
+        (x * scale, y * scale)
+    })
+}
+
+fn reached(b: &Bx, occupied: &[Bx]) -> bool {
+    occupied.is_empty()
+        || occupied.iter().any(|o| {
+            let (x, y) = gap_vector(b, o);
+            x * x + y * y <= MAX_GAP * MAX_GAP
+        })
 }
 
 /// Each frame's box from the notes in it.
@@ -380,25 +396,10 @@ pub fn arrange(layout: &Layout, change: &Change) -> Arranged {
     let loose: Vec<String> = moved.iter().filter(|id| !in_whole.contains(*id)).cloned().collect();
     let mut out = Arranged::default();
 
-    if !moved.is_empty() {
-        let bx = bounding_box(&moved.iter().filter_map(|id| get(&at, id)).map(|r| r.b).collect::<Vec<_>>()).expect("moved");
-        let mut others: Vec<Bx> = at.iter().filter(|r| !moved.contains(&r.id)).map(|r| r.b).collect();
-        for f in &layout.frames {
-            if whole.contains(&f.id) {
-                continue;
-            }
-            if let Some(b) = group_frame(
-                &present(f, &at)
-                    .iter()
-                    .filter(|m| !moved.contains(m))
-                    .filter_map(|m| get(&at, m))
-                    .map(|r| r.b)
-                    .collect::<Vec<_>>(),
-            ) {
-                others.push(b);
-            }
-        }
-        if let Some((sx, sy)) = within_reach(&bx, &others) {
+    if !moved.is_empty() && moved.len() < at.len() {
+        let moving: Vec<Bx> = at.iter().filter(|r| moved.contains(&r.id)).map(|r| r.b).collect();
+        let others: Vec<Bx> = at.iter().filter(|r| !moved.contains(&r.id)).map(|r| r.b).collect();
+        if let Some((sx, sy)) = within_reach(&moving, &others) {
             for r in at.iter_mut().filter(|r| moved.contains(&r.id)) {
                 r.b.x += sx;
                 r.b.y += sy;
@@ -542,9 +543,7 @@ pub fn free_spot_near(occupied: &[Bx], w: f64, h: f64, near: Option<&Bx>, below:
             !occupied
                 .iter()
                 .any(|r| x < r.x + r.w + gap && x + w + gap > r.x && y < r.y + r.h + gap && y + h + gap > r.y)
-                && occupied
-                    .iter()
-                    .any(|r| x <= r.x + r.w + MAX_GAP && x + w >= r.x - MAX_GAP && y <= r.y + r.h + MAX_GAP && y + h >= r.y - MAX_GAP)
+                && reached(&Bx { x, y, w, h }, occupied)
         };
         let right = |dy: f64| (n.x + n.w + gap, n.y + dy);
         let under = |dy: f64| (n.x, n.y + n.h + gap + dy);
@@ -573,14 +572,8 @@ pub fn free_spot_near(occupied: &[Bx], w: f64, h: f64, near: Option<&Bx>, below:
 
 /// `freeSpot` with its own `gap`.
 pub fn free_spot_gap(occupied: &[Bx], w: f64, h: f64, gap: f64) -> (f64, f64) {
-    let reached = |x: f64, y: f64| {
-        occupied.is_empty()
-            || occupied
-                .iter()
-                .any(|r| x <= r.x + r.w + MAX_GAP && x + w >= r.x - MAX_GAP && y <= r.y + r.h + MAX_GAP && y + h >= r.y - MAX_GAP)
-    };
     let fits = |x: f64, y: f64| {
-        reached(x, y)
+        reached(&Bx { x, y, w, h }, occupied)
             && !occupied
                 .iter()
                 .any(|r| x < r.x + r.w + gap && x + w + gap > r.x && y < r.y + r.h + gap && y + h + gap > r.y)
@@ -685,11 +678,17 @@ pub fn estimate_note_height(text: &str, w: f64) -> f64 {
     let joined = super::format::split_pages(text).join("\n\u{0}page\n");
     let lines: Vec<&str> = joined.split('\n').collect();
     let per_line = (((w - 28.0) / 7.4).floor()).max(16.0);
+    static TASK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s").unwrap());
     let mut h = 44.0;
+    let mut counted_tasks = false;
     let mut i = 0;
     while i < lines.len() {
         let line = lines[i];
         let t = line.trim_start();
+        if !counted_tasks && line.contains('[') && TASK.is_match(line) {
+            h += 36.0;
+            counted_tasks = true;
+        }
         let fence = if t.starts_with("```") {
             Some("```")
         } else if t.starts_with("~~~") {
@@ -725,6 +724,8 @@ pub fn estimate_note_height(text: &str, w: f64) -> f64 {
         } else if rule {
         } else if line.trim_start().starts_with('|') {
             h += 37.0;
+        } else if i == 0 && line.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("![cover:")) && has_picture(line) {
+            h += js_round(w * 0.4).min(220.0);
         } else if has_picture(line) {
             h += js_round((w - 28.0) * 0.6);
         } else {
@@ -1081,6 +1082,23 @@ mod tests {
         let (x, y) = free_spot_near(&occupied, 300.0, 100.0, Some(&near), false);
         assert!(x == 0.0 || x == 352.0);
         assert!(y < 1000.0);
+    }
+
+    #[test]
+    fn reach_uses_the_closest_pair_and_a_round_corner() {
+        let anchor = r("a", 0.0, 0.0, 200.0, 100.0).b;
+        let diagonal = r("b", 620.0, 660.0, 200.0, 100.0).b;
+        let far = r("c", -2000.0, 0.0, 200.0, 100.0).b;
+        assert!(!reached(&diagonal, &[anchor]));
+        assert_eq!(within_reach(&[far, diagonal], &[anchor]), Some((-84.0, -112.0)));
+        assert!(reached(
+            &Bx {
+                x: 536.0,
+                y: 548.0,
+                ..diagonal
+            },
+            &[anchor]
+        ));
     }
 
     #[test]

@@ -7,6 +7,19 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Lanka 1.0
 - **1.0.0 everywhere:** the app, the engine, the host and their packages carry 1.0.0, and the README no longer calls Lanka a pre-release. There is no 1.0 download yet: build it from source (INSTALL.md).
 
+### Visual notes and the floating Assistant
+- Choose **Cancel reply** to stop a pending or running answer. Your conversation and any draft stay in place.
+- Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works alongside **Plan first**.
+- **AI chat** shows attached and embedded images as clickable thumbnails. Open one to see it at full size or download an attachment from the viewer. Thinking shows a single spinner in the chat list.
+- **New project** opens with the cursor in the name field. Press Enter to create the project or use **Import ZIP…** to bring one back.
+- **AI chat** shows short progress phrases and keeps approvals and failures visible. Codex CLI now answers in the background. Choose **Retry** to pick up a saved message without posting it twice.
+- Open **AI chat** from the canvas toolbar. Collapse the conversation to keep your draft, watch for answers and restore the same session.
+- **Dark** now uses the black palette. The frame defaults to 100% opacity and 50% grain. Personalize previews connector styles, icon tiles and the selected background.
+- Markdown notes show checklist progress, copyable colour swatches and an optional cover. Try the **Welcome to Lanka** template or the updated tour.
+- Move and resize chat over the canvas. Switch sessions on the left, check the provider logo by the model and ask for an inline diagram.
+- **Personalize** has a **Background texture** dropdown and **Revert to defaults**.
+- Mac disk images include a drag-to-Applications layout. Upgrades refresh Claude plugin files and repair older Codex connections.
+
 ### Reviewing agent edits
 - **Review changes** groups local agent edits by session and compares note text, diagrams and task details. MCP Apps can show the same comparison and refresh a canvas preview. Undo stops if the note has changed again.
 - Shared canvases credit an agent edit to the agent and the teammate it worked for.

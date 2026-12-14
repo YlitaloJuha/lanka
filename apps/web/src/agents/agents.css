@@ -209,7 +209,10 @@
 
 .chat-connect-offer {
   gap: 8px;
+  line-height: 1.5;
 }
+.chat-connect-offer > span { flex-basis: 100%; }
+.chat-connect-offer b { color: var(--fg-2); }
 
 .ask-intro p {
   max-width: 520px;
@@ -422,6 +425,10 @@
   justify-content: flex-end;
 }
 
+.chat-group .pic-row {
+  max-width: 100%;
+}
+
 .pic-thumb {
   position: relative;
   display: block;
@@ -441,6 +448,14 @@
   max-width: 280px;
   height: 100%;
   object-fit: contain;
+}
+
+.chat-group .pic-thumb {
+  max-width: 100%;
+}
+
+.chat-group .pic-thumb img {
+  max-width: min(220px, 100%);
 }
 
 .cm-comment .pic-thumb img {

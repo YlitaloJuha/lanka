@@ -1,4 +1,4 @@
-// The Assistant, the bottom panel on every page: my chats, my watching agents' reports and earlier asks in a narrow list (its top:
+// The Assistant, floating over the open page: my chats, my watching agents' reports and earlier asks in a narrow list (its top:
 // Filter, New chat, Close); the open one beside it (or in its place, when the panel is narrow). The list is the only switcher; the
 // chat in front is remembered in my own doc (front-chat.ts). It stays mounted while closed, so the selection bar's Ask can open
 // it and the sidebar counts new answers.
@@ -7,9 +7,10 @@
 const AGENT_KEY = 'lanka.askAgent';
 
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { SquarePen } from 'lucide-react';
+import { Bot, ChevronUp, Minus, SquarePen, X } from 'lucide-react';
 import type { AppUser, CanvasArea, MyAsk } from '@lanka/core';
 import { InAssistant, useShell } from '../shell/context.tsx';
+import { BadgeMark } from '../shell/BadgeMark.tsx';
 import { modKey } from '../shell/PageHead.tsx';
 import { SIZES } from '../shell/frame.ts';
 import { ResizeHandle } from '../ui/ResizeHandle.tsx';
@@ -45,6 +46,7 @@ interface Props {
 export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Props) {
   const shell = useShell();
   const open = shell.assistantOpen;
+  const compact = shell.frame.assistant === 'collapsed';
   useEffect(() => {
     if (open) showTip('agents');
   }, [open]);
@@ -56,7 +58,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
   // Always loaded: the sidebar counts answers while the tab is closed
   const asks = useAsks(true);
   const chats = useAgentChats(true);
-  const { agents } = useAgents(open);
+  const { agents } = useAgents(open || compact);
   const agent = agents?.find((t) => t.local) ?? agents?.find((t) => t.connect) ?? agents?.[0];
   const connecting = useConnecting(agent);
   // Always loaded too: unread reports count in the sidebar
@@ -165,6 +167,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
       <AgentChat
         key={openChatId}
         chatId={openChatId}
+        visible={open}
         me={me}
         agent={agents?.find((a) => a.id === tokenId)}
         canvas={shell.ctx.canvas}
@@ -202,7 +205,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
         canvasOpen={shell.ctx.canvas?.id === openAsk.canvasId}
       />
     );
-  } else if (shown === 'none') {
+  } else if (shown === 'none' || (agents && !agent)) {
     content = (
       <div className="msgs-empty">
         <span className="msgs-logos">
@@ -249,10 +252,29 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
     );
   }
 
+  const label = openChatSummary?.title || openReport?.title || openAsk?.canvasTitle || 'AI chat';
+  const close = () => {
+    shell.closeAssistant();
+    shell.focusMain();
+  };
   return (
     <InAssistant badge={answered + watching.unread}>
+      {compact && (
+        <div className="chat-compact">
+          <button type="button" className="chat-expand" aria-label="Expand AI chat" title={`${label} · Expand AI chat (${modKey}J)`} onClick={() => shell.openAssistant(true)}>
+            {openChatSummary?.waiting && !agents?.find((a) => a.id === openChatSummary.tokenId)?.trouble ? <span className="chat-ring" role="status" aria-label="Waiting for an answer" /> : <Bot size={16} aria-hidden />}
+            <span className="chat-compact-title">{label}</span>
+            <BadgeMark badge={answered + watching.unread} />
+            <ChevronUp size={15} aria-hidden />
+          </button>
+          <button type="button" className="icon" aria-label="Close the Assistant" title="Close the Assistant" onClick={close}><X size={15} /></button>
+        </div>
+      )}
       <div className={`msgs ${inPane ? 'has-pane' : ''}`} style={{ '--msgs-list-w': `${listW}px` } as CSSProperties}>
         <div className="msgs-in">
+          <button type="button" className="icon chat-collapse" aria-label="Collapse AI chat" title="Collapse AI chat" onClick={shell.collapseAssistant}>
+            <Minus size={16} />
+          </button>
           <div className="msgs-list">
             <AskList
               chats={chats.chats}
@@ -269,7 +291,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
               }}
               onNew={() => setSetupDialog(true)}
               onNewChat={() => void startChat(undefined, true)}
-              onClose={() => (shell.closeAssistant(), shell.focusMain())}
+              onClose={close}
               closeKey={`${modKey}J`}
               onArchive={(id) => void archiveChat(id)}
               error={asks.error}

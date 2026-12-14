@@ -74,11 +74,28 @@ fn codex_connect_serves_text_and_all_four_apps_over_stdio() {
     assert_eq!(requests[0]["message"], "Check the load test");
     ask(
         "tools/call",
-        json!({"name":"reply_to_request","arguments":{"requestId":requests[0]["id"],"text":"Ready to test"}}),
+        json!({"name":"reply_to_request","arguments":{
+            "requestId":requests[0]["id"],"text":"Ready to test",
+            "pictures":[{"name":"signal.svg","alt":"Test passed","svg":"<svg xmlns='http://www.w3.org/2000/svg' width='48' height='36'><circle cx='24' cy='18' r='12' fill='green'/></svg>"}]
+        }}),
     );
-    assert_eq!(e.get(&path).ok(200)["messages"][1]["text"], "Ready to test");
+    let answer = &e.get(&path).ok(200)["messages"][1];
+    assert_eq!(answer["text"], "Ready to test");
+    assert!(answer["canvas"].is_null());
+    assert_eq!(answer["files"][0]["alt"], "Test passed");
+    assert_eq!(answer["files"][0]["width"], 48);
+    let pictures = ask("tools/call", json!({"name":"read_ask_pictures","arguments":{"requestId":requests[0]["id"]}}));
+    assert!(
+        pictures["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["type"] == "image" && p["mimeType"] == "image/webp")
+    );
 
     let list = ask("tools/list", json!({}));
+    let reply = list["tools"].as_array().unwrap().iter().find(|t| t["name"] == "reply_to_request").unwrap();
+    assert_eq!(reply["inputSchema"]["properties"]["pictures"]["maxItems"], 4);
     let added = ask("tools/call", json!({"name":"add_note","arguments":{"canvasId":canvas,"text":"First check"}}));
     let edit = &added["structuredContent"]["edits"][0];
     assert_eq!(edit["after"]["text"], "First check");
@@ -303,4 +320,212 @@ fn mcp_refuses_a_call_without_the_key_or_with_a_bad_token() {
     e.delete(&format!("/api/tokens/{}", e.get("/api/tokens").ok(200)["tokens"][0]["id"].as_str().unwrap()))
         .ok(204);
     assert_eq!(mcp_post(e.port, Some(&agent.token), ping).status, 401);
+}
+
+#[test]
+#[cfg(unix)]
+fn cancelling_an_active_chat_stops_only_its_local_run() {
+    for cli in ["codex", "claude"] {
+        let w = World::new();
+        let e = w.engine("ann");
+        e.start_as("Ann");
+        e.post(&format!("/api/ai/clis/{cli}/connect"), json!({})).ok(200);
+        let agent = || {
+            e.get("/api/tokens").ok(200)["tokens"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|t| t["cli"] == cli)
+                .unwrap()
+                .clone()
+        };
+        let open = || {
+            let chat = e.post("/api/agent-chats", json!({"tokenId": agent()["id"], "fresh":true})).ok(201);
+            format!("/api/agent-chats/{}", chat["id"].as_str().unwrap())
+        };
+        let started = w.path("running");
+        std::fs::write(
+            w.path(&format!("bin/{cli}")),
+            format!("#!/bin/sh\ncat >/dev/null\necho started >> '{}'\nexec sleep 45\n", started.display()),
+        )
+        .unwrap();
+        let first = open();
+        let a = e.post(&format!("{first}/messages"), json!({"text":"First"})).ok(201);
+        let second = open();
+        let b = e.post(&format!("{second}/messages"), json!({"text":"Second"})).ok(201);
+        let runs = || std::fs::read_to_string(&started).unwrap_or_default().lines().count();
+        eventually("the first run", 10, || (runs() == 1).then_some(()));
+        let cancel = |chat: &str, msg: &Value| e.post(&format!("{chat}/cancel"), json!({"messageId":msg["id"]}));
+        cancel(&first, &b).ok(409);
+        cancel(&first, &a).ok(204);
+        eventually("the other run gets its turn", 10, || (runs() == 2).then_some(()));
+        assert_eq!(e.get(&second).ok(200)["waiting"], true);
+        assert_eq!(e.get(&first).ok(200)["messages"][0]["cancelled"], true);
+        cancel(&second, &b).ok(204);
+        eventually("the runner stopped", 10, || (agent()["running"] != true).then_some(()));
+        assert!(agent()["trouble"].is_null());
+        assert!(e.get(&second).ok(200)["waiting"].is_null());
+        e.post(&format!("{first}/retry"), json!({})).ok(409);
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn claude_separates_web_search_from_ordinary_chats() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    e.post("/api/ai/clis/claude/connect", json!({})).ok(200);
+    // The desktop app publishes the engine address for the plugin's stdio bridge.
+    std::fs::write(w.path("ann/engine.json"), json!({"port":e.port,"key":super::harness::KEY}).to_string()).unwrap();
+    let tokens = e.get("/api/tokens").ok(200);
+    let token = tokens["tokens"].as_array().unwrap().iter().find(|t| t["local"] == true).unwrap();
+    let open = || {
+        e.post("/api/agent-chats", json!({"tokenId":token["id"],"fresh":true})).ok(201)["id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let web = open();
+    e.post(&format!("/api/agent-chats/{web}/messages"), json!({"text":"Public timeline","webSearch":true}))
+        .ok(201);
+    let local = open();
+    assert_ne!(web, local);
+    let reply = |id: &str| rpc("tools/call", json!({"name":"reply_to_request","arguments":{"requestId":id,"text":"Done"}}));
+    let stub = format!(
+        r#"#!/bin/sh
+set -eu
+case "$*" in
+    *'--allowedTools WebSearch'*) mode=web; reply='{}' ;;
+    *) mode=local; reply='{}' ;;
+esac
+printf '%s\n' "$@" > "$CLAUDE_CONFIG_DIR/$mode.args"
+cat > "$CLAUDE_CONFIG_DIR/$mode.prompt"
+export LANKA_DESKTOP_DATA='{}'
+pipe="$CLAUDE_CONFIG_DIR/requests-$$"
+mkfifo "$pipe"
+'{}' --mcp --as claude < "$pipe" | (
+    exec 3>"$pipe"
+    printf '%s\n' '{}' >&3
+    IFS= read -r requests
+    printf '%s\n' "$requests" > "$CLAUDE_CONFIG_DIR/$mode.batch"
+    printf '%s\n' "$reply" >&3
+    IFS= read -r answer
+)
+"#,
+        reply(&web),
+        reply(&local),
+        w.path("ann").display(),
+        env!("CARGO_BIN_EXE_lanka-engine"),
+        rpc("tools/call", json!({"name":"wait_for_requests","arguments":{"timeoutSeconds":0}}))
+    );
+    std::fs::write(w.path("bin/claude"), stub).unwrap();
+    e.post(&format!("/api/agent-chats/{local}/messages"), json!({"text":"Private budget"})).ok(201);
+    for (mode, id) in [("web", &web), ("local", &local)] {
+        eventually(&format!("a {mode} reply via the Claude bridge"), 12, || {
+            (e.get(&format!("/api/agent-chats/{id}")).ok(200)["messages"][1]["text"] == "Done").then_some(())
+        });
+        let read = |suffix: &str| std::fs::read_to_string(w.path(&format!("claude-home/{mode}.{suffix}"))).unwrap();
+        let batch = parsed(&read("batch"));
+        let requests = parsed(batch["result"]["content"][0]["text"].as_str().unwrap());
+        assert_eq!(requests.as_array().unwrap().len(), 1);
+        assert_eq!(requests[0]["id"], id.as_str());
+        assert_eq!(requests[0]["webSearch"] == true, mode == "web");
+        let args = read("args");
+        let deny = args.split("--disallowedTools\n").nth(1).unwrap().lines().next().unwrap();
+        assert!(deny.contains("WebFetch") && deny.contains("Bash"));
+        assert_eq!(deny.contains("WebSearch"), mode == "local");
+        assert_eq!(read("prompt").contains("Use web search"), mode == "web");
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn codex_answers_without_a_terminal_and_retries_the_same_message() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    std::fs::create_dir_all(w.path("codex-home")).unwrap();
+    let config = w.path("codex-home/config.toml");
+    std::fs::write(&config, "model = 'my-model'\n[mcp_servers.extra]\ncommand = 'other'\n").unwrap();
+    e.post("/api/ai/clis/codex/connect", json!({})).ok(200);
+    let agent = || {
+        e.get("/api/tokens").ok(200)["tokens"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["cli"] == "codex")
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(agent()["ready"], true);
+    let chat = e.post("/api/agent-chats", json!({"tokenId": agent()["id"]})).ok(201);
+    let path = format!("/api/agent-chats/{}", chat["id"].as_str().unwrap());
+    e.post(&format!("{path}/retry"), json!({})).ok(409);
+    let stub = w.path("bin/codex");
+    std::fs::write(&stub, "#!/bin/sh\ncat >/dev/null\necho 'Not logged in' >&2\nexit 1\n").unwrap();
+    e.post(&format!("{path}/messages"), json!({"text":"First private question"})).ok(201);
+    eventually("a failed run with a sign-in hint", 8, || (agent()["trouble"] == "codex-login").then_some(()));
+    let entry = std::fs::read_to_string(&config).unwrap().parse::<toml_edit::DocumentMut>().unwrap();
+    let lanka = &entry["mcp_servers"]["lanka"];
+    let script = format!(
+        r#"#!/bin/sh
+set -eu
+printf '%s\n' "$@" > "$CODEX_HOME/args"
+cat > "$CODEX_HOME/prompt"
+export LANKA_DESKTOP_DATA='{}'
+pipe="$CODEX_HOME/requests-$$"
+mkfifo "$pipe"
+'{}' --mcp --as codex < "$pipe" | (
+    exec 3>"$pipe"
+    printf '%s\n' '{}' >&3
+    IFS= read -r requests
+    case "$requests" in *'private question'*) ;; *) exit 1 ;; esac
+    printf '%s\n' '{}' >&3
+    IFS= read -r reply
+)
+"#,
+        lanka["env"]["LANKA_DESKTOP_DATA"].as_str().unwrap(),
+        lanka["command"].as_str().unwrap(),
+        rpc("tools/call", json!({"name":"wait_for_requests","arguments":{"timeoutSeconds":0}})),
+        rpc(
+            "tools/call",
+            json!({"name":"reply_to_request","arguments":{"requestId":chat["id"],"text":"Answer in Lanka"}})
+        ),
+    );
+    std::fs::write(&stub, script).unwrap();
+    e.post(&format!("{path}/retry"), json!({})).ok(204);
+    for index in [1, 3, 5] {
+        let search = index == 3;
+        if index > 1 {
+            e.post(&format!("{path}/messages"), json!({"text":"Another private question", "webSearch":search}))
+                .ok(201);
+        }
+        eventually("a reply via the Codex bridge", 10, || {
+            (e.get(&path).ok(200)["messages"][index]["text"] == "Answer in Lanka").then_some(())
+        });
+        let args = std::fs::read_to_string(w.path("codex-home/args")).unwrap();
+        let mode = if search { "live" } else { "disabled" };
+        assert!(args.contains(&format!("web_search=\"{mode}\"")), "{args}");
+        assert_eq!(args.matches("web_search=").count(), 1);
+        assert!(args.contains("--sandbox\nread-only") && args.contains("features.shell_tool=false"));
+        let prompt = std::fs::read_to_string(w.path("codex-home/prompt")).unwrap();
+        assert_eq!(prompt.contains("Use web search"), search);
+        assert_eq!(e.get(&path).ok(200)["messages"][index - 1]["webSearch"] == true, search);
+    }
+    assert!(agent()["trouble"].is_null());
+    assert!(!w.path("terminal.log").exists());
+    let args = std::fs::read_to_string(w.path("codex-home/args")).unwrap();
+    let prompt = std::fs::read_to_string(w.path("codex-home/prompt")).unwrap();
+    assert!(
+        args.starts_with("exec\n") && args.contains("--sandbox\nread-only") && args.contains("features.shell_tool=false"),
+        "{args}"
+    );
+    assert!(args.contains("reply_to_request") && !args.contains("delete_node") && !args.contains("create_issue"));
+    assert!(prompt.contains("wait_for_requests") && prompt.contains("reply_to_request"));
+    assert!(!args.contains("private question") && !prompt.contains("private question"));
+    e.post(&format!("{path}/retry"), json!({})).ok(409);
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, text.replace("[mcp_servers.lanka]", "[mcp_servers.lanka]\nenabled = false")).unwrap();
+    assert!(agent()["ready"].is_null());
 }

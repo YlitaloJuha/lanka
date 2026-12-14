@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { LOOK_PARTS, LOOK_PATTERNS, LOOK_SURFACES, cleanLook, type LookChoices } from '@lanka/core';
 import { CORNER_GLOW, glowColour, glowLayers, grainLayer } from './look-colours.ts';
 import { GRAIN, OPACITY_RANGE, type LookGlow } from '@lanka/core';
-import { ACCENTS, BLACK, CANVAS_PATTERNS, COOL, FRAME_GLOW, FRAME_MUTED, FROST_OPACITY, LANKA_ACCENT, LOOK_TOKENS, PART_DERIVED, PART_SCOPES, SURFACES, accentTokens, contrast, isHexColour, partRules, partTokens, patternInk, toneFrom, type Tokens } from './look-colours.ts';
+import { ACCENTS, CANVAS_PATTERNS, COOL, FRAME_GLOW, FRAME_MUTED, FROST_OPACITY, LANKA_ACCENT, LOOK_TOKENS, PART_DERIVED, PART_SCOPES, SURFACES, accentTokens, contrast, isHexColour, partRules, partTokens, patternInk, toneFrom, type Tokens } from './look-colours.ts';
 
 // The surfaces of Lanka's own tone that an accent can sit on, from styles.css
 const LIGHT = ['#ffffff', '#f4f6f9', '#eef1f5'];
-const DARK = ['#141a23', '#0b0f16', '#1a212c'];
+const DARK = ['#0a0a0b', '#000000', '#0d0d0e'];
 
 /** Colours from all over: every hue at several saturations and lightnesses, plus greys and the extremes. */
 const SWEEP = (() => {
@@ -36,8 +36,8 @@ describe('accentTokens', () => {
       const c = [1, 3, 5].map((i) => Math.round(parseInt(colour.slice(i, i + 2), 16) * part + parseInt(over.slice(i, i + 2), 16) * (1 - part)));
       return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
     };
-    const FRAMES = [['#e4e8ee', '#262d38'], ...SURFACES.slice(1).map((s) => s.tone['--frame-bg']!)] as (readonly [string, string])[];
-    const CARDS = [['#ffffff', '#1a212c'], ...SURFACES.slice(1).map((s) => s.tone['--elevated']!)] as (readonly [string, string])[];
+    const FRAMES = [['#e4e8ee', '#000000'], ...SURFACES.slice(1).map((s) => s.tone['--frame-bg']!)] as (readonly [string, string])[];
+    const CARDS = [['#ffffff', '#0d0d0e'], ...SURFACES.slice(1).map((s) => s.tone['--elevated']!)] as (readonly [string, string])[];
     // Each tone with accents from all over, and Lanka's own tone
     const tones: (Tokens | undefined)[] = [undefined, ...SURFACES.slice(1).map((s) => s.tone)];
     for (const tone of tones) {
@@ -81,7 +81,7 @@ describe('surface tones', () => {
 
   // Every tone of ours, and your own from colours all over the wheel
   const OWN = ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#000000', '#ffffff', '#808080'].map((hex) => ({ label: `From ${hex}`, tone: toneFrom(hex) }));
-  for (const s of [...SURFACES, ...OWN, { label: 'Black', tone: BLACK }]) {
+  for (const s of [...SURFACES, ...OWN, { label: 'Default', tone: COOL }]) {
     if (!Object.keys(s.tone).length) continue;
     for (const side of [0, 1] as const) {
       const value = (k: string) => s.tone[k]![side];
@@ -94,7 +94,7 @@ describe('surface tones', () => {
       it(`${name}: text on the frame, and the frame apart from the islands`, () => {
         for (const text of ['--fg', '--fg-2', '--muted']) expect(contrast(value(text), value('--frame-bg')), text).toBeGreaterThanOrEqual(4.5);
         // Black's frame is black too: a line draws its islands (shell.css)
-        expect(contrast(value(s.tone === BLACK ? '--line' : '--frame-bg'), value('--island'))).toBeGreaterThanOrEqual(1.2);
+        expect(contrast(value(side && s.tone === COOL ? '--line' : '--frame-bg'), value('--island'))).toBeGreaterThanOrEqual(1.2);
       });
     }
   }
@@ -212,8 +212,12 @@ describe('a colour per part', () => {
     const tones = [COOL, ...SURFACES.slice(1).map((s) => s.tone)];
     const parts = CHOICES.map((value) => ({ frame: partTokens({ parts: { frame: value } }, 'frame'), windows: partTokens({ parts: { windows: value } }, 'windows') }));
     for (const side of [0, 1] as const) {
-      for (const tone of tones) expect(contrast(tone['--frame-bg']![side], tone['--island']![side])).toBeGreaterThanOrEqual(1.2);
-      for (const a of parts) expect(contrast(a.frame['--frame-bg']![side], a.windows['--island']![side])).toBeGreaterThanOrEqual(1.2);
+      for (const { frame, windows } of [...tones.map((tone) => ({ frame: tone, windows: tone })), ...parts]) {
+        const island = windows['--island']![side];
+        const background = frame['--frame-bg']![side];
+        const edge = side === 1 && background === island ? windows['--line']![side] : background;
+        expect(contrast(edge, island)).toBeGreaterThanOrEqual(1.2);
+      }
     }
   });
 
@@ -258,7 +262,7 @@ describe('a colour per part', () => {
 describe('the frame’s glow', () => {
   const styles = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   const mix = (colour: string, under: string, share: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(colour.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
-  const TONES: [string, Tokens][] = [['Cool', COOL], ...SURFACES.slice(1).map((s): [string, Tokens] => [s.label, s.tone]), ['Black', BLACK], ...['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#000000', '#ffffff'].map((hex): [string, Tokens] => [`From ${hex}`, toneFrom(hex)])];
+  const TONES: [string, Tokens][] = [['Cool', COOL], ...SURFACES.slice(1).map((s): [string, Tokens] => [s.label, s.tone]), ...['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#000000', '#ffffff'].map((hex): [string, Tokens] => [`From ${hex}`, toneFrom(hex)])];
   const SOME = [undefined, ...ACCENTS.map((a) => a.hex), '#ffff00', '#00ffff', '#000000', '#ffffff', '#ff00ff'];
 
   it('is the share styles.css mixes, and the frame’s muted text is the mix it makes', () => {
@@ -289,7 +293,7 @@ describe('the frame’s glow', () => {
       for (const accent of SOME) {
         const own = !accent && tone === COOL;
         const t = { ...tone, ...(own ? LANKA_ACCENT : accentTokens(accent ?? ACCENTS[0].hex, tone === COOL ? undefined : tone)) };
-        for (const side of label === 'Black' ? ([1] as const) : ([0, 1] as const)) {
+        for (const side of [0, 1] as const) {
           const glowed = mix(t[side ? '--accent-fill' : '--accent']![side], t['--frame-bg']![side], FRAME_GLOW[side]);
           const at = `${accent ?? 'Lanka blue'} on ${label} ${side ? 'dark' : 'light'}`;
           const muted = mix(t['--fg-2']![side], t['--muted']![side], FRAME_MUTED);

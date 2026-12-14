@@ -52,12 +52,29 @@ test('Codex’s model is chosen in Connect AI and saved (stub CLIs)', async ({ p
     return page.getByRole('dialog', { name: 'Connect AI' });
   };
   let dialog = await open();
-  const model = dialog.getByRole('button', { name: /^Model: Default/ });
-  await expect(model.last()).toBeVisible();
-  await model.last().click();
+  const model = dialog.locator('.ai-cli').filter({ hasText: 'Codex CLI' }).getByRole('button', { name: /^Model: Default/ });
+  await model.click();
+  const menu = dialog.getByRole('menu', { name: 'Model' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const choices = menu.getByRole('menuitemradio');
+  expect(await choices.evaluateAll((rows) => rows.every((row) => {
+    const words = row.querySelector('.chat-pick-words')!.getBoundingClientRect();
+    const button = row.getBoundingClientRect();
+    return words.top >= button.top && words.bottom <= button.bottom;
+  }))).toBe(true);
+  const saved = () => page.waitForResponse((response) => response.url().endsWith('/api/claude/local/thinking') && response.ok());
+  await Promise.all([saved(), dialog.getByRole('menuitemradio', { name: /^GPT-6\.2 Sol/ }).click()]);
+  // Saving the other CLI’s effort must preserve the Codex model.
+  await dialog.getByRole('button', { name: /^Effort:/ }).click();
+  await Promise.all([saved(), dialog.getByRole('menuitemradio', { name: /^Medium/ }).click()]);
+  await page.reload();
+  dialog = await open();
+  await dialog.getByRole('button', { name: 'Effort: Medium' }).click();
+  await Promise.all([saved(), dialog.getByRole('menuitemradio', { name: /^Default/ }).click()]);
+  await dialog.getByRole('button', { name: 'Model: GPT-6.2 Sol' }).click();
   await dialog.getByRole('menuitem', { name: 'Other model…' }).click();
   await dialog.getByLabel('Model id').fill('codex-test-1');
-  await dialog.getByRole('button', { name: 'Use', exact: true }).click();
+  await Promise.all([saved(), dialog.getByRole('button', { name: 'Use', exact: true }).click()]);
   await expect(dialog.getByRole('button', { name: 'Model: codex-test-1' })).toBeVisible();
   await page.reload();
   dialog = await open();
@@ -65,4 +82,34 @@ test('Codex’s model is chosen in Connect AI and saved (stub CLIs)', async ({ p
   await dialog.getByRole('button', { name: 'Model: codex-test-1' }).click();
   await dialog.getByRole('menuitemradio', { name: /^Default/ }).click();
   await expect(dialog.getByRole('button', { name: 'Model: codex-test-1' })).toHaveCount(0);
+});
+
+test('Codex runs on send and offers retry for a silent CLI without duplicating a message', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('menuitem', { name: 'Connect AI…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Connect AI' });
+  await dialog.getByRole('button', { name: 'Connect Codex CLI' }).click();
+  try {
+    await expect(dialog.getByText('Configured', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/No terminal needed/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await openAgents(page);
+    const list = page.getByRole('region', { name: 'Chats', exact: true });
+    await list.getByRole('button', { name: /New chat.*Codex CLI on this computer/ }).click();
+    const chat = page.getByRole('region', { name: 'Chat with Codex CLI on this computer' });
+    const input = chat.getByRole('textbox', { name: /Message to/ });
+    await expect(chat.getByText(/isn’t running/)).toHaveCount(0);
+    await input.fill('Check these notes');
+    await input.press('Enter');
+    await expect(chat.getByText('Codex didn’t reply.', { exact: true })).toBeVisible();
+    await expect(chat.locator('.reply-phrase')).toHaveCount(0);
+    await expect(chat.getByText(/Claude/)).toHaveCount(0);
+    const retry = page.waitForResponse((response) => response.url().endsWith('/retry'));
+    await chat.getByRole('button', { name: 'Retry' }).click();
+    expect((await retry).status()).toBe(204);
+    await expect(chat.locator('.chat-bubble')).toHaveCount(1);
+  } finally {
+    await page.evaluate(() => fetch('/api/ai/clis/codex/connect', { method: 'DELETE' }).then(() => {}));
+  }
 });

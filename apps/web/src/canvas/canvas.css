@@ -69,7 +69,12 @@
   cursor: pointer;
 }
 
-.lk-view-btn:hover {
+.lk-view-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lk-view-btn:hover:not(:disabled) {
   background: var(--hover);
   color: var(--fg);
 }
@@ -248,6 +253,10 @@
   height: auto;
   min-height: var(--header-h);
   padding-block: var(--space-2);
+}
+/* Let long titles shrink before a new review chip pushes the canvas down. */
+@container canvas-head (width > 410px) {
+  .shell-head .shell-crumbs { flex-basis: 180px; }
 }
 @container canvas-head (max-width: 1160px) {
   .shell-head-chips:has([data-tour="changes"]):has(.lk-review-chip) .head-chip.is-quiet { font-size: 0; gap: 0; }
@@ -442,6 +451,11 @@
   line-height: 1.15;
 }
 
+/* Two title lines and a status line share the height left after the gap. */
+.lk-map-label:has(> span) strong {
+  font-size: min(calc(var(--map-scale) * var(--text-note)), calc((100cqh - var(--space-2)) / 3.4));
+}
+
 .lk-map-label > div {
   display: none;
   color: var(--fg-2);
@@ -467,7 +481,8 @@
   align-items: center;
   gap: var(--space-4);
   color: var(--fg-2);
-  font-size: calc(var(--map-scale) * var(--text-small));
+  font-size: min(calc(var(--map-scale) * var(--text-small)), calc((100cqh - var(--space-2)) / 4));
+  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -528,6 +543,41 @@
 
 /* Header: title, the hover tools, then the meta slot (state, owner, votes, pager, code, comments) at the right edge.
    Facts too wide for the note wrap to a line of their own instead of clipping. */
+.lk-note-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  flex: none;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  cursor: grab;
+}
+
+.lk-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px var(--note-pad-x) 2px;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.lk-checklist .lk-progress {
+  height: 5px;
+  animation: none;
+}
+
+.lk-checklist .lk-progress > span {
+  min-width: 0;
+  background: var(--success);
+}
+
+.lk-checklist .lk-progress > span::after {
+  display: none;
+}
+
 .lk-node-head {
   display: flex;
   align-items: center;
@@ -3014,7 +3064,6 @@ a.lk-plan-file-path:hover .lk-plan-file-name {
   top: 0;
   left: 0;
   border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: var(--radius-xl);
   background: color-mix(in srgb, var(--accent) 3%, transparent);
   pointer-events: none;
   animation: lk-fade var(--motion) var(--ease-out);

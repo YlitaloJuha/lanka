@@ -34,6 +34,21 @@ test('an incoming agent edit leaves the canvas in place at laptop width', async 
   expect(await top()).toBe(before);
 });
 
+test('a first review badge keeps a long-titled canvas still at laptop width', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  const headers = await tokenOf(page, 'E2E implementation assistant');
+  await newCanvas(page, 'Brake light requirements and acceptance criteria');
+  const id = /\/c\/([^/?#]+)/.exec(page.url())![1]!;
+  const top = () => page.locator('.react-flow__pane').evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await apiNote(request, headers, id, 'Brake light');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('button', { name: 'Review changes' })).toBeVisible();
+  await expect(header.locator('.head-chip.is-quiet')).toContainText('E2E implementation assistant');
+  expect(await top()).toBe(before);
+});
+
 test('engineering status keeps completion separate from acceptance checks and evidence', async ({ page, request }) => {
   await page.goto('/');
   const headers = await tokenOf(page, 'E2E engineering status');
@@ -346,4 +361,79 @@ test('an empty canvas moved about reopens on the notes an agent added since', as
   const { id } = (await res.json()) as { id: string };
   await page.reload();
   await expect(page.locator(`.react-flow__node[data-id="${id}"]`)).toBeInViewport();
+});
+
+test('a zoomed-out note fits two whole title lines above its status', async ({ page, request }) => {
+  await page.goto('/');
+  const headers = await tokenOf(page, 'E2E short task');
+  const id = await apiCanvas(request, headers, 'Short task');
+  const note = await apiNote(request, headers, id, 'Review the revised dimensions and tolerances for the mounting bracket', { w: 490 });
+  await apiTrack(request, headers, id, note, { state: 'done' });
+  await page.goto('/c/' + id);
+  await expect(page.locator('.lk-view-zoom')).toHaveText('100%');
+  const label = page.locator('.lk-map-label');
+  const out = page.getByRole('button', { name: 'Zoom out', exact: true });
+  for (const zoom of [70, 50]) {
+    const current = parseInt(await page.locator('.lk-view-zoom').innerText());
+    for (let z = current; z > zoom; z -= 10) await out.click();
+    await expect(page.locator('.lk-view-zoom')).toHaveText(zoom + '%');
+    await expect(label.locator('span')).toHaveText('Done');
+    const fit = await label.evaluate((box) => {
+      const title = box.querySelector('strong')!;
+      const status = box.querySelector('span')!;
+      return {
+        lines: title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight),
+        gap: status.offsetTop - title.offsetTop - title.offsetHeight,
+        inside: status.offsetTop + status.offsetHeight <= box.clientHeight,
+      };
+    });
+    expect(fit.lines).toBeCloseTo(2, 1);
+    expect(fit.gap).toBeGreaterThan(0);
+    expect(fit.inside).toBe(true);
+  }
+});
+
+test('zoom out follows the spread of the notes, the window and an older saved view', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const headers = await tokenOf(page, 'E2E zoom limits');
+  await page.evaluate(() => localStorage.setItem('lanka.wheel', 'zoom'));
+  const out = page.getByRole('button', { name: 'Zoom out', exact: true });
+  const zoom = () => page.locator('.lk-view-zoom').evaluate((el) => parseInt(el.textContent!));
+  const open = async (spacing: number) => {
+    const id = await apiCanvas(request, headers, 'Zoom spacing ' + spacing);
+    for (let i = 0; i < 5; i++) await apiNote(request, headers, id, 'Note ' + i, { y: i * spacing, w: 280 });
+    await page.goto('/c/' + id);
+    await expect(page.locator('.react-flow__node-text')).toHaveCount(5);
+    await expect(out).toBeEnabled();
+    await out.evaluate((button: HTMLButtonElement) => {
+      for (let i = 0; i < 12; i++) button.click();
+    });
+    await expect(out).toBeDisabled();
+    return id;
+  };
+  const id = await open(140);
+  const compact = await zoom();
+  expect(compact).toBeGreaterThan(10);
+  await page.locator('.lk-view-zoom').click();
+  await expect(out).toBeEnabled();
+  await page.mouse.move(900, 410);
+  await page.mouse.wheel(0, 3000);
+  await expect(out).toBeDisabled();
+  expect(await zoom()).toBe(compact);
+  await page.evaluate((id) => localStorage.setItem('lanka.viewport.' + id, JSON.stringify({ x: -3000, y: 2000, zoom: 0.02 })), id);
+  await page.reload();
+  await expect(out).toBeDisabled();
+  await expect.poll(zoom).toBe(compact);
+  await expect(page.locator('.react-flow__node-text').first()).toBeInViewport();
+  await open(540);
+  const spread = await zoom();
+  expect(spread).toBeLessThan(compact);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await expect.poll(zoom).toBeGreaterThan(spread);
+  await expect(out).toBeDisabled();
+  await page.locator('.lk-view-zoom').click();
+  await expect(out).toBeEnabled();
+  for (const note of await page.locator('.react-flow__node-text').all()) await expect(note).toBeInViewport();
 });

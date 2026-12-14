@@ -820,7 +820,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-@codemirror/view 6.44.2
+@codemirror/view 6.44.3
 Licence: MIT
 By: Marijn Haverbeke
 
@@ -2070,7 +2070,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
-@xyflow/react 13.0.3
+@xyflow/react 13.1.0
 Licence: MIT
 Home: https://reactflow.dev
 
@@ -2097,7 +2097,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-@xyflow/system 1.0.1
+@xyflow/system 1.0.2
 Licence: MIT
 Home: https://github.com/xyflow/xyflow#readme
 

@@ -127,6 +127,9 @@ fn parse_toml(path: &FsPath, text: &str) -> Result<DocumentMut, String> {
 pub fn codex_connect(path: &FsPath, s: &McpCommand) -> Result<bool, String> {
     let old = read_text(path)?;
     let mut doc = parse_toml(path, old.as_deref().unwrap_or(""))?;
+    if matches_bridge(&doc, s) {
+        return Ok(false);
+    }
     let servers = doc.entry("mcp_servers").or_insert_with(|| {
         let mut t = Table::new();
         t.set_implicit(true);
@@ -165,30 +168,137 @@ pub fn codex_disconnect(path: &FsPath) -> Result<bool, String> {
 }
 
 fn codex_connected(path: &FsPath, expected: &McpCommand) -> bool {
-    let Some(doc) = read_text(path).ok().flatten().and_then(|t| t.parse::<DocumentMut>().ok()) else {
-        return false;
-    };
+    read_text(path)
+        .ok()
+        .flatten()
+        .and_then(|t| t.parse::<DocumentMut>().ok())
+        .is_some_and(|doc| matches_bridge(&doc, expected))
+}
+
+fn matches_bridge(doc: &DocumentMut, expected: &McpCommand) -> bool {
     let Some(entry) = doc.get("mcp_servers").and_then(|servers| servers.get(SERVER)) else {
         return false;
     };
     let args = entry.get("args").and_then(Item::as_array);
-    entry.get("enabled").and_then(Item::as_bool) != Some(false)
+    entry.get("url").is_none()
+        && entry.get("enabled").is_none_or(|v| v.as_bool() == Some(true))
         && entry.get("command").and_then(Item::as_str) == Some(expected.command.as_str())
         && args.is_some_and(|args| args.iter().map(|a| a.as_str()).eq(expected.args.iter().map(|a| Some(a.as_str()))))
         && entry.get("env").and_then(|env| env.get("LANKA_DESKTOP_DATA")).and_then(Item::as_str) == expected.data.as_deref()
 }
 
-/// An entry written before each CLI spoke for itself: it runs `--mcp` without `--as`.
-fn answers_as_claude(args: &[String]) -> bool {
-    args.iter().any(|a| a == "--mcp") && !args.iter().any(|a| a == "--as")
+/// Narrow the user's configuration for this run alone. Keep authentication, model and tool restrictions.
+fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, web_search: bool) -> Option<Vec<String>> {
+    if !matches_bridge(doc, expected) {
+        return None;
+    }
+    let servers = doc.get("mcp_servers")?.as_table_like()?;
+    let entry = servers.get(SERVER)?;
+    let tools = [
+        "wait_for_requests",
+        "reply_to_request",
+        "read_guide",
+        "read_ask_pictures",
+        "list_projects",
+        "list_canvases",
+        "search",
+        "read_canvas",
+        "list_items",
+        "list_milestones",
+        "list_changes",
+        "list_comments",
+        "read_comment_files",
+        "node_history",
+        "find_icons",
+        "add_note",
+        "edit_note",
+        "set_item",
+    ];
+    let mut allowed = Array::new();
+    for tool in tools {
+        let includes = |list: &Item| list.as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(tool)));
+        if entry.get("enabled_tools").is_none_or(includes) && !entry.get("disabled_tools").is_some_and(includes) {
+            allowed.push(tool);
+        } else if matches!(tool, "wait_for_requests" | "reply_to_request") {
+            return None;
+        }
+    }
+    let mut args = ["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--json"]
+        .map(str::to_string)
+        .to_vec();
+    args.extend(model_flags(model));
+    for opt in [
+        "features.shell_tool=false",
+        "features.apps=false",
+        "features.multi_agent=false",
+        "features.plugins=false",
+        if web_search { "web_search=\"live\"" } else { "web_search=\"disabled\"" },
+        "mcp_servers.lanka.required=true",
+    ] {
+        args.extend(["-c".into(), opt.into()]);
+    }
+    for (name, _) in servers.iter().filter(|(name, _)| *name != SERVER) {
+        if !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')) {
+            return None;
+        }
+        args.extend(["-c".into(), format!("mcp_servers.{name}.enabled=false")]);
+    }
+    args.extend(["-c".into(), format!("mcp_servers.lanka.enabled_tools={allowed}"), "-".into()]);
+    Some(args)
 }
 
-/// The command of Lanka's entry in Codex's config, when it is from before `--as`.
-pub fn codex_entry_is_old(path: &FsPath) -> Option<String> {
-    let d = read_text(path).ok().flatten()?.parse::<DocumentMut>().ok()?;
-    let entry = d.get("mcp_servers")?.get(SERVER)?;
-    let args: Vec<String> = entry.get("args")?.as_array()?.iter().filter_map(|a| a.as_str().map(str::to_string)).collect();
-    answers_as_claude(&args).then(|| entry.get("command")?.as_str().map(str::to_string))?
+/// Update just the managed fields of a recognized local bridge. Don't opt a disabled or custom server back in.
+fn upgrade_bridge(path: &FsPath, expected: &McpCommand, connected: bool) -> Result<bool, String> {
+    let Some(old) = read_text(path)? else {
+        return Ok(false);
+    };
+    let mut doc = parse_toml(path, &old)?;
+    let Some(entry) = doc.get_mut("mcp_servers").and_then(|s| s.get_mut(SERVER)).and_then(Item::as_table_mut) else {
+        return Ok(false);
+    };
+    if entry.contains_key("url") || entry.get("enabled").is_some_and(|v| v.as_bool() != Some(true)) {
+        return Ok(false);
+    }
+    let Some(command) = entry.get("command").and_then(Item::as_str) else {
+        return Ok(false);
+    };
+    let data = entry.get("env").and_then(|env| env.get("LANKA_DESKTOP_DATA"));
+    if data.is_some_and(|d| d.as_str().is_none() || d.as_str() != expected.data.as_deref()) {
+        return Ok(false);
+    }
+    // A previous app bundle might have been moved. Require both the existing local token and an exact data folder match.
+    let moved = command != expected.command;
+    if moved {
+        let name = FsPath::new(command).file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        if !connected || data.is_none() || !matches!(name.to_ascii_lowercase().as_str(), "lanka" | "lanka-engine" | "lanka-desktop") {
+            return Ok(false);
+        }
+    }
+    let Some(args) = entry
+        .get("args")
+        .and_then(Item::as_array)
+        .and_then(|a| a.iter().map(|v| v.as_str()).collect::<Option<Vec<_>>>())
+    else {
+        return Ok(false);
+    };
+    let legacy = args == expected.args[..expected.args.len() - 2] || args == ["--mcp"];
+    let standard = args == expected.args || args == ["--mcp", "--as", "codex"];
+    if !legacy && (!standard || !connected || (!moved && data.is_some() && args == expected.args)) {
+        return Ok(false);
+    }
+    if data.is_none()
+        && let Some(dir) = &expected.data
+    {
+        let Some(env) = entry.entry("env").or_insert(Item::Table(Table::new())).as_table_like_mut() else {
+            return Ok(false);
+        };
+        env.insert("LANKA_DESKTOP_DATA", value(dir.as_str()));
+    }
+    let mut args = Array::new();
+    expected.args.iter().for_each(|a| args.push(a.as_str()));
+    entry["args"] = value(args);
+    entry["command"] = value(expected.command.as_str());
+    write_backed_up(path, Some(&old), &doc.to_string())
 }
 
 pub fn default_model_of(cli: Cli, text: &str) -> Option<String> {
@@ -214,6 +324,11 @@ fn default_model(e: &Engine, cli: Cli) -> Option<String> {
 // --- The engine ---
 
 impl Engine {
+    pub(super) fn codex_run_args(&self, web_search: bool) -> Option<Vec<String>> {
+        let doc = read_text(&codex_path()).ok()??.parse::<DocumentMut>().ok()?;
+        codex_run_args(&doc, &self.mcp_command(Cli::Codex).ok()?, &self.agent_cli_model("codex"), web_search)
+    }
+
     /// The command a CLI runs for Lanka's MCP server: the desktop app, else this engine's own executable (it answers `--mcp` too).
     fn mcp_command(&self, cli: Cli) -> Result<McpCommand, String> {
         let data = self.config.app_data.clone().or_else(|| Some(self.config.data.to_string_lossy().into_owned()));
@@ -242,16 +357,22 @@ impl Engine {
 
     /// Codex's local token ids.
     fn cli_tokens(&self, cli: Cli) -> Vec<String> {
-        crate::native::tokens::list(&self.db.lock().expect("db"), &self.person_id())
+        let db = self.db.lock().expect("db");
+        let person = self.person_id();
+        crate::native::tokens::list(&db, &person)
             .iter()
             .filter(|t| t["cli"] == json!(cli.id()) && t["local"] != json!(true))
             .filter_map(|t| t["id"].as_str().map(str::to_string))
             .collect()
     }
 
+    fn has_cli_token(&self, cli: Cli) -> bool {
+        self.cli_tokens(cli).iter().any(|id| self.token_alive(id))
+    }
+
     /// A CLI's own agent ("Codex CLI on this computer"): the token it keeps, made when it has none.
     fn cli_agent_token(&self, cli: Cli) -> bool {
-        if !self.cli_tokens(cli).is_empty() {
+        if self.has_cli_token(cli) {
             return false;
         }
         let db = self.db.lock().expect("db");
@@ -262,8 +383,7 @@ impl Engine {
     fn cli_connected(&self, cli: Cli) -> bool {
         match cli {
             Cli::Claude => self.claude_here() && !self.claude_local_tokens().is_empty(),
-            // An entry from before each CLI had its own agent has no token: connect again to move it over
-            Cli::Codex => self.mcp_command(cli).is_ok_and(|s| codex_connected(&codex_path(), &s)) && !self.cli_tokens(cli).is_empty(),
+            Cli::Codex => self.mcp_command(cli).is_ok_and(|s| codex_connected(&codex_path(), &s)) && self.has_cli_token(cli),
         }
     }
 
@@ -277,6 +397,9 @@ impl Engine {
             Cli::Codex => codex_path(),
         };
         let (changed, made) = self.cli_write(cli, &path).map_err(fail)?;
+        if !self.cli_connected(cli) {
+            return Err((409, "Couldn’t verify the Codex configuration. Check the Lanka entry and try again.".into()));
+        }
         let mut steps = vec![format!("{} Lanka’s tools in {}", if changed { "Added" } else { "Already had" }, path.display())];
         if made {
             steps.push(format!("Made its own agent “{}”", cli_agent_name(cli)));
@@ -322,14 +445,22 @@ impl Engine {
         save().map_err(|e| format!("Couldn’t write {}: {e}", file.display()))
     }
 
-    /// Upgrade this installation's Codex entry from before `--as`.
+    /// Repair a legacy Codex bridge on startup without rotating a session's token.
     pub fn upgrade_cli_entries(&self) -> usize {
         self.upgrade_entries(&codex_path())
     }
 
     fn upgrade_entries(&self, codex: &FsPath) -> usize {
-        let own = self.mcp_command(Cli::Codex).ok().map(|c| c.command);
-        usize::from(codex_entry_is_old(codex).is_some_and(|c| Some(c) == own) && self.cli_write(Cli::Codex, codex).is_ok())
+        let Ok(expected) = self.mcp_command(Cli::Codex) else {
+            return 0;
+        };
+        let connected = self.has_cli_token(Cli::Codex);
+        if !matches!(upgrade_bridge(codex, &expected, connected), Ok(true)) {
+            return 0;
+        }
+        self.cli_agent_token(Cli::Codex);
+        let _ = self.refresh_source_bridge();
+        1
     }
 
     fn cli_disconnect(&self, cli: Cli) -> Result<Vec<String>, (u16, String)> {
@@ -486,6 +617,33 @@ mod tests {
     }
 
     #[test]
+    fn background_codex_respects_the_model_and_existing_limits() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("config.toml");
+        std::fs::write(&path, CODEX).unwrap();
+        codex_connect(&path, &cmd()).unwrap();
+        let original = std::fs::read_to_string(&path).unwrap();
+        let run = |settings: &str| {
+            let doc = original
+                .replace("[mcp_servers.lanka]", &format!("[mcp_servers.lanka]\n{settings}"))
+                .parse()
+                .unwrap();
+            codex_run_args(&doc, &cmd(), "my-model", false)
+        };
+        let args = run("disabled_tools=['edit_note']").unwrap();
+        assert!(args.windows(2).any(|p| p == ["--model", "my-model"]));
+        assert!(args.contains(&"mcp_servers.other.enabled=false".into()));
+        assert!(!args.join(" ").contains("edit_note"));
+        let limited = run("enabled_tools=['wait_for_requests','reply_to_request']").unwrap();
+        assert!(!limited.join(" ").contains("add_note"));
+        assert!(run("disabled_tools=['reply_to_request']").is_none());
+        assert!(run("enabled_tools=['reply_to_request']").is_none());
+        assert!(run("enabled=false").is_none());
+        assert!(run("url='https://example.com'").is_none());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    }
+
+    #[test]
     fn each_cli_names_its_own_default_model() {
         assert_eq!(default_model_of(Cli::Codex, CODEX).as_deref(), Some("gpt-5"));
         assert_eq!(default_model_of(Cli::Claude, r#"{"model":"opus"}"#).as_deref(), Some("opus"));
@@ -590,6 +748,49 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn upgrade_preserves_codex_settings_and_never_takes_over_a_disabled_server() {
+        let d = tempfile::tempdir().unwrap();
+        let e = test_engine(d.path());
+        let path = d.path().join("config.toml");
+        let s = e.mcp_command(Cli::Codex).unwrap();
+        let legacy = format!(
+            "[mcp_servers.lanka]\ncommand = {:?}\nargs = [\"--mcp\"]\ntool_timeout_sec = 120\n[mcp_servers.lanka.env]\nMY_SETTING = \"keep\"\n",
+            s.command
+        );
+        for extra in ["enabled = false", "url = 'https://example.org'", "args = ['--mcp', '--custom']"] {
+            let text = if extra.starts_with("args") {
+                legacy.replace("args = [\"--mcp\"]", extra)
+            } else {
+                legacy.replace("tool_timeout_sec", &format!("{extra}\ntool_timeout_sec"))
+            };
+            std::fs::write(&path, &text).unwrap();
+            assert_eq!(e.upgrade_entries(&path), 0);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        }
+        let foreign = format!("{legacy}LANKA_DESKTOP_DATA = '/different'\n");
+        std::fs::write(&path, foreign).unwrap();
+        assert_eq!(e.upgrade_entries(&path), 0);
+        std::fs::write(&path, &legacy).unwrap();
+        assert_eq!(e.upgrade_entries(&path), 1);
+        assert!(codex_connected(&path, &s));
+        let next = std::fs::read_to_string(&path).unwrap();
+        assert!(next.contains("tool_timeout_sec = 120") && next.contains("MY_SETTING = \"keep\""));
+        assert_eq!(std::fs::read_to_string(path.with_extension("toml.bak")).unwrap(), legacy);
+        let token = e.cli_tokens(Cli::Codex);
+        std::fs::write(&path, legacy.replace("[\"--mcp\"]", "[\"--mcp\", \"--as\", \"codex\"]")).unwrap();
+        assert_eq!(e.upgrade_entries(&path), 1);
+        assert_eq!(e.cli_tokens(Cli::Codex), token);
+        assert_eq!(e.upgrade_entries(&path), 0);
+        let moved = next.replace(&format!("{:?}", s.command), "\"/Applications/Old.app/Contents/MacOS/lanka-engine\"");
+        assert_ne!(moved, next);
+        std::fs::write(&path, &moved).unwrap();
+        assert!(!upgrade_bridge(&path, &s, false).unwrap());
+        assert_eq!(e.upgrade_entries(&path), 1);
+        assert!(codex_connected(&path, &s));
+        assert_eq!(e.cli_tokens(Cli::Codex), token);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn old_entries_get_as_and_their_agent_and_nothing_else_changes() {
         let d = tempfile::tempdir().unwrap();
         let e = test_engine(d.path());
@@ -597,7 +798,6 @@ mod tests {
         let own = e.mcp_command(Cli::Codex).unwrap().command;
         let other = "[mcp_servers.other]\ncommand = \"npx\"\nargs = [\"--mcp\"]\n";
         std::fs::write(&codex, format!("[mcp_servers.lanka]\ncommand = {own:?}\nargs = [\"--mcp\"]\n\n{other}")).unwrap();
-        assert!(codex_entry_is_old(&codex).is_some());
         assert_eq!(e.upgrade_entries(&codex), 1);
         let t = std::fs::read_to_string(&codex).unwrap();
         assert!(t.contains("\"--as\", \"codex\"") && t.contains(other), "{t}");

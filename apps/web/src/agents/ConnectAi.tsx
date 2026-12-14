@@ -5,10 +5,10 @@ import { Check, Plug, Unplug } from 'lucide-react';
 import type { AiCli, ClaudeLocalInfo } from '@lanka/core';
 import { api } from '../api.ts';
 import { announce } from '../ui/announce.ts';
-import { refreshAgents } from '../account/tokens.ts';
-import { expectAgent } from './connecting.ts';
+import { refreshAgents, useAgents } from '../account/tokens.ts';
+import { expectAgent, TROUBLE } from './connecting.ts';
 import { StartSession } from './StartSession.tsx';
-import { RunPickers } from './RunPickers.tsx';
+import { RunControls } from './RunPickers.tsx';
 import { Loading } from '../ui/Throbber.tsx';
 
 const INSTALL: Record<AiCli['id'], string> = {
@@ -17,6 +17,9 @@ const INSTALL: Record<AiCli['id'], string> = {
 };
 
 export function ConnectAi() {
+  const { agents } = useAgents(true);
+  const codex = agents?.find((a) => a.cli === 'codex');
+  const codexState = codex?.listening ? 'Listening' : codex?.running ? 'Answering' : codex?.trouble ? 'Needs attention' : 'Configured';
   const [clis, setClis] = useState<AiCli[]>();
   const [claude, setClaude] = useState<ClaudeLocalInfo>();
   const [steps, setSteps] = useState<{ id: AiCli['id']; lines: string[] }>();
@@ -35,7 +38,7 @@ export function ConnectAi() {
       const r = await (connect ? api.aiConnect(c.id) : api.aiDisconnect(c.id));
       setSteps({ id: c.id, lines: r.steps });
       if (connect && c.id === 'claude') expectAgent();
-      announce(`${c.name} is ${connect ? 'connected' : 'disconnected'}`);
+      announce(`${c.name} is ${!connect ? 'disconnected' : c.id === 'codex' ? 'configured' : 'connected'}`);
       refreshAgents();
       load();
     } catch (e) {
@@ -63,7 +66,7 @@ export function ConnectAi() {
           <li key={c.id} className="ai-cli">
             <div className="ai-cli-head">
               <b>{c.name}</b>
-              <span className={`ai-cli-state small${c.found ? '' : ' muted'}`}>{!c.found ? 'Not found on this computer' : c.connected ? 'Connected' : 'Found'}</span>
+              <span className={`ai-cli-state small${c.found ? '' : ' muted'}`}>{!c.found ? 'Not found on this computer' : !c.connected ? 'Found' : c.id === 'codex' ? codexState : 'Connected'}</span>
               {c.found && (
                 <button
                   type="button"
@@ -86,7 +89,14 @@ export function ConnectAi() {
                 {INSTALL[c.id]}, then <button type="button" className="link" onClick={load}>check again</button>.
               </p>
             )}
-            {!c.hooks && c.found && <p className="muted small">Start a terminal session to answer messages from the Assistant.</p>}
+            {c.id === 'codex' && c.found && (
+              <p className="muted small">
+                {c.connected && codex?.trouble ? TROUBLE[codex.trouble].fix
+                  : c.connected && codex?.listening ? 'Your open Codex session answers messages here.'
+                  : c.connected && codex && !codex.ready ? 'Check that Lanka’s request and reply tools are enabled in Codex.'
+                  : 'Send a message to run Codex in the background using your Codex sign-in. No terminal needed.'}
+              </p>
+            )}
             {steps?.id === c.id && (
               <ul className="claude-local-steps">
                 {steps.lines.map((s) => (
@@ -97,7 +107,9 @@ export function ConnectAi() {
               </ul>
             )}
             {c.id === 'claude' && c.found && c.connected && !c.elsewhere && <p className="muted small">Lanka answers your chats with Claude Code in the background, one run per message. Nothing runs in between.</p>}
-            {c.found && <RunPickers cli={c.id} labelled />}
+            {c.found && claude && (
+              <RunControls cli={c.id} labelled up={c.id === 'codex'} clis={clis} thinking={claude.thinking} setThinking={(thinking) => setClaude({ ...claude, thinking })} />
+            )}
           </li>
         ))}
       </ul>

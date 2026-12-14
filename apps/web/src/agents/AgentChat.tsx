@@ -4,8 +4,8 @@
 // and pictures), with the connection state, model, effort and Plan first under it, and the provider's logo by the connection state.
 // Private to me; the agent follows the canvas.
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArchiveRestore, ArrowUp, BellRing, CircleDashed, Clock3, Hourglass, Plus, ShieldQuestion } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ArchiveRestore, ArrowUp, BellRing, CircleDashed, Hourglass, Plus, RotateCcw, ShieldQuestion, Square } from 'lucide-react';
 import { LIMITS, LISTEN_WORDS, type AgentApproval, type AgentChatMessage, type ApiToken, type AppUser } from '@lanka/core';
 import { api } from '../api.ts';
 import { PaneHead } from './PaneHead.tsx';
@@ -18,15 +18,17 @@ import { setChatInView } from '../notifications/chat-in-view.ts';
 import { Pill } from '../ui/Pill.tsx';
 import { describe, FocusTools } from './AskComposer.tsx';
 import { agentStateText, limitWords } from './AskThread.tsx';
-import { useConnecting, useNobodyCame } from './connecting.ts';
+import { ReplyProgress } from './ReplyProgress.tsx';
+import { TROUBLE, useConnecting, useNobodyCame } from './connecting.ts';
 import { StartSession } from './StartSession.tsx';
 import { ApprovalRow, ChangesCard, StepsLine, TurnFooter } from './ChatTurn.tsx';
-import { cliOf, PlanFirst, RunPickers } from './RunPickers.tsx';
+import { cliOf, PlanFirst, RunPickers, WebSearch } from './RunPickers.tsx';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
 import { PictureButtons, PictureChips, usePictureDraft } from './PictureDraft.tsx';
-import { PictureRow, type ThreadPicture } from './Pictures.tsx';
+import { PictureRow, ReplyImage, type ThreadPicture } from './Pictures.tsx';
 import { markSeen, useAgentChat } from './useAgentChats.ts';
+import { scrollFade } from './scroll-fade.ts';
 import { Loading, Throbber } from '../ui/Throbber.tsx';
 import { useMood, type Mood } from './mood.ts';
 import { ProviderLogo } from './ProviderLogo.tsx';
@@ -34,6 +36,7 @@ import { agentCli, CLI_NAMES, ProviderPicker } from './ProviderPicker.tsx';
 
 interface Props {
   chatId: string;
+  visible: boolean;
   me: AppUser;
   agent?: ApiToken;
   /** The canvas open now: messages go from it. */
@@ -133,18 +136,41 @@ function ApprovalCard({ approval: a, name, chatId, onDone }: { approval: AgentAp
   );
 }
 
-export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent, onConnect, onPickAgent }: Props) {
+export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, onCurrent, onConnect, onPickAgent }: Props) {
   const { chat, error: loadError, reload } = useAgentChat(chatId);
   const connecting = useConnecting(agent);
   const nobodyCame = useNobodyCame(chat, agent, connecting);
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    setError(undefined);
+    try {
+      await api.retryAgentChat(chatId);
+      announce('Retrying your message');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+  const problem = chat?.waiting && !chat.picked && !agent?.running && !agent?.listening && agent?.trouble ? TROUBLE[agent.trouble] : undefined;
+  const canRetry = agent?.ready && (problem || nobodyCame);
   /** A new model or effort, while a session of yours is open: it keeps its own; this command changes it there. */
   const [effortNote, setEffortNote] = useState<string>();
   const [draft, setDraft] = useKept(`agent-chat:${chatId}`, '');
   /** Plan first, for the next message. */
   const [plan, setPlan] = useKept(`agent-chat-plan:${chatId}`, false);
+  const [webSearch, setWebSearch] = useKept(`agent-chat-web:${chatId}`, false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
+  const scrollRef = useCallback((el: HTMLDivElement | null) => {
+    scroller.current = el;
+    if (el) {
+      const dispose = scrollFade(el);
+      return () => { scroller.current = null; dispose?.(); };
+    }
+  }, []);
   const composer = useRef<HTMLDivElement>(null);
   /** Where the send button was when a message left, until that message shows. */
   const sentFrom = useRef<DOMRect | undefined>(undefined);
@@ -157,23 +183,33 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
   const last = chat?.messages.at(-1);
 
   useEffect(() => {
+    if (!visible) return;
     setChatInView(chatId);
     return () => setChatInView(undefined);
-  }, [chatId]);
+  }, [chatId, visible]);
   // A picked focus shows on the canvas while the chat is open
   useEffect(() => {
+    if (!visible) return;
     asking.composing(true);
     return () => asking.composing(false);
-  }, []);
+  }, [visible]);
+  // Defer scrolling for a new answer until the collapsed chat has a height again.
+  const scrollPending = useRef(false);
+  useEffect(() => {
+    scrollPending.current = true;
+  }, [count, chat?.waiting, chat?.picked, chat?.approvals?.length, problem, nobodyCame]);
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [count, chat?.waiting, chat?.picked, chat?.approvals?.length]);
+    if (visible && el && scrollPending.current) {
+      el.scrollTop = el.scrollHeight;
+      scrollPending.current = false;
+    }
+  }, [visible, count, chat?.waiting, chat?.picked, chat?.approvals?.length, problem, nobodyCame]);
   useEffect(() => {
-    if (last) markSeen(chatId, last.at);
-  }, [chatId, last]);
-  const raw: Mood = loadError || error ? 'error' : !chat || chat.endedAt ? 'idle' : chat.approvals?.some((a) => a.state === 'waiting') || (last?.byAgent && last.options?.length) ? 'waiting' : chat.waiting ? 'thinking' : 'idle';
-  useMood(raw, true);
+    if (visible && last) markSeen(chatId, last.at);
+  }, [chatId, last, visible]);
+  const raw: Mood = loadError || error || problem ? 'error' : !chat || chat.endedAt ? 'idle' : chat.approvals?.some((a) => a.state === 'waiting') || (last?.byAgent && last.options?.length) ? 'waiting' : chat.waiting ? 'thinking' : 'idle';
+  useMood(raw, visible);
   useLayoutEffect(() => {
     const from = sentFrom.current;
     const el = scroller.current;
@@ -217,6 +253,22 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
     );
   }, [queued, chat?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cancel = async () => {
+    if (!chat?.waiting || !last || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.cancelAgentChat(chat.id, last.id);
+      announce('Reply cancelled');
+      composer.current?.querySelector('textarea')?.focus();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      reload();
+      setBusy(false);
+    }
+  };
+
   const send = async () => {
     const text = draft.trim();
     const files = pictures.files;
@@ -227,9 +279,17 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
     setBusy(true);
     setError(undefined);
     try {
-      await api.sendAgentChat(chat.id, { text, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...(files.length ? { files } : {}), ...(plan ? { plan: true } : {}) });
+      await api.sendAgentChat(chat.id, {
+        text,
+        ...(canvas ? { canvasId: canvas.id } : {}),
+        ...(focus ? { area: focus } : {}),
+        ...(files.length ? { files } : {}),
+        ...(plan ? { plan: true } : {}),
+        ...(webSearch ? { webSearch: true } : {}),
+      });
       markStep('ask');
       setPlan(false);
+      setWebSearch(false);
       // Only what went: words typed meanwhile stay for the next message
       setDraft((now) => (now.startsWith(written) ? now.slice(written.length).trimStart() : now));
       pictures.sent(files.map((f) => f.id));
@@ -262,7 +322,8 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
     setBusy(true);
     setError(undefined);
     try {
-      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}) });
+      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...(webSearch ? { webSearch: true } : {}) });
+      setWebSearch(false);
       asking.clear();
       reload();
     } catch (e) {
@@ -290,8 +351,6 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
   const state = agentStateText(agent, connecting);
   const head = (
     <PaneHead
-      slim
-      keep={!!chat?.archivedAt || !!chat?.endedAt}
       onBack={onBack}
       title={
         <>
@@ -333,7 +392,7 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
   return (
     <section className="conv" aria-label={`Chat with ${name}`}>
       {head}
-      <div className="chat-scroll" ref={scroller}>
+      <div className="chat-scroll" ref={scrollRef}>
         <div className="chat-column">
           {chat.messages.length > 0 && cards(approvals.filter((a) => a.at < chat.messages[0]!.at))}
           {chat.messages.length === 0 && cards(approvals)}
@@ -358,11 +417,11 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
                     {(m.text || !pics.length) && (
                       <div className="chat-line">
                         <div className={`chat-bubble ${m.byAgent ? 'is-agent' : ''}`}>
-                          {m.byAgent ? <AgentText text={m.text} /> : <CommentText text={m.text} />}
+                          {m.byAgent ? <AgentText text={m.text} image={ReplyImage} /> : <CommentText text={m.text} />}
                         </div>
                       </div>
                     )}
-                    {m.canvas && pics.length > 0 && <PictureRow canvasId={m.canvas.id} all={pics} commentId={m.id} canRemove={(p) => p.authorId === me.id} onRemoved={reload} />}
+                    {pics.length > 0 && <PictureRow canvasId={m.canvas?.id ?? chat.id} all={pics} commentId={m.id} canRemove={(p) => p.authorId === me.id} onRemoved={reload} />}
                     {offered && m === last && (
                       <div className="chat-options" role="group" aria-label={`Answers ${name} offers`}>
                         {offered.map((o) => (
@@ -373,14 +432,19 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
                       </div>
                     )}
                   </div>
-                  <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[...(m.plan ? ['plan first'] : []), ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : [])]} />
+                  <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[
+                    ...(m.plan ? ['plan first'] : []),
+                    ...(m.webSearch ? ['web search'] : []),
+                    ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : []),
+                    ...(m.cancelled ? ['cancelled'] : []),
+                  ]} />
                   {m.byAgent && m.run && <ChangesCard run={m.run} />}
                 </div>
                 {cards(approvalsAt(i))}
               </div>
             );
           })}
-          {chat.waiting && !chat.endedAt && (
+          {chat.waiting && !chat.endedAt && !problem && !nobodyCame && (
             <p className="chat-system ask-state" aria-live="polite">
               {agent?.attention?.kind === 'usage_limit' ? (
                 <>
@@ -388,15 +452,7 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
                 </>
               ) : agent?.compacting ? (
                 <>
-                  <Throbber /> {name} is compacting its conversation
-                </>
-              ) : !chat.picked && agent?.ready && !agent.listening ? (
-                <>
-                  <Throbber /> Connecting to Claude…
-                </>
-              ) : !chat.picked ? (
-                <>
-                  <Clock3 size={13} /> Waiting for {name} to pick it up
+                  <span className="chat-ring" aria-hidden /> {name} is compacting its conversation
                 </>
               ) : asksOk ? (
                 <>
@@ -407,13 +463,22 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
                   <BellRing size={13} /> {name} waits for you in Claude Code: {agent.attention.message}
                 </>
               ) : (
-                <>
-                  <Throbber /> {name} is working on it
-                </>
+                <ReplyProgress key={last?.id} picked={!!chat.picked} />
               )}
             </p>
           )}
-          {nobodyCame && (
+          {(problem || canRetry) && !chat.endedAt && (
+            <p className="chat-system ask-state chat-connect-offer" role="status">
+              <span>{problem ? <><b>{problem.short}.</b> {problem.fix}</> : 'Your message is saved. Retry to pick up where you left off.'}</span>
+              {canRetry && (
+                <button type="button" className="btn small" disabled={retrying} onClick={() => void retry()}>
+                  <RotateCcw size={13} aria-hidden /> Retry
+                </button>
+              )}
+              {agent?.trouble === 'codex-run' && <StartSession small cli="codex" />}
+            </p>
+          )}
+          {nobodyCame && !canRetry && (
             <p className="chat-system ask-state chat-connect-offer" role="status">
               No {CLI_NAMES[cli]} picked this up.
               <button type="button" className="btn small primary" onClick={onConnect}>
@@ -430,7 +495,7 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
           )}
           {connecting && !chat.endedAt && (
             <p className="chat-system ask-state">
-              <Throbber /> Connecting to Claude… If a terminal window asks whether you trust the folder, say yes.
+              <span className="chat-ring" aria-hidden /> Connecting to Claude… If a terminal window asks whether you trust the folder, say yes.
             </p>
           )}
           {agent && !agent.listening && !agent.ready && !agent.attention && !agent.trouble && !connecting && !nobodyCame && !chat.endedAt && (
@@ -477,7 +542,7 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
             <textarea
               data-autofocus
               rows={1}
-              placeholder={offered ? 'Or write your own answer' : plan ? 'Ask for a plan' : 'Ask anything'}
+              placeholder={offered ? 'Or write your own answer' : webSearch ? 'Search the web…' : plan ? 'Ask for a plan' : 'Ask anything'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}
@@ -493,10 +558,20 @@ export function AgentChat({ chatId, me, agent, agents, canvas, onBack, onCurrent
               )}
               <ProviderPicker cli={cli} agents={agents} current={agent} stateText={state.text} warn={state.warn} onPick={onPickAgent} onConnect={onConnect} />
               <RunPickers cli={cli} up onChanged={setEffortNote} />
-              <PlanFirst on={plan} onChange={setPlan} />
-              <button data-intent="send" className="btn primary chat-send" aria-label={pictures.uploading ? 'Uploading' : 'Send'} title={pictures.uploading ? 'Uploading…' : 'Send'} onClick={() => void send()} disabled={(!draft.trim() && !pictures.files.length) || busy || pictures.uploading}>
-                {pictures.uploading ? <Throbber /> : <ArrowUp size={15} aria-hidden />}
-              </button>
+              <div className="chat-actions">
+                <WebSearch on={webSearch} onChange={setWebSearch} />
+                <PlanFirst on={plan} onChange={setPlan} />
+                {chat.waiting && (
+                  <button type="button" className="btn chat-stop" title="Cancel reply" aria-label="Cancel reply" disabled={busy || retrying} onClick={() => void cancel()}>
+                    <Square size={12} fill="currentColor" aria-hidden />
+                  </button>
+                )}
+                {(!chat.waiting || draft.trim() || pictures.files.length > 0 || pictures.uploading) && (
+                  <button data-intent="send" className="btn primary chat-send" aria-label={pictures.uploading ? 'Uploading' : 'Send'} title={pictures.uploading ? 'Uploading…' : 'Send'} onClick={() => void send()} disabled={(!draft.trim() && !pictures.files.length) || busy || pictures.uploading}>
+                    {pictures.uploading ? <Throbber /> : <ArrowUp size={15} aria-hidden />}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

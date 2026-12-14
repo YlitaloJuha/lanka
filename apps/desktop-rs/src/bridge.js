@@ -10,7 +10,7 @@
   const mac = navigator.platform.startsWith('Mac');
 
   // Not Lanka's own page (its API's answers, like the guide a link opened in the window): the browser's keys lead back,
-  // since the window has no Back button. Lanka's pages keep these keys for themselves.
+  // since those pages have no Back button. Lanka's pages keep these keys for themselves.
   if (/^\/(api|mcp)(\/|$)/.test(location.pathname)) {
     window.addEventListener('keydown', (e) => {
       const back = mac ? e.metaKey && (e.key === '[' || e.key === 'ArrowLeft') : e.altKey && e.key === 'ArrowLeft';
@@ -25,7 +25,8 @@
   // page's `.titlebar`; the webview has no `app-region`). Controls there keep their clicks.
   if (mac && frost === 'mac') {
     window.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.clientY > 28 || !(document.documentElement.hasAttribute('data-titlebar') || own)) return;
+      const height = own ? 28 : document.querySelector('.lk-titlebar')?.clientHeight;
+      if (e.button !== 0 || !height || e.clientY >= height) return;
       if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"], [contenteditable], [draggable="true"]')) return;
       e.preventDefault();
       void invoke('drag', { double: e.detail === 2 }).catch(() => {});
@@ -56,6 +57,7 @@
   const app = {
     isApp: true,
     ...(frost === 'mac' || frost === 'win' ? { frost } : {}),
+    setTheme: (value) => void invoke('plugin:window|set_theme', { value }).catch(() => {}),
     /** After a click on this page's notification: the window, in front. */
     showMe: () => void invoke('show_me').catch(() => {}),
     /** The app's own update: its state now and as it changes, and Restart to update once one is ready. */

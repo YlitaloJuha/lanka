@@ -154,7 +154,7 @@ function useTraceView(nodes: TextFlowNode[]) {
     const bounds = rf.getNodesBounds(targets);
     if (!bounds.height) return;
     if (!force) fitted.current = key;
-    const view = getViewportForBounds(bounds, width, available, 0.1, 1.25, { top: 4, bottom: 4, left: 64, right: 28 });
+    const view = getViewportForBounds(bounds, width, available, Number.EPSILON, 1.25, { top: 4, bottom: 4, left: 64, right: 28 });
     void rf.setViewport({ ...view, y: view.y + top }, { duration: motionMs(350) });
   };
   useLayoutEffect(() => { fit(nodes, false); });

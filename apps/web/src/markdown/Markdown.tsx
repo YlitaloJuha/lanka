@@ -116,6 +116,14 @@ function Link({ node: _node, href, ...props }: ComponentProps<'a'> & { node?: El
   return <a {...props} href={href} target="_blank" rel="noopener noreferrer" />;
 }
 
+const containsImage = (node: ElementContent): boolean => node.type === 'element' && (node.tagName === 'img' || node.children.some(containsImage));
+
+// Keep a linked image's destination alongside the preview, outside the button.
+function PreviewLink({ node, children, ...props }: ComponentProps<typeof Link>) {
+  if (!node?.children.some(containsImage)) return <Link {...props}>{children}</Link>;
+  return <>{children}{props.href && <> <Link {...props}>Source</Link></>}</>;
+}
+
 const components: Components = {
   a: Link,
   pre: Pre,
@@ -134,7 +142,7 @@ const throughLanka = (url: string) => {
 };
 
 /** Markdown drawn for reading: comments, chat, reports. Raw HTML is not rendered. Notes are drawn by their editor (editor/live.ts). */
-export const Markdown = memo(function Markdown({ source }: { source: string }) {
+export const Markdown = memo(function Markdown({ source, image }: { source: string; image?: Components['img'] }) {
   const repoLink = useRepoContext()?.link;
   const plugins = useMemo(() => [...basePlugins, ...(repoLink ? [[remarkRepoLinks, repoLink] as const] : [])], [repoLink]);
   const actions = useContext(MarkdownActionsContext);
@@ -146,7 +154,7 @@ export const Markdown = memo(function Markdown({ source }: { source: string }) {
   );
   return (
     <div className="md">
-      <ReactMarkdown remarkPlugins={plugins as never} components={components} urlTransform={urlTransform}>
+      <ReactMarkdown remarkPlugins={plugins as never} components={image ? { ...components, img: image, a: PreviewLink } : components} urlTransform={urlTransform}>
         {source}
       </ReactMarkdown>
     </div>

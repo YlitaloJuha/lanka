@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import type { AgentChat, ApiToken } from '@lanka/core';
 
 const WAIT_MS = 120_000;
-/** How long a sent message waits for a Claude to pick it up before the chat offers to connect Claude Code. */
+/** How long to wait for an external listener before offering setup. */
 export const OFFER_MS = 20_000;
 
 let since = Date.now();
@@ -43,23 +43,34 @@ export function useConnecting(agent: ApiToken | undefined): boolean {
 /** When this page first saw each message waiting: the wait counts on this clock, not the engine's. */
 const seenWaiting = new Map<string, number>();
 
-/** My last message has waited `OFFER_MS` and no Claude picked it up, none listens and none is starting: offer Connect. */
+/** Offer a saved message again after reopening the app, or suggest setup for an idle external agent. */
 export function useNobodyCame(chat: AgentChat | undefined, agent: ApiToken | undefined, connecting: boolean): boolean {
   const last = chat?.messages.at(-1);
   const waiting = chat?.waiting && !chat.picked && !chat.endedAt && last && !last.byAgent ? last.id : undefined;
   /** The waiting message whose time ran out. */
   const [overdue, setOverdue] = useState<string>();
+  const delay = agent?.ready ? 1500 : OFFER_MS;
   useEffect(() => {
     if (!waiting) return;
     if (!seenWaiting.has(waiting)) seenWaiting.set(waiting, Date.now());
-    const left = seenWaiting.get(waiting)! + OFFER_MS - Date.now();
+    const left = seenWaiting.get(waiting)! + delay - Date.now();
     if (left <= 0) {
       setOverdue(waiting);
       return;
     }
     const timer = setTimeout(() => setOverdue(waiting), left);
     return () => clearTimeout(timer);
-  }, [waiting]);
-  if (!waiting || overdue !== waiting || connecting) return false;
+  }, [waiting, delay]);
+  if (!waiting || overdue !== waiting || connecting || agent?.running || agent?.trouble) return false;
   return !agent?.listening && !agent?.compacting && !agent?.attention;
 }
+
+export const TROUBLE = {
+  'codex-login': { short: 'Sign in to Codex', fix: 'Run codex login in Terminal, then retry here.' },
+  'codex-model': { short: 'Model unavailable', fix: 'Choose a different Codex model, then retry.' },
+  'codex-limit': { short: 'Codex usage limit reached', fix: 'Your message is saved. Retry when your limit resets.' },
+  'codex-run': { short: 'Codex didn’t reply', fix: 'Check that Codex CLI is up to date and signed in, or start a terminal session to see what happened.' },
+  'no-monitor': { short: "Monitor didn't start", fix: "Claude Code didn't start Lanka's ring there: background (--bg) sessions and some company settings and providers don't run plugin monitors. Run /lanka:listen in a Claude Code window you keep open." },
+  headless: { short: "Claude Code didn't answer", fix: 'Lanka ran Claude Code for you and it left your message untouched. Check it works in a terminal, or press Connect again in Connect Claude Code.' },
+  'no-tools': { short: 'Not picking up asks', fix: "Claude Code hears the asks but doesn't fetch them; in that session, run /mcp reconnect all." },
+} as const;

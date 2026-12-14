@@ -16,12 +16,18 @@ beforeEach(() => {
 
 describe('the frame per browser', () => {
   it('starts with the panel closed at its usual widths', () => {
-    expect(readFrame()).toEqual({ panel: false, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.initial, panel: SIZES.panel.initial, list: SIZES.list.initial, assistant: SIZES.assistant.initial } });
+    expect(readFrame()).toEqual({ panel: false, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.initial, panel: SIZES.panel.initial, list: SIZES.list.initial, assistant: SIZES.assistant.initial, assistantWidth: SIZES.assistantWidth.initial } });
   });
 
   it('keeps what was saved, with widths kept in bounds and an unknown tab dropped', () => {
     store.set('lanka.frame', JSON.stringify({ panel: true, tab: 'sideways', size: { sidebar: 9000, panel: 10, list: 300 } }));
-    expect(readFrame()).toEqual({ panel: true, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.max, panel: SIZES.panel.min, list: 300, assistant: SIZES.assistant.initial } });
+    expect(readFrame()).toEqual({ panel: true, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.max, panel: SIZES.panel.min, list: 300, assistant: SIZES.assistant.initial, assistantWidth: SIZES.assistantWidth.initial } });
+  });
+
+  it('can restore the compact chat independently of the collapsed sidebar', () => {
+    store.set('lanka.frame', JSON.stringify({ assistant: 'collapsed' }));
+    expect(readFrame().assistant).toBe('collapsed');
+    expect(readFrame().collapsed).toBeUndefined();
   });
 
   it('starts over from a damaged entry', () => {
@@ -34,7 +40,7 @@ describe('a browser that had the old window layout (lanka.layout)', () => {
   it('keeps its widths and the canvas window that was open on the right, then forgets the old keys', () => {
     store.set('lanka.layout', JSON.stringify({ open: { left: 'projects', right: 'comments', bottomLeft: 'agents', bottomRight: null }, places: { agents: 'right-bottom' }, size: { left: 300, right: 420, bottom: 360, list: 260 }, maximised: true, hidden: false }));
     store.set('lanka.tourLayout', JSON.stringify({ open: {} }));
-    expect(readFrame()).toEqual({ panel: true, tab: 'comments', assistant: false, size: { sidebar: 300, panel: 420, list: 260, assistant: 340 } });
+    expect(readFrame()).toEqual({ panel: true, tab: 'comments', assistant: false, size: { sidebar: 300, panel: 420, list: 260, assistant: SIZES.assistant.initial, assistantWidth: SIZES.assistantWidth.initial } });
     expect(store.has('lanka.layout') || store.has('lanka.tourLayout')).toBe(false);
     expect(JSON.parse(store.get('lanka.frame')!).tab).toBe('comments');
   });

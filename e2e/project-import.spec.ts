@@ -25,3 +25,23 @@ test('a project exported as a zip imports as a new project, with its canvases an
   const milestones = (await (await page.request.get(`/api/projects/${imported}/milestones`)).json()) as { milestones: { name: string; due?: string }[] };
   expect(milestones.milestones).toEqual([expect.objectContaining({ name: 'Move day', due: '2027-01-15' })]);
 });
+
+test('New project takes the name first, creates with Enter and restores keyboard focus on Escape', async ({ browser }) => {
+  const page = await pageAs(browser, 'ann');
+  await page.goto('/');
+  const open = page.getByRole('region', { name: 'Projects' }).getByTitle('New project');
+  const dialog = page.getByRole('dialog', { name: 'New project' });
+  const name = dialog.getByRole('textbox', { name: 'Project name' });
+  await open.click();
+  await expect(name).toBeFocused();
+  const header = await dialog.getByRole('heading', { name: 'New project' }).boundingBox();
+  expect((await name.boundingBox())!.y).toBeGreaterThan(header!.y + header!.height);
+  await name.fill('   ');
+  await expect(dialog.getByRole('button', { name: 'Create project' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  await open.click();
+  await name.fill('  North Ridge  ');
+  await name.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Project: North Ridge' })).toBeVisible();
+});

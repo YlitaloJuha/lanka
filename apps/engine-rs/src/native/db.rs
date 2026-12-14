@@ -35,6 +35,7 @@ fn version(db: &Connection, schema: &str) -> rusqlite::Result<i64> {
     db.query_row(&format!("PRAGMA {schema}.user_version"), [], |r| r.get(0))
 }
 
+#[cfg_attr(not(unix), allow(unused_variables))]
 fn keep_own(file: &Path) {
     #[cfg(unix)]
     if file.exists() {

@@ -20,6 +20,7 @@ import type { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import {
   GRID,
+  MAX_GAP,
   NEW_NOTE_WIDTH,
   addTextNode,
   alignRects,
@@ -61,7 +62,7 @@ import { FrameNode } from './FrameNode.tsx';
 import { HistoryPanel } from './HistoryPanel.tsx';
 import { LockNotices } from './LockNotices.tsx';
 import { CommentsPanel, askCommentFocus } from './CommentsPanel.tsx';
-import { CanvasView, FIT_PADDING, ReadingControls, readingOrder } from './CanvasView.tsx';
+import { CanvasView, FIT_PADDING, ReadingControls, readingOrder, useZoomLimit } from './CanvasView.tsx';
 import { InPanel, useShell } from '../shell/context.tsx';
 import { NoteDetails } from './NoteDetails.tsx';
 import { CanvasFeatures } from './FeaturesWindow.tsx';
@@ -167,7 +168,6 @@ const pagesLeft = new Map<string, Record<string, number>>();
 /** One list for good: React Flow re-subscribes its key listener when this changes, and a swap during a key press loses that Shift. */
 const MULTI_SELECT_KEYS = ['Meta', 'Control', 'Shift'];
 
-const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 
 export function Canvas(props: Props) {
@@ -648,7 +648,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
         // Not rf.fitView: it waits for a node update that may never come
         const box = wrapper.current;
         // A covered page has no size, and a note not measured yet no height: 0 / 0 would make the view NaN
-        if (opts?.fit && box?.clientWidth && box.clientHeight && r.w && r.h) void rf.setViewport(getViewportForBounds({ x: r.x, y: r.y, width: r.w, height: r.h }, box.clientWidth, box.clientHeight, 0.1, Math.max(1, rf.getZoom()), FIT_PADDING), { duration: cameraMs(400) });
+        if (opts?.fit && box?.clientWidth && box.clientHeight && r.w && r.h) void rf.setViewport(getViewportForBounds({ x: r.x, y: r.y, width: r.w, height: r.h }, box.clientWidth, box.clientHeight, Number.EPSILON, Math.max(1, rf.getZoom()), FIT_PADDING), { duration: cameraMs(400) });
         else void rf.setCenter(r.x + r.w / 2, r.y + r.h / 2, { zoom: rf.getZoom(), duration: cameraMs(400) });
       },
       assetUrl: (path) => api.fileUrl(canvasId, path),
@@ -901,6 +901,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     if (nodesMap(doc).size ? hasNotes && laidOut : true) void whenDiagramsDrawn(500).then(() => lensArrived(canvasId));
   }, [hasNotes, laidOut, canvasId, doc]);
   const synced = !!provider?.isSynced;
+  const minZoom = useZoomLimit(allNodes, (synced || layoutReady || !provider) && laidOut && nodes.length >= nodesMap(doc).size, !!preview || !!focusId || !!spot?.trace);
   useEffect(() => {
     if (layoutReady || !synced || !laidOut || nodes.length < nodesMap(doc).size) return;
     let live = true;
@@ -1007,7 +1008,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
       const left = r.x * vp.zoom + vp.x;
       if (!el.clientWidth || !el.clientHeight || !r.w || !r.h) return;
       if (left >= 0 && left + r.w * vp.zoom <= el.clientWidth) return;
-      void rf.setViewport(getViewportForBounds({ x: r.x, y: r.y, width: r.w, height: r.h }, el.clientWidth, el.clientHeight, 0.1, Math.max(1, vp.zoom), FIT_PADDING), { duration: cameraMs(200) });
+      void rf.setViewport(getViewportForBounds({ x: r.x, y: r.y, width: r.w, height: r.h }, el.clientWidth, el.clientHeight, Number.EPSILON, Math.max(1, vp.zoom), FIT_PADDING), { duration: cameraMs(200) });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -1221,8 +1222,8 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
           onMoveEnd={(_e, vp) => { if (!focusId && !traceOrigin.current) saveViewport(canvasId, nodesRef.current.length ? vp : undefined); }}
           defaultViewport={initialViewport}
           fitView={!initialViewport}
-          fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }}
-          minZoom={MIN_ZOOM}
+          fitViewOptions={{ minZoom: Number.EPSILON, maxZoom: 1, padding: FIT_PADDING }}
+          minZoom={minZoom}
           maxZoom={MAX_ZOOM}
           snapToGrid={snapOn}
           snapGrid={[GRID, GRID]}
@@ -1241,7 +1242,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
           <ViewportPortal>
             {peers.map((p) => p.pointer && <PeerPointer key={p.clientId} user={p.user} x={p.pointer.x} y={p.pointer.y} />)}
             {shownArea && <AreaMark area={shownArea} />}
-            {preview?.held && <div className="lk-reach" aria-hidden style={{ transform: `translate(${preview.held.x}px, ${preview.held.y}px)`, width: preview.held.w, height: preview.held.h }} />}
+            {preview?.held && <div className="lk-reach" aria-hidden style={{ transform: `translate(${preview.held.x}px, ${preview.held.y}px)`, width: preview.held.w, height: preview.held.h, borderRadius: MAX_GAP }} />}
             <ChangeOverlay changes={changes} canvasId={canvasId} readOnly={readOnly} nodes={allNodes} blockers={blockers} showTags={!statusView && !focusId} />
             {blockers.size > 0 && <MapBlockers nodes={nodes} blocked={blockers} />}
           </ViewportPortal>

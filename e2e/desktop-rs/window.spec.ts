@@ -173,10 +173,14 @@ test('the frame is frosted where the system blurs the window: see-through, with 
       opacity: getComputedStyle(root).getPropertyValue('--frame-opacity').trim(),
       frame: shell.backgroundImage,
       top: shell.paddingTop,
+      controls: [...document.querySelectorAll('.mac-bar button')].map((button) => {
+        const r = button.getBoundingClientRect();
+        return r.y + r.height / 2;
+      }),
       island: getComputedStyle(document.querySelector('.shell-main')!).backgroundColor,
     };
   });
-  expect(look).toMatchObject({ frost: 'mac', titlebar: true, page: 'rgba(0, 0, 0, 0)', opacity: '70%', top: '32px' });
+  expect(look).toMatchObject({ frost: 'mac', titlebar: true, page: 'rgba(0, 0, 0, 0)', opacity: '100%', top: '40px', controls: [18, 18, 18, 18, 18] });
   expect(look.frame).toContain('radial-gradient');
   // Islands stay solid
   expect(look.island).toMatch(/^rgb\(/);

@@ -1,6 +1,6 @@
 // Comment text: mentions as chips and links; an agent's reply as Markdown.
 
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { MENTION } from '@lanka/core';
 import { Markdown, mentionsToMarkdown } from './Markdown.tsx';
 
@@ -30,10 +30,10 @@ export function CommentText({ text }: { text: string }) {
 }
 
 /** An agent's reply: Markdown, mentions as chips. */
-export function AgentText({ text }: { text: string }) {
+export function AgentText({ text, image }: { text: string; image?: ComponentProps<typeof Markdown>['image'] }) {
   return (
     <div className="cm-text is-md">
-      <Markdown source={mentionsToMarkdown(text)} />
+      <Markdown source={mentionsToMarkdown(text)} image={image} />
     </div>
   );
 }

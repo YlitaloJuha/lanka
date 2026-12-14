@@ -6,6 +6,7 @@ import './pickers.css';
 
 export interface SliderProps {
   label: string;
+  detail?: string;
   value: number;
   min: number;
   max: number;
@@ -19,7 +20,7 @@ export interface SliderProps {
   bare?: boolean;
 }
 
-export function Slider({ label, value, min, max, step = 1, onChange, format = String, track, bare }: SliderProps) {
+export function Slider({ label, detail, value, min, max, step = 1, onChange, format = String, track, bare }: SliderProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const set = (v: number) => onChange(Math.round(Math.min(max, Math.max(min, v)) / step) * step);
@@ -45,6 +46,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, format = St
       tabIndex={0}
       aria-labelledby={bare ? undefined : id}
       aria-label={bare ? label : undefined}
+      aria-describedby={detail ? `${id}-detail` : undefined}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
@@ -62,7 +64,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, format = St
   if (bare) return control;
   return (
     <div className="slider-row">
-      <span id={id}>{label}</span>
+      <span><span id={id}>{label}</span>{detail && <span id={`${id}-detail`} className="slider-detail">{detail}</span>}</span>
       {control}
       <output>{format(value)}</output>
     </div>
