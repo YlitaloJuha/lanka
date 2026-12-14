@@ -116,7 +116,8 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   expect(await (await request.get(`/api/v1/approvals/${asked.id}?wait=0`, { headers: auth })).json()).toEqual({ state: 'allowed' });
 
   // New chat: a row of its own; the old chat keeps its row
-  await expect(list.locator('.msg-row').filter({ hasText: 'Double the budget' })).toBeVisible();
+  const budgetRow = list.locator('.msg-li').filter({ hasText: AGENT }).filter({ hasText: 'Double the budget' });
+  await expect(budgetRow).toBeVisible();
   await list.getByRole('button', { name: 'New chat', exact: true }).click();
   await expect(list.locator('.msg-row').filter({ hasText: /^New chat/ }).filter({ hasText: AGENT })).toHaveAttribute('aria-current', 'true');
   // Just the chat: no words about it, and what's extra behind the + (closed in a new chat: the old one keeps its own)
@@ -126,7 +127,7 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   // The window is wide here: the list stands beside the chat, with no Back
   await expect(chat.getByRole('button', { name: 'Back to the list' })).toHaveCount(0);
   // Archiving the old chat's row folds it under Archived chats
-  await list.getByRole('button', { name: 'Archive Double the budget' }).click();
+  await budgetRow.getByRole('button', { name: 'Archive Double the budget' }).click();
   await expect(list.locator('.ask-archived').getByRole('button', { name: new RegExp(AGENT), includeHidden: true })).toHaveCount(1);
 });
 
@@ -186,7 +187,7 @@ test('archiving a waiting chat takes it off the agent queue', async ({ page, req
   await chat.getByLabel(`Message to ${ARCHIVE}`).press('Enter');
   await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toHaveLength(1);
-  await win.getByRole('button', { name: 'Archive Anyone there?' }).click();
+  await win.locator('.msg-li').filter({ hasText: ARCHIVE }).getByRole('button', { name: 'Archive Anyone there?' }).click();
   const archived = win.locator('.ask-archived');
   await expect(archived.getByRole('button', { name: new RegExp(ARCHIVE), includeHidden: true })).toHaveCount(1);
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toEqual([]);

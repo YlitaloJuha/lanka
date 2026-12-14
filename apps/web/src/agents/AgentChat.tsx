@@ -26,7 +26,7 @@ import { cliOf, PlanFirst, RunPickers, WebSearch } from './RunPickers.tsx';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
 import { PictureButtons, PictureChips, usePictureDraft } from './PictureDraft.tsx';
-import { PictureRow, type ThreadPicture } from './Pictures.tsx';
+import { PictureRow, ReplyImage, type ThreadPicture } from './Pictures.tsx';
 import { markSeen, useAgentChat } from './useAgentChats.ts';
 import { scrollFade } from './scroll-fade.ts';
 import { Loading, Throbber } from '../ui/Throbber.tsx';
@@ -417,7 +417,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
                     {(m.text || !pics.length) && (
                       <div className="chat-line">
                         <div className={`chat-bubble ${m.byAgent ? 'is-agent' : ''}`}>
-                          {m.byAgent ? <AgentText text={m.text} /> : <CommentText text={m.text} />}
+                          {m.byAgent ? <AgentText text={m.text} image={ReplyImage} /> : <CommentText text={m.text} />}
                         </div>
                       </div>
                     )}

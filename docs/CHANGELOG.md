@@ -10,7 +10,7 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Visual notes and the floating Assistant
 - Choose **Cancel reply** to stop a pending or running answer. Your conversation and any draft stay in place.
 - Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works alongside **Plan first**.
-- **AI chat** accepts pictures and drawings in agent replies. Click an image to open or download it. Thinking shows a single spinner in the chat list.
+- **AI chat** shows attached and embedded images as clickable thumbnails. Open one to see it at full size or download an attachment from the viewer. Thinking shows a single spinner in the chat list.
 - **New project** opens with the cursor in the name field. Press Enter to create the project or use **Import ZIP…** to bring one back.
 - **AI chat** shows short progress phrases and keeps approvals and failures visible. Codex CLI now answers in the background. Choose **Retry** to pick up a saved message without posting it twice.
 - Open **AI chat** from the canvas toolbar. Collapse the conversation to keep your draft, watch for answers and restore the same session.

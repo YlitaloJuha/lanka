@@ -2,7 +2,8 @@
 // the agent sees them; in an ask, pictures from anyone but the asker are context for the agent. PDFs on note comments
 // show as file chips that open or download the file.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, FileText, Trash2 } from 'lucide-react';
 import { isPdf, type Comment, type CommentFile } from '@lanka/core';
 import { api } from '../api.ts';
@@ -11,6 +12,29 @@ import { Modal, openDialogCount } from '../ui/Modal.tsx';
 import { announce } from '../ui/announce.ts';
 import { askConfirm } from '../ui/confirm.tsx';
 import './agents.css';
+
+/** Markdown has already resolved the image URL, including the proxy for remote pictures. */
+export function ReplyImage({ src, alt, title }: ComponentProps<'img'>) {
+  const [open, setOpen] = useState(false);
+  if (!src || typeof src !== 'string') return alt || null;
+  const description = alt || title || '';
+  return (
+    <>
+      <button type="button" className="pic-thumb" aria-label={description ? `Open picture: ${description}` : 'Open picture'} title={title || alt} onClick={() => setOpen(true)}>
+        <img src={src} alt={description} loading="lazy" />
+      </button>
+      {open && createPortal(
+        <Modal title="Picture" onClose={() => setOpen(false)} className="pic-viewer" width={960}>
+          <figure className="pic-view">
+            <img src={src} alt={description} />
+            {description && <figcaption>{description}</figcaption>}
+          </figure>
+        </Modal>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 export interface ThreadPicture {
   file: CommentFile;

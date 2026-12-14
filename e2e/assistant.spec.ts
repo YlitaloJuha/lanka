@@ -93,12 +93,16 @@ test('the Assistant floats over the page: New chat adds a row, the list switches
   const compact = page.getByRole('button', { name: 'Expand AI chat' });
   await expect(compact).toContainText('First topic');
   await expect(compact.locator('.chat-ring')).toBeVisible();
+  // Other conversations can already have unread replies on this engine.
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: /^Assistant\b/ });
+  const beforeReply = await sidebar.getAttribute('aria-label');
   await request.post(`/api/v1/requests/${first!.id}/reply`, { headers: auth, data: { text: 'On it.\n\n```mermaid\nflowchart LR\nA[Draft] --> B[Review]\n```' } });
   await expect(compact.locator('.badge-mark')).toBeVisible();
   await expect(compact.locator('.chat-ring')).toHaveCount(0);
   await compact.click();
   await expect(chat.getByText('On it.')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: 'Assistant', exact: true })).toBeVisible();
+  await expect(chatRow(page, 'First topic', AGENT)).not.toHaveClass(/is-unread/);
+  await expect(sidebar).toHaveAttribute('aria-label', beforeReply!);
   await expect(chat.locator('.chat-scroll .mermaid svg').first()).toBeVisible();
   const header = chat.locator('.conv-head');
   const before = (await panel.boundingBox())!;
