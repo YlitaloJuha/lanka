@@ -117,7 +117,7 @@ test('someone joining and a note arriving pop', async ({ browser, request }) => 
 
 test('menus spring open', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   const menu = page.getByRole('menu').first();
   await expect(menu).toHaveCSS('animation-name', 'lk-in');
   await expect(menu).toHaveCSS('animation-timing-function', 'cubic-bezier(0.34, 1.5, 0.64, 1)');
@@ -152,7 +152,7 @@ test('things loading show the dots, with their words', async ({ page }) => {
     await route.continue();
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: /About/ }).click();
   const dialog = page.getByRole('dialog', { name: /About/ });
   await expect(dialog.locator('.lk-loading .lk-throbber')).toBeVisible();

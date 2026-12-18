@@ -50,7 +50,7 @@ export function ProjectPage({ project, canvases, onCreate, me, view, onOpenCanva
           {viewsFor(project)
             .filter(({ view: v }) => v === view || !hidden.has(v))
             .map(({ view: v, label, icon: Icon }) => (
-            <button key={v} className={v === view ? 'is-on' : ''} aria-current={v === view ? 'page' : undefined} title={label} onClick={() => navigate(projectPath(project.id, v))}>
+            <button key={v} className={v === view ? 'btn ghost is-on' : 'btn ghost'} aria-current={v === view ? 'page' : undefined} title={label} onClick={() => navigate(projectPath(project.id, v))}>
               <Icon size={14} /> <span className="pp-tab-label">{label}</span>
               {v !== view && viewCount(badges, project.id, v) > 0 && (
                 <ViewCount

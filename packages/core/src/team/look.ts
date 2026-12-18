@@ -7,10 +7,8 @@ export const LOOK_PATTERNS = ['dots', 'lines', 'graph', 'cross', 'none'] as cons
 /** What can take a colour of its own. */
 export const LOOK_PARTS = ['canvas', 'notes', 'windows', 'frame'] as const;
 export const LANKA_BLUE = '#1f57e0';
-/** Window opacity: how much of the frame's tint shows where the window frosts; 100 is opaque. */
+/** Window opacity: how much of the frame and canvas tints show where the window frosts; 100 is opaque. */
 export const OPACITY_RANGE = { min: 30, max: 100, default: 100 } as const;
-/** Grain over the frame, 0 to 100; 50 is Lanka's own, 0 none. */
-export const GRAIN = { default: 50 } as const;
 /** The canvas pattern's gap in px at zoom 1 (26 is the grid) and strength (50 is Lanka's own). */
 export const PATTERN_GAP = { min: 8, max: 64, default: 26 } as const;
 export const PATTERN_STRENGTH = { default: 50 } as const;
@@ -51,14 +49,10 @@ export interface LookChoices {
   glow?: LookGlow;
   /** Window opacity 30 to 100 (100 when not set). */
   opacity?: number;
-  /** Grain over the frame 0 to 100 (50 when not set). */
-  grain?: number;
   /** Pattern gap 8 to 64 px (26 when not set). */
   patternGap?: number;
   /** Pattern strength 0 to 100 (50 when not set). */
   patternStrength?: number;
-  /** Grain over the canvas 1 to 100 (none when not set). */
-  canvasGrain?: number;
 }
 
 /** The look on an account; `at` 0 means none was ever saved. It only grows, so an older answer is known as older. */
@@ -103,10 +97,8 @@ export function cleanLook(v: unknown): LookChoices {
   const accent = isHexColour(raw.accent) ? raw.accent.toLowerCase() : undefined;
   const glow = cleanGlow(raw.glow);
   const opacity = clamp(raw.opacity, OPACITY_RANGE.min, OPACITY_RANGE.max);
-  const grain = clamp(raw.grain, 0, 100);
   const patternGap = clamp(raw.patternGap, PATTERN_GAP.min, PATTERN_GAP.max);
   const patternStrength = clamp(raw.patternStrength, 0, 100);
-  const canvasGrain = clamp(raw.canvasGrain, 0, 100);
   return {
     ...(isIn(LOOK_THEMES, theme) && theme !== 'system' ? { theme } : {}),
     ...(accent && accent !== LANKA_BLUE ? { accent } : {}),
@@ -116,10 +108,8 @@ export function cleanLook(v: unknown): LookChoices {
     ...(Object.keys(parts).length ? { parts } : {}),
     ...(glow ? { glow } : {}),
     ...(opacity !== undefined && opacity !== OPACITY_RANGE.default ? { opacity } : {}),
-    ...(grain !== undefined && grain !== GRAIN.default ? { grain } : {}),
     ...(patternGap !== undefined && patternGap !== PATTERN_GAP.default ? { patternGap } : {}),
     ...(patternStrength !== undefined && patternStrength !== PATTERN_STRENGTH.default ? { patternStrength } : {}),
-    ...(canvasGrain ? { canvasGrain } : {}),
   };
 }
 
@@ -140,6 +130,15 @@ export interface LookMark {
 /** Show the account's look here, send this browser's to the account, or ask which one. */
 export type LookStep = 'take' | 'push' | 'ask';
 
+/** A saved mark can still contain settings removed since the previous sync. */
+function lastSeen(seen: string) {
+  try {
+    return canonicalLook(JSON.parse(seen));
+  } catch {
+    return seen;
+  }
+}
+
 export function lookStep(me: string, mark: LookMark | undefined, here: string, account: AccountLook): LookStep {
   // The copy here is someone else's: not this person's choice to keep
   if (mark && mark.user !== me) return 'take';
@@ -148,7 +147,7 @@ export function lookStep(me: string, mark: LookMark | undefined, here: string, a
     if (!account.at) return here === NO_LOOK ? 'take' : 'push';
     return here === NO_LOOK || here === canonicalLook(account.look) ? 'take' : 'ask';
   }
-  const changedHere = here !== mark.seen;
+  const changedHere = here !== mark.seen && here !== lastSeen(mark.seen);
   // Not "newer": a restored database goes back in time, and browsers should follow it
   const changedThere = account.at !== mark.at;
   // Last change wins

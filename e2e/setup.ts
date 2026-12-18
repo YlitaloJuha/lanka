@@ -4,7 +4,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from './test.ts';
-import { ANN, AUTH_DIR, BEA, recoveryLink, stateOf } from './people.ts';
+import { ANN, AUTH_DIR, BEA, firstStart, recoveryLink, stateOf } from './people.ts';
 import { ENGINE_URL, HOST_URL, HOST_VIA } from './ports.ts';
 
 /** The other specs start from a quiet app: a blank canvas made from the first visit's New canvas prompt, no tips and no tour;
@@ -20,11 +20,8 @@ async function quiet(page: Page) {
 }
 
 /** An engine's first start: the person's name, then a blank canvas from the New canvas prompt. */
-async function firstStart(page: Page, url: string, who: { name: string }) {
-  await page.goto(url);
-  await page.getByLabel('What should Lanka call you?').fill(who.name);
-  await page.getByRole('button', { name: 'Trackpad', exact: true }).click();
-  await page.getByRole('button', { name: 'Start' }).click();
+async function prepareEngine(page: Page, url: string, who: { name: string }) {
+  await firstStart(page, who.name, url);
   const prompt = page.getByRole('dialog', { name: 'New canvas' });
   await prompt.getByLabel('Title').fill('E2E Start');
   expect(await page.evaluate(() => localStorage.getItem('lanka.wheel'))).toBe('pan');
@@ -34,12 +31,12 @@ async function firstStart(page: Page, url: string, who: { name: string }) {
 }
 
 test('first start: Ann on her engine', async ({ page }) => {
-  await firstStart(page, ENGINE_URL.ann, ANN);
+  await prepareEngine(page, ENGINE_URL.ann, ANN);
   await page.context().storageState({ path: stateOf('ann') });
 });
 
 test('first start: Bea on her engine', async ({ page }) => {
-  await firstStart(page, ENGINE_URL.bea, BEA);
+  await prepareEngine(page, ENGINE_URL.bea, BEA);
   await page.context().storageState({ path: stateOf('bea') });
 });
 

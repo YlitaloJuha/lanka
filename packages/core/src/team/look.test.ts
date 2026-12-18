@@ -1,47 +1,44 @@
 // A look that follows its account: reading one strictly, and what a browser does when it meets the account.
 
 import { describe, expect, it } from 'vitest';
-import { GRAIN, NO_LOOK, OPACITY_RANGE, canonicalLook, cleanLook, lookStep, type AccountLook, type LookMark } from './look.ts';
+import { NO_LOOK, OPACITY_RANGE, canonicalLook, cleanLook, lookStep, type AccountLook, type LookMark } from './look.ts';
 
 describe('cleanLook', () => {
   const corner = (colour: string, size = 60, strength = 80) => ({ colour, size, strength });
   const glow = { corners: [corner('#FF0000'), corner('#00ff00'), corner('#0000ff'), corner('#ffff00')], rotate: 30 };
 
-  it('keeps a four-corner glow, window opacity and grain, in range', () => {
-    expect(cleanLook({ glow, opacity: 55, grain: 20 })).toEqual({ glow: { ...glow, corners: [corner('#ff0000'), ...glow.corners.slice(1)] }, opacity: 55, grain: 20 });
-    const wild = cleanLook({ glow: { corners: [corner('#ff0000', 500, -4), corner('#00ff00', 1, 250.4), corner('#0000ff'), corner('#ffff00')], rotate: 725 }, opacity: 300, grain: 900 });
+  it('keeps a four-corner glow and window opacity in range', () => {
+    expect(cleanLook({ glow, opacity: 55 })).toEqual({ glow: { ...glow, corners: [corner('#ff0000'), ...glow.corners.slice(1)] }, opacity: 55 });
+    const wild = cleanLook({ glow: { corners: [corner('#ff0000', 500, -4), corner('#00ff00', 1, 250.4), corner('#0000ff'), corner('#ffff00')], rotate: 725 }, opacity: 300 });
     expect(wild).toEqual({
       glow: { corners: [corner('#ff0000', 100, 0), corner('#00ff00', 10, 100), corner('#0000ff'), corner('#ffff00')], rotate: 5 },
-      grain: 100,
     });
     expect(cleanLook({ opacity: 30 })).toEqual({ opacity: 30 });
     expect(cleanLook({ opacity: 3 })).toEqual({ opacity: 30 });
   });
 
-  it('drops a glow, opacity or grain that is not valid, and leaves out the defaults; older looks read as before', () => {
+  it('drops invalid glow and opacity settings and leaves out the defaults', () => {
     expect(cleanLook({ glow: { corners: [corner('red'), corner('#00ff00'), corner('#0000ff'), corner('#ffff00')], rotate: 0 } })).toEqual({});
     expect(cleanLook({ glow: { corners: [corner('#ff0000')], rotate: 0 } })).toEqual({});
     expect(cleanLook({ glow: { corners: [corner('#ff0000'), corner('#00ff00'), corner('#0000ff'), { colour: '#ffff00', size: 'x', strength: 1 }], rotate: 0 } })).toEqual({});
-    expect(cleanLook({ glow: 'x', opacity: 'x', grain: NaN })).toEqual({});
-    expect(cleanLook({ opacity: OPACITY_RANGE.default, grain: GRAIN.default })).toEqual({});
+    expect(cleanLook({ glow: 'x', opacity: 'x' })).toEqual({});
+    expect(cleanLook({ opacity: OPACITY_RANGE.default })).toEqual({});
     expect(cleanLook({ glow: { ...glow, rotate: 'x' } }).glow?.rotate).toBe(0);
     expect(cleanLook({ accent: '#0d7a6e', pattern: 'lines' })).toEqual({ accent: '#0d7a6e', pattern: 'lines' });
   });
 
-  it('the frame starts opaque with 50% grain and keeps overrides', () => {
-    expect([OPACITY_RANGE.default, GRAIN.default]).toEqual([100, 50]);
+  it('retains the rest of older looks without frame or canvas grain', () => {
     expect(OPACITY_RANGE).toEqual({ min: 30, max: 100, default: 100 });
-    expect(cleanLook({ opacity: 50, grain: 30 })).toEqual({ opacity: 50, grain: 30 });
-    expect(cleanLook({ theme: 'black' })).toEqual({ theme: 'dark' });
-    expect(cleanLook({ opacity: 70, grain: 0 })).toEqual({ opacity: 70, grain: 0 });
+    expect(cleanLook({ theme: 'black', opacity: 50, grain: 30, canvasGrain: 80, pattern: 'graph' })).toEqual({ theme: 'dark', opacity: 50, pattern: 'graph' });
+    expect(canonicalLook({ grain: 0, canvasGrain: 60 })).toBe(NO_LOOK);
   });
 
-  it('keeps the canvas pattern gap, strength and grain in range, leaves out the defaults and drops the rest', () => {
-    expect(cleanLook({ patternGap: 40, patternStrength: 80, canvasGrain: 30 })).toEqual({ patternGap: 40, patternStrength: 80, canvasGrain: 30 });
-    expect(cleanLook({ patternGap: 2, patternStrength: -5, canvasGrain: 900 })).toEqual({ patternGap: 8, patternStrength: 0, canvasGrain: 100 });
+  it('keeps the canvas pattern gap and strength in range, leaves out the defaults and drops the rest', () => {
+    expect(cleanLook({ patternGap: 40, patternStrength: 80 })).toEqual({ patternGap: 40, patternStrength: 80 });
+    expect(cleanLook({ patternGap: 2, patternStrength: -5 })).toEqual({ patternGap: 8, patternStrength: 0 });
     expect(cleanLook({ patternGap: 900.4 })).toEqual({ patternGap: 64 });
-    expect(cleanLook({ patternGap: 26, patternStrength: 50, canvasGrain: 0 })).toEqual({});
-    expect(cleanLook({ patternGap: 'x', patternStrength: null, canvasGrain: NaN })).toEqual({});
+    expect(cleanLook({ patternGap: 26, patternStrength: 50 })).toEqual({});
+    expect(cleanLook({ patternGap: 'x', patternStrength: null })).toEqual({});
   });
 
   it('keeps what is valid, in lower case', () => {
@@ -106,6 +103,11 @@ describe('lookStep', () => {
   describe('a browser that knows the account', () => {
     it('changes nothing when nothing changed', () => {
       expect(lookStep('ann', mark(teal), here(teal), account(teal))).toBe('take');
+    });
+    it('does not send an edit solely because an old sync mark included grain', () => {
+      const old = mark(teal, 100, { seen: JSON.stringify({ ...teal, grain: 30, canvasGrain: 80 }) });
+      expect(lookStep('ann', old, here(teal), account(teal))).toBe('take');
+      expect(lookStep('ann', old, here(red), account(teal))).toBe('push');
     });
     it('follows a change made elsewhere', () => {
       expect(lookStep('ann', mark(teal), here(teal), account(red, 200))).toBe('take');

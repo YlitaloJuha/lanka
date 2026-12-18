@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { cleanLook, type LookChoices, type LookPart } from '@lanka/core';
 import { lookChange, lookLive } from '../motion.ts';
-import { ACCENTS, LOOK_TOKENS, accentTokens, glowLayers, grainLayer, partRules, surfaceTone } from './look-colours.ts';
+import { ACCENTS, LOOK_TOKENS, accentTokens, glowLayers, partRules, surfaceTone } from './look-colours.ts';
 
 export type Look = Omit<LookChoices, 'theme'>;
 
@@ -44,9 +44,8 @@ export function applyLook(look: Look = readLook()) {
   const side = root.dataset.theme === 'dark' ? 1 : 0;
   for (const [k, values] of Object.entries({ ...tone, ...(lanka ? {} : accentTokens(look.accent ?? ACCENTS[0].hex, tone, look.glow)) })) root.style.setProperty(k, values[side]);
   if (look.glow) root.style.setProperty('--frame-glows', glowLayers(look.glow, side));
+  root.toggleAttribute('data-translucent', look.opacity !== undefined);
   if (look.opacity) root.style.setProperty('--look-opacity', `${look.opacity}%`);
-  if (look.grain !== undefined) root.style.setProperty('--frame-grain', look.grain ? grainLayer(look.grain) : 'none');
-  if (look.canvasGrain) root.style.setProperty('--canvas-grain', grainLayer(look.canvasGrain));
   applyParts(partRules(look, side));
 }
 

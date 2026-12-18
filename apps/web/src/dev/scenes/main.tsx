@@ -1,5 +1,5 @@
 // Dev only (scenes.html, served by `pnpm dev` and scripts/feature-panels.ts, never in the build): the README feature panels.
-// `scenes.html?panel=<name>&theme=light|dark` draws one panel: its words over a grainy glow, and a scene made of the app's
+// `scenes.html?panel=<name>&theme=light|dark` draws one panel: its words over a glow, and a scene made of the app's
 // own components on the "Weather station" demo data (demo.ts, answered by fake-api.ts) on a frosted glass card.
 // `<html data-ready>` once it has settled.
 

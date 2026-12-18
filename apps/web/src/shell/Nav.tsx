@@ -1,10 +1,10 @@
-// The left sidebar: the Lanka menu and the bell, Search (⌘K), My tasks, Assistant, the projects with their canvases and
-// views, and Deleted at the very bottom.
+// The left sidebar: navigation, a scrollable project tree, Deleted and the fixed sidebar actions.
 
 import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Bell, Bot, ListTodo, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
 import type { ProjectInfo } from '@lanka/core';
 import { navigate, useHistoryButtons, usePathname } from '../router.ts';
+import { Logo, Wordmark } from '../ui/Logo.tsx';
 import { ResizeHandle } from '../ui/ResizeHandle.tsx';
 import { usePopover } from '../ui/usePopover.ts';
 import { MarkAllRead, NotificationsList, type Notifications } from '../notifications/Bell.tsx';
@@ -17,6 +17,7 @@ import { useOnboarding, useTourMenu } from './onboarding.ts';
 import type { Badge } from './types.ts';
 
 export interface NavProps extends MenuActions {
+  siteName: string;
   notes: Notifications;
   projects: ProjectInfo[];
   /** Late tasks and what waits for you. */
@@ -47,17 +48,23 @@ export function Nav(p: NavProps) {
   const toggle = rail ? 'Expand sidebar' : 'Collapse sidebar';
   const titlebar = document.documentElement.hasAttribute('data-titlebar');
   const SidebarIcon = rail ? PanelLeftOpen : PanelLeftClose;
+  const mark = (
+    <div className="nav-mark">
+      <Logo size={20} />
+      <span className="nav-site">{p.siteName === 'Lanka' ? <Wordmark height={18} /> : p.siteName}</span>
+    </div>
+  );
   return (
     <div className={`shell-side shell-left${rail ? ' is-rail' : ''}`} style={rail ? undefined : { width: shell.frame.size.sidebar }}>
       <div className="nav" role="navigation" aria-label="Sidebar">
         <div className={titlebar ? 'nav-top mac-bar' : 'nav-top'}>
-          {!titlebar && <AppMenu {...p} />}
+          {!titlebar && mark}
           {!touring && (
             <button type="button" className="icon" title={toggle} aria-label={toggle} aria-expanded={!rail} onClick={shell.toggleSidebar}>
               <SidebarIcon size={16} aria-hidden />
             </button>
           )}
-          {titlebar && <><AppMenu {...p} /><HistoryButtons /></>}
+          {titlebar && <>{mark}<HistoryButtons /></>}
           <Inbox notes={p.notes} projects={p.projects} />
         </div>
         <div className="nav-rows">
@@ -104,6 +111,7 @@ export function Nav(p: NavProps) {
           <button className="nav-row is-quiet" data-tour="deleted" aria-label="Deleted" onClick={p.onDeleted} title="Deleted projects and canvases, kept for 30 days">
             <Trash2 size={14} className="nav-icon" /> <span className="nav-label">Deleted</span>
           </button>
+          <AppMenu {...p} />
         </div>
       </div>
       {!rail && <ResizeHandle edge="right" width={shell.frame.size.sidebar} {...SIZES.sidebar} onWidth={(w) => shell.setSize('sidebar', w)} />}
@@ -115,7 +123,7 @@ export function Nav(p: NavProps) {
 function Inbox({ notes, projects }: { notes: Notifications; projects: ProjectInfo[] }) {
   const { inbox: own, setInbox } = useShell();
   const box = usePopover(own, setInbox);
-  const held = useTourMenu()?.menu === 'inbox';
+  const held = useTourMenu() === 'inbox';
   const inbox = own || held;
   return (
     <div className="nav-inbox" ref={box}>

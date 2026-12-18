@@ -24,7 +24,7 @@ test('old display settings leave Lanka at the standard size', async ({ page }) =
   expect(await px(page, '.app.shell', 'gap')).toBe(4);
   expect(await px(page, 'html', 'font-size')).toBe(13);
 
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await expect(dialog.getByRole('radiogroup', { name: /Density|Scale|Interface size/i })).toHaveCount(0);

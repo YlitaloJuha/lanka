@@ -18,7 +18,7 @@ async function flow(page: Page, request: APIRequestContext, title: string) {
   return { id, auth, note };
 }
 const personalize = async (page: Page) => {
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await expect(dialog).toBeVisible();

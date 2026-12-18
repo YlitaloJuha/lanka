@@ -1,7 +1,7 @@
 //! The built web app, as `@fastify/static` serves it (wildcard off: the files there at start) with the SPA fallback of
 //! `app.ts`: a GET outside `/api/`, `/assets/` and `/.well-known/` that names no file gets `index.html`.
 
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, HeaderValue, Method, Response, StatusCode, header};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -9,8 +9,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// What the front serves itself: the files at start, keyed by their address.
 pub struct WebApp {
-    files: HashMap<String, PathBuf>,
-    index: PathBuf,
+    files: HashMap<String, WebFile>,
+}
+
+#[derive(Clone)]
+struct WebFile {
+    path: PathBuf,
+    // Keep lazy chunks and index.html from the same build when a running desktop bundle is replaced.
+    bundled: Option<(SystemTime, Bytes)>,
 }
 
 /// Whether the earlier engine has a route here: `/api/…`, `/mcp` and `/collab`.
@@ -18,33 +24,42 @@ pub fn engine_route(path: &str) -> bool {
     path.starts_with("/api/") || path == "/mcp" || path == "/collab"
 }
 
-fn walk(root: &Path, dir: &Path, out: &mut HashMap<String, PathBuf>) {
+fn walk(root: &Path, dir: &Path, desktop: bool, out: &mut HashMap<String, WebFile>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let p = e.path();
         let Ok(kind) = e.file_type() else { continue };
         if kind.is_dir() {
-            walk(root, &p, out);
-        } else if let Ok(rel) = p.strip_prefix(root) {
+            walk(root, &p, desktop, out);
+        } else if kind.is_file()
+            && let Ok(rel) = p.strip_prefix(root)
+        {
+            let bundled = if desktop {
+                let Ok(bytes) = std::fs::read(&p) else { continue };
+                Some((e.metadata().and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH), Bytes::from(bytes)))
+            } else {
+                None
+            };
             let rel = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+            let file = WebFile { path: p, bundled };
             if let Some(dir) = rel.strip_suffix("index.html").filter(|d| d.is_empty() || d.ends_with('/')) {
-                out.insert(format!("/{dir}"), p.clone());
+                out.insert(format!("/{dir}"), file.clone());
             }
-            out.insert(format!("/{rel}"), p);
+            out.insert(format!("/{rel}"), file);
         }
     }
 }
 
 impl WebApp {
     /// None when the folder has no `index.html`: then every address goes to the engine, as without a web build.
-    pub fn open(root: &Path) -> Option<WebApp> {
+    pub fn open(root: &Path, desktop: bool) -> Option<WebApp> {
         let index = root.join("index.html");
         if !root.is_dir() || !index.is_file() {
             return None;
         }
         let mut files = HashMap::new();
-        walk(root, root, &mut files);
-        Some(WebApp { files, index })
+        walk(root, root, desktop, &mut files);
+        files.contains_key("/").then_some(WebApp { files })
     }
 
     /// The reply for an address the engine has no route for.
@@ -55,7 +70,7 @@ impl WebApp {
         }
         let asset = ["/api/", "/assets/", "/.well-known/"].iter().any(|p| path.starts_with(p));
         if method == Method::GET && !asset {
-            return send(&self.index, false, request).await;
+            return send(&self.files["/"], false, request).await;
         }
         json(StatusCode::NOT_FOUND, r#"{"error":"not found"}"#)
     }
@@ -183,20 +198,24 @@ fn range(request: &HeaderMap, len: u64) -> Option<Result<(u64, u64), ()>> {
     Some(r.filter(|(a, b)| a <= b && *a < len).ok_or(()))
 }
 
-async fn send(file: &Path, head: bool, request: &HeaderMap) -> Response<Body> {
-    let Ok(meta) = tokio::fs::metadata(file).await else {
-        return json(StatusCode::NOT_FOUND, r#"{"error":"not found"}"#);
+async fn send(file: &WebFile, head: bool, request: &HeaderMap) -> Response<Body> {
+    let (modified, len) = if let Some((modified, bytes)) = &file.bundled {
+        (*modified, bytes.len() as u64)
+    } else {
+        let Ok(meta) = tokio::fs::metadata(&file.path).await else {
+            return json(StatusCode::NOT_FOUND, r#"{"error":"not found"}"#);
+        };
+        (meta.modified().unwrap_or(UNIX_EPOCH), meta.len())
     };
-    let modified = meta.modified().unwrap_or(UNIX_EPOCH);
     let ms = node_ms(modified);
-    let etag = format!("W/\"{:x}-{:x}\"", meta.len(), ms);
+    let etag = format!("W/\"{:x}-{:x}\"", len, ms);
     let mut r = Response::new(Body::empty());
     let h = r.headers_mut();
     h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=0"));
     h.insert(header::LAST_MODIFIED, HeaderValue::from_str(&http_date(modified)).expect("a date"));
     h.insert(header::ETAG, HeaderValue::from_str(&etag).expect("an etag"));
-    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(file)));
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file.path)));
     if fresh(request, &etag, modified) {
         for n in [header::CONTENT_TYPE, header::CONTENT_LENGTH] {
             r.headers_mut().remove(n);
@@ -204,7 +223,6 @@ async fn send(file: &Path, head: bool, request: &HeaderMap) -> Response<Body> {
         *r.status_mut() = StatusCode::NOT_MODIFIED;
         return r;
     }
-    let len = meta.len();
     let (start, end) = match range(request, len) {
         Some(Ok((a, b))) => {
             *r.status_mut() = StatusCode::PARTIAL_CONTENT;
@@ -222,10 +240,14 @@ async fn send(file: &Path, head: bool, request: &HeaderMap) -> Response<Body> {
     };
     r.headers_mut().insert(header::CONTENT_LENGTH, HeaderValue::from(end - start));
     if !head {
-        match tokio::fs::read(file).await {
-            Ok(bytes) => *r.body_mut() = Body::from(bytes[start as usize..end as usize].to_vec()),
-            Err(_) => return json(StatusCode::NOT_FOUND, r#"{"error":"not found"}"#),
-        }
+        let bytes = match &file.bundled {
+            Some((_, bytes)) => bytes.clone(),
+            None => match tokio::fs::read(&file.path).await {
+                Ok(bytes) if bytes.len() as u64 == len => Bytes::from(bytes),
+                _ => return json(StatusCode::NOT_FOUND, r#"{"error":"not found"}"#),
+            },
+        };
+        *r.body_mut() = Body::from(bytes.slice(start as usize..end as usize));
     }
     r
 }
@@ -261,7 +283,7 @@ mod tests {
     #[tokio::test]
     async fn files_index_and_the_fallback() {
         let d = dist();
-        let web = WebApp::open(d.path()).unwrap();
+        let web = WebApp::open(d.path(), false).unwrap();
         let none = HeaderMap::new();
         let js = web.reply(&Method::GET, "/assets/app.js", &none).await;
         assert_eq!(js.status(), 200);
@@ -284,13 +306,38 @@ mod tests {
         let head = web.reply(&Method::HEAD, "/favicon.svg", &none).await;
         assert_eq!((head.status(), head.headers()[header::CONTENT_LENGTH].to_str().unwrap()), (StatusCode::OK, "6"));
         assert_eq!(text(head).await, "");
-        assert!(WebApp::open(&d.path().join("assets")).is_none());
+        assert!(WebApp::open(&d.path().join("assets"), false).is_none());
+    }
+
+    #[tokio::test]
+    async fn desktop_settings_and_reload_keep_one_build_until_restart() {
+        let d = dist();
+        let root = d.path().join("web");
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("index.html"), "first").unwrap();
+        std::fs::write(root.join("assets/settings-old.js"), "old settings").unwrap();
+        let running = WebApp::open(&root, true).unwrap();
+
+        std::fs::rename(&root, d.path().join("previous")).unwrap();
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("index.html"), "second").unwrap();
+        std::fs::write(root.join("assets/settings-new.js"), "new settings").unwrap();
+
+        let none = HeaderMap::new();
+        assert_eq!(text(running.reply(&Method::GET, "/assets/settings-old.js", &none).await).await, "old settings");
+        for path in ["/", "/index.html", "/settings"] {
+            assert_eq!(text(running.reply(&Method::GET, path, &none).await).await, "first");
+        }
+        assert_eq!(running.reply(&Method::GET, "/assets/settings-new.js", &none).await.status(), 404);
+        let reopened = WebApp::open(&root, true).unwrap();
+        assert_eq!(text(reopened.reply(&Method::GET, "/settings", &none).await).await, "second");
+        assert_eq!(text(reopened.reply(&Method::GET, "/assets/settings-new.js", &none).await).await, "new settings");
     }
 
     #[tokio::test]
     async fn a_fresh_copy_is_not_sent_again_and_ranges_are_cut() {
         let d = dist();
-        let web = WebApp::open(d.path()).unwrap();
+        let web = WebApp::open(d.path(), false).unwrap();
         let first = web.reply(&Method::GET, "/favicon.svg", &HeaderMap::new()).await;
         let etag = first.headers()[header::ETAG].clone();
         let modified = first.headers()[header::LAST_MODIFIED].clone();

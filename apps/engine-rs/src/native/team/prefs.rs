@@ -31,7 +31,6 @@ fn is_colour(s: &str) -> bool {
 const OPACITY_MIN: f64 = 30.0;
 const OPACITY_MAX: f64 = 100.0;
 const OPACITY_DEFAULT: f64 = 100.0;
-const GRAIN_DEFAULT: i64 = 50;
 const GAP_MIN: f64 = 8.0;
 const GAP_MAX: f64 = 64.0;
 const GAP_DEFAULT: i64 = 26;
@@ -107,17 +106,11 @@ pub fn clean_look(v: &Value) -> Value {
     if let Some(o) = clamp(raw.get("opacity"), OPACITY_MIN, OPACITY_MAX).filter(|o| *o as f64 != OPACITY_DEFAULT) {
         out.insert("opacity".into(), json!(o));
     }
-    if let Some(g) = clamp(raw.get("grain"), 0.0, 100.0).filter(|g| *g != GRAIN_DEFAULT) {
-        out.insert("grain".into(), json!(g));
-    }
     if let Some(g) = clamp(raw.get("patternGap"), GAP_MIN, GAP_MAX).filter(|g| *g != GAP_DEFAULT) {
         out.insert("patternGap".into(), json!(g));
     }
     if let Some(s) = clamp(raw.get("patternStrength"), 0.0, 100.0).filter(|s| *s != STRENGTH_DEFAULT) {
         out.insert("patternStrength".into(), json!(s));
-    }
-    if let Some(g) = clamp(raw.get("canvasGrain"), 0.0, 100.0).filter(|g| *g != 0) {
-        out.insert("canvasGrain".into(), json!(g));
     }
     Value::Object(out)
 }
@@ -217,9 +210,10 @@ fn check_look(v: &Value) -> Result<Value, Fail> {
         "parts",
         "glow",
         "opacity",
-        "grain",
         "patternGap",
         "patternStrength",
+        // Older clients still send these. clean_look drops them before saving.
+        "grain",
         "canvasGrain",
     ];
     if obj.keys().any(|k| !known.contains(&k.as_str())) {
@@ -512,48 +506,53 @@ mod tests {
     }
 
     #[test]
-    fn a_look_keeps_canvas_pattern_gap_strength_and_grain_in_range_and_drops_the_rest() {
-        assert_eq!(
-            clean_look(&json!({ "patternGap": 40, "patternStrength": 80, "canvasGrain": 30 })),
-            json!({ "patternGap": 40, "patternStrength": 80, "canvasGrain": 30 })
-        );
-        assert_eq!(
-            clean_look(&json!({ "patternGap": 2, "patternStrength": -5, "canvasGrain": 900 })),
-            json!({ "patternGap": 8, "patternStrength": 0, "canvasGrain": 100 })
-        );
-        assert_eq!(clean_look(&json!({ "patternGap": 900.4 })), json!({ "patternGap": 64 }));
-        assert_eq!(clean_look(&json!({ "patternGap": 26, "patternStrength": 50, "canvasGrain": 0 })), json!({}));
-        assert_eq!(
-            clean_look(&json!({ "patternGap": "x", "patternStrength": null, "canvasGrain": null })),
-            json!({})
-        );
-        assert!(check_look(&json!({ "patternGap": "x" })).is_err());
-        assert!(check_look(&json!({ "patternGap": 30, "patternStrength": 10, "canvasGrain": 5 })).is_ok());
+    fn older_looks_keep_their_other_settings_without_frame_or_canvas_grain() {
+        let legacy = json!({ "grain": 20, "canvasGrain": 74, "pattern": "graph", "opacity": 65 });
+        let expected = json!({ "pattern": "graph", "opacity": 65 });
+        assert_eq!(clean_look(&legacy), expected);
+        assert_eq!(clean_look(&check_look(&legacy).unwrap()), expected);
+        assert_eq!(clean_look(&json!({ "grain": 0, "canvasGrain": 50 })), json!({}));
     }
 
     #[test]
-    fn a_look_keeps_glow_opacity_and_grain_in_range_and_drops_the_rest() {
+    fn a_look_keeps_canvas_pattern_gap_and_strength_in_range_and_drops_the_rest() {
+        assert_eq!(
+            clean_look(&json!({ "patternGap": 40, "patternStrength": 80 })),
+            json!({ "patternGap": 40, "patternStrength": 80 })
+        );
+        assert_eq!(
+            clean_look(&json!({ "patternGap": 2, "patternStrength": -5 })),
+            json!({ "patternGap": 8, "patternStrength": 0 })
+        );
+        assert_eq!(clean_look(&json!({ "patternGap": 900.4 })), json!({ "patternGap": 64 }));
+        assert_eq!(clean_look(&json!({ "patternGap": 26, "patternStrength": 50 })), json!({}));
+        assert_eq!(clean_look(&json!({ "patternGap": "x", "patternStrength": null })), json!({}));
+        assert!(check_look(&json!({ "patternGap": "x" })).is_err());
+        assert!(check_look(&json!({ "patternGap": 30, "patternStrength": 10 })).is_ok());
+    }
+
+    #[test]
+    fn a_look_keeps_glow_and_opacity_in_range_and_drops_the_rest() {
         let c = |col: &str, size: f64, strength: f64| json!({ "colour": col, "size": size, "strength": strength });
         let whole = |col: &str, size: i64, strength: i64| json!({ "colour": col, "size": size, "strength": strength });
         let glow =
             json!({ "corners": [c("#FF0000", 500.0, -4.0), c("#00ff00", 1.0, 250.4), c("#0000ff", 60.0, 80.0), c("#ffff00", 60.0, 80.0)], "rotate": 725 });
         assert_eq!(
-            clean_look(&json!({ "glow": glow, "opacity": 300, "grain": 900 })),
-            json!({ "glow": { "corners": [whole("#ff0000", 100, 0), whole("#00ff00", 10, 100), whole("#0000ff", 60, 80), whole("#ffff00", 60, 80)], "rotate": 5 }, "grain": 100 })
+            clean_look(&json!({ "glow": glow, "opacity": 300 })),
+            json!({ "glow": { "corners": [whole("#ff0000", 100, 0), whole("#00ff00", 10, 100), whole("#0000ff", 60, 80), whole("#ffff00", 60, 80)], "rotate": 5 } })
         );
         let bad = json!({ "corners": [c("red", 60.0, 80.0), c("#00ff00", 60.0, 80.0), c("#0000ff", 60.0, 80.0), c("#ffff00", 60.0, 80.0)], "rotate": 0 });
-        assert_eq!(clean_look(&json!({ "glow": bad, "opacity": "x", "grain": null })), json!({}));
+        assert_eq!(clean_look(&json!({ "glow": bad, "opacity": "x" })), json!({}));
         assert_eq!(clean_look(&json!({ "glow": { "corners": [c("#ff0000", 60.0, 80.0)] } })), json!({}));
-        assert_eq!(clean_look(&json!({ "opacity": 100, "grain": 50 })), json!({}));
-        assert_eq!(clean_look(&json!({ "opacity": 50, "grain": 30 })), json!({ "opacity": 50, "grain": 30 }));
+        assert_eq!(clean_look(&json!({ "opacity": 100 })), json!({}));
+        assert_eq!(clean_look(&json!({ "opacity": 50 })), json!({ "opacity": 50 }));
         assert!(check_look(&json!({ "theme": "black" })).is_ok());
         assert_eq!(clean_look(&json!({ "theme": "black" })), json!({ "theme": "dark" }));
         assert_eq!(clean_look(&json!({ "opacity": 3 })), json!({ "opacity": 30 }));
         assert_eq!(clean_look(&json!({ "opacity": 30 })), json!({ "opacity": 30 }));
-        assert_eq!(clean_look(&json!({ "opacity": 70, "grain": 0 })), json!({ "opacity": 70, "grain": 0 }));
         assert!(check_look(&json!({ "glow": bad })).is_err());
         assert!(check_look(&json!({ "opacity": "x" })).is_err());
-        assert!(check_look(&json!({ "opacity": 60, "grain": 10 })).is_ok());
+        assert!(check_look(&json!({ "opacity": 60 })).is_ok());
     }
 
     #[test]

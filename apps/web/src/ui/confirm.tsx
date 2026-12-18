@@ -71,7 +71,7 @@ function ConfirmDialog({ ask, done }: { ask: Ask; done(): void }) {
         <button className="btn" data-autofocus={ask.danger || undefined} onClick={() => answer(false)}>
           Cancel
         </button>
-        <button data-intent={ask.danger ? 'delete' : undefined} className={`btn ${ask.danger ? 'danger' : 'primary'}`} data-autofocus={!ask.danger || undefined} onClick={() => answer(true)}>
+        <button data-intent={ask.danger ? 'delete' : undefined} className={`btn ${ask.danger ? 'destructive' : 'primary'}`} data-autofocus={!ask.danger || undefined} onClick={() => answer(true)}>
           {ask.ok}
         </button>
       </footer>

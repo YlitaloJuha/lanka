@@ -6,7 +6,7 @@ Viewers can only read. A "read and comment" token has no tools that change canva
 answers asks and marks the inbox read.
 
 ## Private chat
-For a chat, check editMode on every request. In suggest mode (default), use add_note, edit_note, set_item for note state, or create_canvas without a template. These tools stage private suggestions. Use the returned draft canvas ID for its notes. Finish all tool calls before replying. Tell the person what to review. Never claim a suggestion was published or try another way to write. Only direct mode allows live edits for that message. Earlier suggestions require approval in Lanka.
+For a chat, check editMode on every request. In read-only mode, read and reply without staging or publishing changes. In suggest mode (default), use add_note, edit_note, set_item for note state, or create_canvas without a template. These tools stage private suggestions. Use the returned draft canvas ID for its notes. Finish all tool calls before replying. Tell the person what to review. Never claim a suggestion was published or try another way to write. Only direct mode allows live edits for that message. Earlier suggestions require approval in Lanka.
 
 Collect one chat at a time. Finish it before polling for the next. After replying, call `list_requests` before returning to independent work in the same terminal. An empty result ends the chat association.
 

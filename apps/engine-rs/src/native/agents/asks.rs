@@ -322,6 +322,7 @@ impl Engine {
         if self.comment_ask_token(request).as_deref() != Some(token.as_str()) {
             return Err(ApiErr::not_found("No such request"));
         }
+        self.check_public_reply(c, &token)?;
         if !pictures.is_empty() {
             return Err(ApiErr::bad("Reply pictures are available in private chats only"));
         }

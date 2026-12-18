@@ -36,7 +36,13 @@ async function draw<T>(wrapper: HTMLElement, b: Box, pad: number, pixelRatio: nu
   if (!viewport) throw new Error('Nothing to export');
   const width = Math.ceil(b.width + pad * 2);
   const height = Math.ceil(b.height + pad * 2);
-  const background = getComputedStyle(wrapper.querySelector('.react-flow') ?? wrapper).backgroundColor;
+  // Resolve the solid canvas colour in its own theme. Window transparency is device-only.
+  const paper = document.createElement('span');
+  paper.hidden = true;
+  paper.style.backgroundColor = 'var(--bg)';
+  wrapper.append(paper);
+  const background = getComputedStyle(paper).backgroundColor;
+  paper.remove();
   // Diagram click helpers live inside SVGs, which are copied as they are: hide them inline while drawing
   const helpers = [...wrapper.querySelectorAll<SVGElement | HTMLElement>(HIDDEN.map((c) => `.${c}`).join(','))];
   const was = helpers.map((el) => el.style.display);

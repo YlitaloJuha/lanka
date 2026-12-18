@@ -51,30 +51,21 @@
   }
 }
 
-.pp-tabs button {
+.pp-tabs .btn {
   position: relative;
-  display: inline-flex;
   flex: none;
-  align-items: center;
-  gap: 6px;
   height: var(--control-lg);
-  padding: 0 var(--space-4);
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--muted);
+  padding-inline: var(--space-4);
+  color: var(--button-muted);
   font-size: var(--text);
-  cursor: pointer;
 }
 
-.pp-tabs button:hover {
-  background: var(--frame-hover);
+.pp-tabs .btn:is(:hover, .is-on) {
   color: var(--fg);
 }
 
-.pp-tabs button.is-on {
-  color: var(--fg);
-  font-weight: 600;
+.pp-tabs .btn.is-on {
+  background: var(--button-pressed);
 }
 
 .pp-tabs button.is-on svg {

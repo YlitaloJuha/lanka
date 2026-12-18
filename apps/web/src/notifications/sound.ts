@@ -1,5 +1,5 @@
-// Sounds made with WebAudio (no sound files): the notification chime (on unless turned off in the bell) and action
-// sounds for state changes (per browser, Lanka menu, off unless turned on).
+// WebAudio sounds. The notification chime defaults to on (the bell or Settings → General).
+// Sounds for state changes default to off (Profile → Personalize, per browser).
 
 import { useSyncExternalStore } from 'react';
 

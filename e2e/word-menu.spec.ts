@@ -303,6 +303,7 @@ test('Ask the Assistant: a shortcut sends the words to the chat, with the note a
   await expect(chat.getByText(/focus: 1 note/i).last()).toBeVisible();
 
   await chat.getByRole('button', { name: 'Suggest edits' }).click();
+  await chat.getByRole('menuitemradio', { name: /^Direct edit/ }).click();
   await expect(chat.getByRole('button', { name: 'Direct edit' })).toBeVisible();
   // A spike: for what isn't known yet, and with no stray colon after a question
   menu = await rightClickWords(page, 'hub motor');
@@ -341,7 +342,7 @@ test('no words: the note’s own shortcuts; links keep the browser’s menu; Shi
 
 test('Dark gives pure black pages, keeps surface controls and accepts the old Black preference', async ({ page }) => {
   await canvasWithToken(page, 'E2E Black');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await expect(dialog.getByRole('heading', { name: 'Surfaces' })).toBeVisible();

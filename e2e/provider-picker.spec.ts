@@ -1,4 +1,4 @@
-// Exercise the provider menu with stub CLIs and temporary homes.
+// The provider rail in the model picker. Stub CLIs and temporary homes.
 
 import { randomBytes } from 'node:crypto';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -25,26 +25,35 @@ const aiAction = (page: Page, id: string, method: 'POST' | 'DELETE') =>
 test('the provider selector lists both CLIs with their state and chats with the one picked', async ({ page, request }) => {
   const CLAUDE = `E2E picker ${TAG}`;
   const CODEX = 'Codex CLI on this computer';
+  let thinking = { model: '', effort: 'medium' };
+  await page.route('**/api/claude/local', (route) => route.fulfill({ json: { thinking } }));
+  await page.route('**/api/claude/local/thinking', (route) => {
+    thinking = route.request().postDataJSON().thinking;
+    return route.fulfill({ json: { thinking } });
+  });
   await page.goto('/');
   await ownAgent(page, CLAUDE);
   await openAgents(page);
   await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
   const claudeChat = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
   const picker = claudeChat.getByRole('button', { name: /^Claude Code/ });
-  await expect(picker).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(picker).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(claudeChat.locator('.chat-state .provider-logo[data-cli="claude"]')).toHaveAttribute('aria-hidden', 'true');
 
-  // An unconnected provider opens Connect AI
+  // An unconnected provider opens the Providers page over the current chat.
   await picker.click();
-  const menu = page.getByRole('menu', { name: 'Chat with' });
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(2);
+  const menu = page.getByRole('menu', { name: 'Providers', exact: true });
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
   await expect(menu.locator('button[data-cli="claude"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(menu.locator('button[data-cli="codex"]')).toContainText('Not connected');
+  await expect(menu.locator('button[data-cli="codex"]')).toHaveAccessibleName(/Not connected/);
   await menu.locator('button[data-cli="codex"]').click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI' });
-  await expect(dialog).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(page).toHaveURL(/\/settings\/ai$/);
+  await expect(dialog.getByRole('heading', { name: 'Providers', level: 1 })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Connect Codex CLI', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(claudeChat).toBeVisible();
 
   expect(await aiAction(page, 'codex', 'POST')).toBe(200);
   try {
@@ -54,15 +63,16 @@ test('the provider selector lists both CLIs with their state and chats with the 
     const empty = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
     await empty.getByRole('button', { name: /^Claude Code/ }).click();
     const codex = menu.locator('button[data-cli="codex"]');
-    await expect(codex).toContainText('Ready');
-    await expect(codex).not.toContainText('Start session');
+    await expect(codex).toHaveAccessibleName(/Ready/);
     const none = await mcp(request, 'codex', 'wait_for_requests', { timeoutSeconds: 1 });
     expect(none.error).toBeUndefined();
-    await expect(codex).toContainText('Ready');
+    await expect(codex).toHaveAccessibleName(/Ready/);
 
-    // Keys: the first row has focus, Esc closes and puts focus back on the button
+    // The search field opens focused. Left moves to providers, Esc returns to the composer.
+    await expect(empty.getByRole('textbox', { name: 'Search models' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(menu.locator('button[data-cli="claude"]')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
     await expect(menu.locator('button[data-cli="codex"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
@@ -71,8 +81,16 @@ test('the provider selector lists both CLIs with their state and chats with the 
     // Picking Codex in an empty chat: a chat with Codex's own agent, the empty one closed; what I write goes to Codex only
     await empty.getByRole('button', { name: /^Claude Code/ }).click();
     await menu.locator('button[data-cli="codex"]').click();
+    await expect(codex).toBeChecked();
+    await expect(empty).toBeVisible();
+    const models = page.getByRole('menu', { name: 'Model', exact: true });
+    await expect(models.getByRole('menuitemradio', { name: 'GPT-6.2 Sol' })).toBeVisible();
+    await expect(models.getByRole('menuitemradio', { name: /Opus/ })).toHaveCount(0);
+    await models.getByRole('menuitemradio', { name: 'GPT-6.2 Sol' }).click();
     const codexChat = page.getByRole('region', { name: `Chat with ${CODEX}` });
     await expect(codexChat).toBeVisible();
+    await expect(codexChat.getByRole('button', { name: /^Codex CLI, Model: GPT-6\.2 Sol/ })).toBeVisible();
+    expect(thinking).toEqual({ model: '', effort: 'medium', models: { codex: 'gpt-6.2-sol' } });
     await expect(codexChat.locator('.chat-empty .provider-logo[data-cli="codex"]')).toBeVisible();
     await expect(codexChat.getByRole('button', { name: /^Codex CLI/ })).toHaveAttribute('title', /^Codex CLI: Listening/);
     const search = codexChat.getByRole('button', { name: 'Web search', exact: true });
@@ -96,6 +114,8 @@ test('the provider selector lists both CLIs with their state and chats with the 
     // A chat with words in it: picking another provider starts a new chat and keeps this one
     await codexChat.getByRole('button', { name: /^Codex CLI/ }).click();
     await menu.locator('button[data-cli="claude"]').click();
+    await expect(models.getByRole('menuitemradio', { name: 'Opus 5.5' })).toBeVisible();
+    await models.getByRole('menuitemradio', { name: /^Default/ }).click();
     const newChat = page.getByRole('region', { name: 'Chat with Claude Code on this computer' });
     await expect(newChat).toBeVisible();
     await expect(newChat.getByRole('button', { name: 'Web search', exact: true })).toHaveAttribute('aria-pressed', 'false');
@@ -116,6 +136,16 @@ test('the provider selector lists both CLIs with their state and chats with the 
       expect(reached, c).toBe(true);
     }
     await page.keyboard.press('Escape');
+
+    // A chat without messages can already contain a draft. It stays in the list and keeps that draft.
+    const draft = newChat.getByRole('textbox', { name: /^Message to/ });
+    await draft.fill('Still writing');
+    await newChat.getByRole('button', { name: /^Claude Code/ }).click();
+    await codex.click();
+    await models.getByRole('menuitemradio', { name: /^Default/ }).click();
+    await expect(codexChat).toBeVisible();
+    await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: /^New chat.*Claude Code on this computer/ }).first().click();
+    await expect(draft).toHaveValue('Still writing');
   } finally {
     expect(await aiAction(page, 'codex', 'DELETE')).toBe(200);
     expect(await aiAction(page, 'claude', 'DELETE')).toBe(200);

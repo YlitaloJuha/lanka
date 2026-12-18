@@ -19,21 +19,23 @@ AI agents get the same rules in their own guide: the MCP tool `read_guide`, `GET
 
 ## Your own look
 
-On Mac, the sidebar switch, Lanka logo and Back and Forward arrows sit beside the window buttons. Click the logo for the Lanka menu. The notifications bell sits at the far right.
+The bottom of the sidebar keeps five shortcuts in view. **Settings** opens your preferences. **Usage** shows assistant activity and the latest limits your providers reported. **Connect AI** opens the provider setup. **Help** includes the tour and keyboard shortcuts. Choose your initials for **Profile**, with Accounts, Personalize, Theme and About Lanka.
+
+On Mac, the sidebar switch, Lanka logo and Back and Forward arrows sit beside the window buttons. The notifications bell sits at the far right.
 
 **Collapse sidebar** leaves a strip of shortcuts and gives the rest of the space to your canvas. **Expand sidebar** brings the project tree back at its previous width. Lanka remembers your choice on this computer. In narrow windows the right panel opens over the page. Close it with its × or ⌘. (Ctrl+. on Windows).
 
 **Details on hover.** States, dates, people, counts, badges, milestones and sync chips explain themselves: rest the pointer on one for a moment, or Tab to it, and a small card gives the full detail (a date in full with how far off, a person's role and whether they're online, a milestone's progress). Once one shows, its neighbours show at once as you move across. Esc or moving away closes it.
 
-**Lanka menu → Personalize…** shows a live canvas preview. Switch between **Lines** and **Curves** to see how connectors turn. The icon tiles on the sample notes show **Light** or **Match theme**.
+Open **Profile → Personalize…** or **Settings → Appearance** for a live canvas preview. Switch between **Lines** and **Curves** to see how connectors turn. The icon tiles on the sample notes show **Light** or **Match theme**.
 
-- **Colour scheme** offers Sync with OS, Light and Dark. Dark uses black surfaces by default. You can also change the scheme in **Lanka menu → Theme**.
+- **Colour scheme** offers Sync with OS, Light and Dark. Dark uses black surfaces by default. You can also change the scheme in **Profile → Theme**.
 - **Accent colour** lets you pick a preset, enter a colour or set the frame glow at all four corners. Lanka adjusts accents for readability. In progress stays blue and Late stays red.
-- **Interface** controls the frame. Window opacity ranges from 30% to 100% on Mac and Windows 11. Grain adds texture. The system’s reduced transparency setting turns off grain on the frame and canvas.
+- **Window opacity** under **Interface** adjusts the frame and canvas background together from 30% to 100% on Mac and Windows 11. Notes, controls and exported images stay opaque. The system’s reduced transparency setting keeps both backgrounds solid.
 - **Surfaces** sets the colours of the canvas, page, panel and frame together. Choose a preset or your own colour.
-- **Canvas** has its own colour and **Background texture**. Pick Dots, Lines, Graph paper, Crosses or Plain. Adjust spacing from 8 to 64 px, change pattern contrast or add canvas grain.
+- **Canvas** has its own colour and **Background texture**. Pick Dots, Lines, Graph paper, Crosses or Plain. Adjust pattern spacing from 8 to 64 px and change the contrast.
 
-**Revert to defaults** restores Sync with OS, Lanka blue, 100% window opacity, 50% frame grain, right-angle connectors and light icon tiles. It keeps your preferred input device and sounds.
+**Revert to defaults** restores Sync with OS, Lanka blue, 100% window opacity, right-angle connectors and light icon tiles. It keeps your preferred input device and sounds.
 
 **Colour each part**, under the surfaces, gives a part a colour of its own: the canvas, the notes, the windows (the page, the panel, dialogs and menus) or the frame (the sidebar and what is around the page and the panel). **Same** follows the surfaces; otherwise take one of the eight or your own. A part's colour shows more strongly than the surfaces do, and its text moves with it, so it stays readable anywhere on the colour wheel, in light and dark. Cool and Neutral stay plain, for white notes on a coloured canvas. Choosing a surface again colours every part alike.
 
@@ -231,7 +233,7 @@ From the menu, selected words get their highlight as you see them:
 | **Turn into tasks** | Tracked items from them |
 | **Ask…** | Leaves the words in the chat's composer for you to finish |
 
-In private chat, [review suggestions](#review-suggestions-in-chat) before sharing them. Viewers only see shortcuts that leave the canvas unchanged. With no AI connected, the Assistant offers Connect AI (Lanka menu → **Connect AI…**: Claude Code or Codex CLI).
+In private chat, [review suggestions](#review-suggestions-in-chat) before sharing them. Viewers only see shortcuts that leave the canvas unchanged. If you haven't connected an assistant yet, choose **Connect AI** in the sidebar to [set up Claude Code or Codex CLI](GUIDE.md#connect-ai-claude-code-and-codex-cli).
 
 ## Pictures and PDFs in comments
 
@@ -604,18 +606,34 @@ Follow a parent, subtask or blocker by clicking its row. Amber outlines and line
 
 When you come back to a canvas, Lanka shows what others changed since you last looked. On a shared canvas, edits also appear while you work. Open **Changes** to see who changed what. A teammate’s agent appears with the name of the person it worked for. Choose **Show diff** for a note or **Highlight on canvas** to locate the changes.
 
+### Follow a conversation
+
+Select the model beneath your draft to browse providers, search models or change the reasoning effort. The star keeps a model in Favorites on this device. The paperclip lets you attach pictures or point to part of the current canvas.
+
+Paste a screenshot into your chat draft and click its thumbnail to open **Mark up picture**. Draw with the pen or highlighter, add arrows and shapes, or choose **Text**, click the picture and type a label. Select the eraser and click a mark to remove it. **Undo** and **Redo** work with ⌘Z and ⇧⌘Z on Mac, or Ctrl+Z and Ctrl+Shift+Z on Windows.
+
+Choose **Done** to update just that attachment. You can reopen it to edit the marks until you send. **Cancel** leaves the draft unchanged. Your agent receives the marked image in the same position in the message.
+
+While the assistant works, the status line shows elapsed time and any reported tool activity. Expand the step count for details. Once the answer arrives, choose **Worked for…** to review the reported steps.
+
+Each question gets a mark at the left of the conversation once you have two questions. Hover or focus a mark to preview that exchange. Click it or press Enter to jump there. Use the up and down arrows to browse the marks.
+
+When a tool needs approval, its request stays above your draft. Read the details and choose **Approve once** or **Decline**. You have four minutes to decide. You can continue drafting while you review. An approval leaves your canvas access setting unchanged.
+
 ### Review suggestions in chat
 
 Open **AI chat** and ask Codex CLI or Claude Code to change a note. **Suggest edits** is on by default. Try “Snooze frost alerts until 06:00 and add a field test.” The team still sees the original one-hour rule.
 
 1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
-2. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
+2. Select **Changes** to review additions and deletions by note. Fold a note to skip its details. Your selection and edits carry across views. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
 3. Tick the notes you want, then choose **Apply**. The team sees just that selection. Unchecked suggestions stay in chat. Closing the preview keeps the original suggestions. **Discard** removes all remaining suggestions for that canvas in this reply.
 4. If a selected note changed or is locked, Lanka stops the whole selection. Leave that note out or request an updated suggestion.
 
 ![A private preview compares a change to the snooze rule with a new field test.](images/assistant.png)
 
 For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat. Once published, the initial notes appear in **Review changes**.
+
+Open the canvas access menu beneath your message. **Read only** lets the agent read and answer without proposing or publishing changes. It stays selected in this chat until you change it or reload Lanka.
 
 **Shift+Tab** in the message box switches between **Suggest edits** and **Direct edit**. Direct edit lets the next message change the live canvas and resets on send. It leaves earlier suggestions alone. Use it for actions outside preview, such as imports or deletions, if your provider and permissions allow them.
 

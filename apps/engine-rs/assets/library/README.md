@@ -13,7 +13,7 @@ AI agents: read `AGENTS.md` first. `canvas.schema.json` is a JSON Schema for `ca
 - To make a cover, put `![cover: Weather station](files/station.png)` alone on the first line of the note.
   Use an existing image, preserve useful alt text and leave ordinary images inline unless a cover is wanted.
 
-When answering a Lanka chat, check `editMode` on each request. Use Lanka tools for all changes. The default `suggest` mode stages Markdown notes, status changes and blank canvases for private review. Never edit library files to bypass review. Only `direct` permits live changes for that message. The person approves previous suggestions in Lanka.
+When answering a Lanka chat, check `editMode` on each request. Use Lanka tools for all changes. In `read-only` mode, read and reply without staging or publishing changes. The default `suggest` mode stages Markdown notes, status changes and blank canvases for private review. Never edit library files to bypass review. Only `direct` permits live changes for that message. The person approves previous suggestions in Lanka.
 
 In private chats, attach up to four images to reply_to_request with pictures (10 MB total). Each entry takes name, alt and either svg for a self-contained drawing or base64 for PNG, JPEG, GIF or WebP bytes. Draw illustrations directly in svg with an explicit width and height. Lanka renders them as static images. Keep a short caption in text. Leave out paths, external links and scripts.
 

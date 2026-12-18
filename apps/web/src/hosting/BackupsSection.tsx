@@ -44,7 +44,7 @@ export function BackupsSection(props: SectionProps) {
   return (
     <Card
       {...props}
-      title="Backups"
+      title="Backup schedule"
       intro="Every night Lanka copies the database, the notes and the attached files, and takes snapshots between nights. Unchanged files are shared between backups, so each one adds little."
       patch={() => ({
         ...(locked('backupHour') ? {} : { backupHour: at }),

@@ -10,7 +10,7 @@ import { resetLook, setLook, setLookLive, setPart, useLook } from './look.ts';
 import { ColourButton } from '../ui/ColourPicker.tsx';
 import { Slider } from '../ui/Slider.tsx';
 import { GlowEditor, seedGlow } from './GlowEditor.tsx';
-import { GRAIN, OPACITY_RANGE, PATTERN_GAP, PATTERN_STRENGTH } from '@lanka/core';
+import { OPACITY_RANGE, PATTERN_GAP, PATTERN_STRENGTH } from '@lanka/core';
 import { setTheme, THEMES, useDark, useTheme } from './theme.ts';
 import { DIAGRAM_LAYOUTS, setDiagramLayout, useDiagramLayout, type DiagramLayout } from './diagramLayout.ts';
 import { ICON_TILES, setIconTiles, useIconTiles } from './iconTiles.ts';
@@ -90,7 +90,7 @@ function CanvasColour({ value }: { value: string | undefined }) {
   );
 }
 
-/** The canvas background as it will look: its colour, pattern, gap, strength and grain behind a couple of notes. */
+/** The canvas colour, pattern, spacing and contrast behind a couple of notes. */
 function CanvasPreview({ pattern, gap, strength, layout }: { pattern: string; gap: number; strength: number; layout: DiagramLayout }) {
   const crosses = useId();
   const style = { '--cv-gap': `${gap}px`, '--cv-gap-5': `${gap * 5}px`, '--cv-ink': patternInk(strength, 'var(--line-strong)'), '--cv-soft': patternInk(strength, 'var(--line)') } as CSSProperties;
@@ -126,6 +126,14 @@ function CanvasPreview({ pattern, gap, strength, layout }: { pattern: string; ga
 }
 
 export function LookDialog({ onClose }: { onClose(): void }) {
+  return (
+    <Modal title="Personalize" onClose={onClose} width={940} className="look-dialog">
+      <AppearanceSettings onClose={onClose} />
+    </Modal>
+  );
+}
+
+export function AppearanceSettings({ onClose }: { onClose(): void }) {
   const theme = useTheme();
   const layout = useDiagramLayout();
   const tiles = useIconTiles();
@@ -141,7 +149,7 @@ export function LookDialog({ onClose }: { onClose(): void }) {
   const custom = !ACCENTS.some((a) => a.hex === accent);
   const [partsOpen, setPartsOpen] = useState(!!look.parts);
   return (
-    <Modal title="Personalize" onClose={onClose} width={940} className="look-dialog">
+    <div className="look-layout">
       <div className="look">
         <section className="look-column look-scheme" aria-labelledby="look-theme">
           <h3 id="look-theme">Colour scheme</h3>
@@ -184,8 +192,7 @@ export function LookDialog({ onClose }: { onClose(): void }) {
         <section aria-labelledby="look-frame">
           <h3 id="look-frame">Interface</h3>
           <div className="look-sliders">
-            <Slider label="Window opacity" detail="Adjust how much shows through the frame on Mac and Windows 11." value={look.opacity ?? OPACITY_RANGE.default} min={OPACITY_RANGE.min} max={OPACITY_RANGE.max} format={(v) => `${v}%`} onChange={(v) => setLookLive({ opacity: v })} />
-            <Slider label="Grain" detail="Add texture to the frame. Reduced transparency turns grain off." value={look.grain ?? GRAIN.default} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ grain: v })} />
+            <Slider label="Window opacity" detail="Adjust the frame and canvas background on Mac and Windows 11." value={look.opacity ?? OPACITY_RANGE.default} min={OPACITY_RANGE.min} max={OPACITY_RANGE.max} format={(v) => `${v}%`} onChange={(v) => setLookLive({ opacity: v })} />
           </div>
         </section>
         <section aria-labelledby="look-surfaces">
@@ -226,7 +233,6 @@ export function LookDialog({ onClose }: { onClose(): void }) {
             <div className="look-sliders">
               <Slider label="Pattern spacing" detail="Set the distance between marks on the canvas." value={gap} min={PATTERN_GAP.min} max={PATTERN_GAP.max} format={(v) => `${v} px`} onChange={(v) => setLookLive({ patternGap: v })} />
               <Slider label="Pattern contrast" detail="Make the pattern more or less visible." value={strength} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ patternStrength: v })} />
-              <Slider label="Canvas grain" detail="Add texture behind notes when transparency is allowed." value={look.canvasGrain ?? 0} min={0} max={100} format={(v) => `${v}%`} onChange={(v) => setLookLive({ canvasGrain: v || undefined })} />
             </div>
           </div>
         </section>
@@ -244,25 +250,25 @@ export function LookDialog({ onClose }: { onClose(): void }) {
             </div>
           </section>
         </div>
-        <footer className="look-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              resetLook();
-              setDiagramLayout('elk');
-              setIconTiles('light');
-              setTheme('system');
-            }}
-          >
-            Revert to defaults
-          </button>
-          <span className="muted small">Saved on this computer.</span>
-          <button type="button" className="btn primary" onClick={onClose}>
-            Done
-          </button>
-        </footer>
       </div>
-    </Modal>
+      <footer className="look-actions">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            resetLook();
+            setDiagramLayout('elk');
+            setIconTiles('light');
+            setTheme('system');
+          }}
+        >
+          Revert to defaults
+        </button>
+        <span className="muted small">Saved on this computer.</span>
+        <button type="button" className="btn primary" onClick={onClose}>
+          Done
+        </button>
+      </footer>
+    </div>
   );
 }

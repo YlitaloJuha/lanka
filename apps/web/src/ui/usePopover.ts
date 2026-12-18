@@ -70,7 +70,10 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>(open: boolean
     };
     // Captured first, so the canvas behind doesn't also take the Esc
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || dialogOpen() || escIsInside(e)) return;
+      if (e.key !== 'Escape' || escIsInside(e)) return;
+      const owner = box.current?.closest('dialog[open]');
+      if (dialogOpen() && (!owner || !(e.target instanceof Element) || e.target.closest('dialog') !== owner)) return;
+      if (owner) e.preventDefault();
       e.stopPropagation();
       close.current(false);
       if (!refocus) return;

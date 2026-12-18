@@ -1,7 +1,8 @@
-// Lanka's first start: the person's name and canvas controls; then the New canvas prompt (App.tsx). Claude Code and hosts wait in Settings.
+// First start: name and canvas controls, then optional agent setup when neither CLI is installed.
 
-import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
+import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArrowRight, Check, Mouse, Touchpad, UserRound } from 'lucide-react';
+import type { AiCli } from '@lanka/core';
 import { setWheelMode, type WheelMode } from '../shell/wheel.ts';
 import { api } from '../api.ts';
 import { initials } from '../presence.ts';
@@ -47,11 +48,12 @@ const devices = [
   { mode: 'pan', label: 'Trackpad', icon: Touchpad, hint: <>Two-finger swipe to pan.<br />Pinch to zoom.</> },
 ] as const;
 
-export function FirstStart({ onDone }: { onDone(): void }) {
+export function FirstStart({ onDone, providers }: { onDone(): void; providers(clis: AiCli[]): ReactNode }) {
   const [name, setName] = useState('');
   const [wheel, setWheel] = useState<WheelMode>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState<AiCli[]>();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!wheel || busy || !name.trim()) return;
@@ -60,12 +62,21 @@ export function FirstStart({ onDone }: { onDone(): void }) {
     try {
       await api.setName(name.trim());
       setWheelMode(wheel);
-      onDone();
+      const clis = await api.aiClis().then((r) => r.clis, () => []);
+      if (!clis.some((c) => c.found) && clis.some((c) => c.canSetup)) setSetup(clis);
+      else onDone();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
+  if (setup) return (
+    <main className="launch alone first-start first-providers">
+      <LaunchCard title="Set up your agents" help="Choose one or both. You can always do this later in Settings." mark={<WelcomeMark />}>
+        {providers(setup)}
+      </LaunchCard>
+    </main>
+  );
   return (
     <main className="launch alone first-start">
       <LaunchCard title="Welcome to Lanka" help="Your workspace lives on this computer." mark={<WelcomeMark />}>

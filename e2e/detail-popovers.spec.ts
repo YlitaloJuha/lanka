@@ -89,7 +89,7 @@ test('after one detail popover shows, its neighbours show at once until the poin
 
 test('a submenu stays open while the pointer crosses other rows toward it, and closes when it heads elsewhere', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   const row = page.getByRole('menuitem', { name: 'Theme' });
   const sub = page.getByRole('menu', { name: 'Theme' });
   const r = (await row.boundingBox())!;
@@ -100,9 +100,9 @@ test('a submenu stays open while the pointer crosses other rows toward it, and c
   const last = (await sub.getByRole('menuitemradio').last().boundingBox())!;
   const from = { x: r.x + r.width * 0.4, y: r.y + r.height / 2 };
   const to = { x: last.x + 24, y: last.y + last.height / 2 };
-  const under = page.getByRole('menuitem', { name: 'Help and shortcuts' });
-  const help = (await under.boundingBox())!;
-  expect(to.y).toBeGreaterThan(help.y + help.height);
+  const under = page.getByRole('menuitem', { name: 'Accounts' });
+  const accounts = (await under.boundingBox())!;
+  expect(to.y).toBeGreaterThan(accounts.y + accounts.height);
   await page.mouse.move(from.x, from.y);
   // In one go: a pause on the way longer than the aim's 400 ms closes it, and a slow runner's checks between steps make one
   await page.mouse.move(to.x, to.y, { steps: 10 });
@@ -114,13 +114,13 @@ test('a submenu stays open while the pointer crosses other rows toward it, and c
   // Back to Theme, then straight down to another row: it closes
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
   await expect(sub).toBeVisible();
-  await page.mouse.move(help.x + 20, help.y + help.height / 2, { steps: 4 });
+  await page.mouse.move(accounts.x + 20, accounts.y + accounts.height / 2, { steps: 4 });
   await expect(sub).toBeHidden();
 });
 
 test('a submenu works by keyboard: → opens it on its first row, ← closes it, Esc closes it alone', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Lanka menu' }).focus();
+  await page.getByRole('button', { name: 'Profile', exact: true }).focus();
   await page.keyboard.press('ArrowDown');
   const row = page.getByRole('menuitem', { name: 'Theme' });
   await expect(page.getByRole('menuitem', { name: 'Personalize…' })).toBeFocused();
@@ -144,7 +144,7 @@ test('a submenu works by keyboard: → opens it on its first row, ← closes it,
 
 test('a menu grows from where it was clicked', async ({ page }) => {
   await page.goto('/');
-  const button = page.getByRole('button', { name: 'Lanka menu' });
+  const button = page.getByRole('button', { name: 'Profile', exact: true });
   const b = (await button.boundingBox())!;
   await page.mouse.click(b.x + 12, b.y + b.height / 2);
   const menu = page.getByRole('menu').first();
@@ -156,6 +156,20 @@ test('a menu grows from where it was clicked', async ({ page }) => {
     return [r.left + x!, r.top + y!];
   });
   expect(Math.abs(ox - (b.x + 12))).toBeLessThan(6);
-  // Above the menu's top: the origin sits on its edge
-  expect(Math.abs(oy - Math.max(b.y + b.height / 2, (await menu.boundingBox())!.y))).toBeLessThan(6);
+  // Profile sits below its menu. The origin stays on the nearest edge.
+  const box = (await menu.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(b.y);
+  expect(Math.abs(oy - (box.y + box.height))).toBeLessThan(6);
+});
+
+test('Profile opens Accounts and restores focus after the dialog closes', async ({ page }) => {
+  await page.goto('/tasks');
+  const profile = page.getByRole('button', { name: 'Profile', exact: true });
+  await profile.press('Enter');
+  await page.getByRole('menuitem', { name: 'Accounts' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog.getByRole('heading', { name: 'Accounts', level: 1 })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(profile).toBeFocused();
+  await expect(profile).toHaveAttribute('aria-expanded', 'false');
 });

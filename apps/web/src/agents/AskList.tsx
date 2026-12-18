@@ -1,15 +1,15 @@
 // The Agents panel, the list: my open chats under each agent, what my watching agents reported (Watching), earlier and archived
 // chats, then my earlier asks (comment threads on canvases), open ones first, each with its state.
 
-import type { KeyboardEvent } from 'react';
-import { Archive, Search, SquarePen, X } from 'lucide-react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { Archive, Search, X } from 'lucide-react';
 import type { AgentChatSummary, AgentReport, ApiToken, MyAsk, WatchSub } from '@lanka/core';
 import { relativeTime } from '../ui/dates.ts';
 import { useArrivals } from '../motion.ts';
 import { scrollFade } from './scroll-fade.ts';
 import { Pill } from '../ui/Pill.tsx';
 import { askState, lastAt, type AskState } from './useAsks.ts';
-import { unseen } from './useAgentChats.ts';
+import { sessionState, unseen } from './useAgentChats.ts';
 import { When } from '../ui/Detail.tsx';
 
 export const STATE: Record<AskState, { label: string; tone: 'neutral' | 'running' | 'ok' | 'info' | 'warn' }> = {
@@ -38,16 +38,13 @@ interface Props {
   /** Connect AI…, offered when there is no agent. */
   onNew(): void;
   /** The new-chat button at the top. */
-  onNewChat(): void;
-  /** The close button at the top, with its shortcut for the tooltip. */
-  onClose(): void;
-  closeKey: string;
+  newChat: ReactNode;
   /** Archive a chat (it stays under Archived chats). */
   onArchive(id: string): void;
   error?: string;
 }
 
-export function AskList({ chats, onChat, asks, agents, watching, selected, filter, onFilter, onSelect, onNew, onNewChat, onClose, closeKey, onArchive, error }: Props) {
+export function AskList({ chats, onChat, asks, agents, watching, selected, filter, onFilter, onSelect, onNew, newChat, onArchive, error }: Props) {
   const q = filter.trim().toLowerCase();
   const shown = (asks ?? []).filter((t) => !q || [firstLine(t), t.canvasTitle, t.ask.agentName].some((s) => s.toLowerCase().includes(q)));
   const open = shown.filter((t) => !t.resolvedAt);
@@ -60,18 +57,16 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
   const archived = (chats ?? []).filter((c) => c.archivedAt && matches(c));
   const people = (agents ?? []).filter((a) => !q || [a.name, current.find((c) => c.tokenId === a.id)?.title ?? '', current.find((c) => c.tokenId === a.id)?.last?.text ?? ''].some((s) => s.toLowerCase().includes(q)));
   const list = useArrivals<HTMLElement>([...shown.map((t) => t.id), ...reports.map((r) => `report:${r.id}`)]);
-  const chatState = (c: AgentChatSummary | undefined, a?: ApiToken) =>
-    c?.waiting && !c.endedAt && a?.trouble ? (
-      <Pill tone="warn">Needs you</Pill>
-    ) : c?.waiting && !c.endedAt && c.picked && a?.attention ? (
-      <Pill tone="warn" title={a.attention.message}>
-        Needs you
-      </Pill>
-    ) : c?.waiting && !c.endedAt ? (
-      c.picked || a?.running ? <Pill tone="running">Thinking</Pill> : <Pill tone="neutral">Queued</Pill>
-    ) : c && unseen(c) ? (
-      <Pill tone="ok">Answered</Pill>
-    ) : null;
+  const chatState = (c: AgentChatSummary | undefined, a?: ApiToken) => {
+    if (!c) return null;
+    switch (sessionState(c, a)) {
+      case 'attention': return <Pill tone="warn" title={c.pendingApproval ? 'Approval needed' : a?.attention?.message}>Needs you</Pill>;
+      case 'working': return <Pill tone="running">Thinking</Pill>;
+      case 'queued': return <Pill tone="neutral">Queued</Pill>;
+      case 'answered': return <Pill tone="ok">Answered</Pill>;
+      default: return null;
+    }
+  };
   /** Several agents: which one a chat is with. */
   const several = (agents?.length ?? 0) > 1;
   /** ↑ ↓ move between the filter and the rows; Enter opens the one in focus. */
@@ -157,12 +152,7 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
             </button>
           )}
         </div>
-        <button data-intent="create" className="icon" title="New chat" aria-label="New chat" onClick={onNewChat}>
-          <SquarePen size={15} />
-        </button>
-        <button className="icon" title={`Close the Assistant (${closeKey})`} aria-label="Close the Assistant" onClick={onClose}>
-          <X size={15} />
-        </button>
+        {newChat}
       </div>
       <div className="msg-list-scroll" ref={scrollFade}>
         {error && <p className="msg-note form-error">{error}</p>}

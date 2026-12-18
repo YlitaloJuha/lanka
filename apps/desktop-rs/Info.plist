@@ -5,6 +5,8 @@
   <!-- Every start is born without a Dock icon: Claude Code's commands stay that way; the app becomes a regular one (app.rs) -->
   <key>LSUIElement</key>
   <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Lanka uses Terminal to install, sign in to or start an AI provider when you ask.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Lanka connects to your team's host on your network.</string>
 </dict>

@@ -68,7 +68,7 @@ impl Cli {
     /// What connecting does, for the dialog.
     pub fn what(self) -> &'static str {
         match self {
-            Cli::Claude => "Installs Lanka’s plugin: tools, skills, hooks and the ring that wakes a session. Uses your Claude plan.",
+            Cli::Claude => "Adds Lanka’s tools, skills and hooks to Claude Code so it can answer requests on your plan.",
             Cli::Codex => "Adds Lanka’s MCP tools to your Codex config. Use them in the terminal or open interactive views in a compatible host.",
         }
     }
@@ -187,8 +187,22 @@ fn matches_bridge(doc: &DocumentMut, expected: &McpCommand) -> bool {
         && entry.get("env").and_then(|env| env.get("LANKA_DESKTOP_DATA")).and_then(Item::as_str) == expected.data.as_deref()
 }
 
+fn codex_flags(model: &str, effort: &str) -> Vec<String> {
+    let mut flags = model_flags(model);
+    if !effort.is_empty() {
+        // TOML literal strings keep their quotes through cmd.exe.
+        flags.extend(["-c".into(), format!("model_reasoning_effort='{effort}'")]);
+    }
+    flags
+}
+
+fn codex_allows(entry: &Item, tool: &str) -> bool {
+    let includes = |list: &Item| list.as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(tool)));
+    entry.get("enabled_tools").is_none_or(includes) && !entry.get("disabled_tools").is_some_and(includes)
+}
+
 /// Narrow the user's configuration for this run alone. Keep authentication, model and tool restrictions.
-fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, web_search: bool) -> Option<Vec<String>> {
+fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, effort: &str, web_search: bool, confirm: bool) -> Option<Vec<String>> {
     if !matches_bridge(doc, expected) {
         return None;
     }
@@ -216,9 +230,8 @@ fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, web_sea
         "set_item",
     ];
     let mut allowed = Array::new();
-    for tool in tools {
-        let includes = |list: &Item| list.as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(tool)));
-        if entry.get("enabled_tools").is_none_or(includes) && !entry.get("disabled_tools").is_some_and(includes) {
+    for tool in tools.into_iter().chain(confirm.then_some("permission_prompt")) {
+        if codex_allows(entry, tool) {
             allowed.push(tool);
         } else if matches!(tool, "wait_for_requests" | "reply_to_request") {
             return None;
@@ -227,7 +240,7 @@ fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, web_sea
     let mut args = ["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--json"]
         .map(str::to_string)
         .to_vec();
-    args.extend(model_flags(model));
+    args.extend(codex_flags(model, effort));
     for opt in [
         "features.shell_tool=false",
         "features.apps=false",
@@ -325,9 +338,21 @@ fn default_model(e: &Engine, cli: Cli) -> Option<String> {
 // --- The engine ---
 
 impl Engine {
-    pub(super) fn codex_run_args(&self, web_search: bool) -> Option<Vec<String>> {
+    pub(super) fn codex_can_confirm(&self, tool: &str) -> bool {
+        let Some(doc) = read_text(&codex_path()).ok().flatten().and_then(|s| s.parse::<DocumentMut>().ok()) else {
+            return false;
+        };
+        self.mcp_command(Cli::Codex).is_ok_and(|cmd| matches_bridge(&doc, &cmd))
+            && doc
+                .get("mcp_servers")
+                .and_then(|s| s.get(SERVER))
+                .is_some_and(|entry| codex_allows(entry, "permission_prompt") && codex_allows(entry, tool))
+    }
+
+    pub(super) fn codex_run_args(&self, web_search: bool, confirm: bool) -> Option<Vec<String>> {
         let doc = read_text(&codex_path()).ok()??.parse::<DocumentMut>().ok()?;
-        codex_run_args(&doc, &self.mcp_command(Cli::Codex).ok()?, &self.agent_cli_model("codex"), web_search)
+        let (model, effort) = self.codex_thinking();
+        codex_run_args(&doc, &self.mcp_command(Cli::Codex).ok()?, &model, &effort, web_search, confirm)
     }
 
     /// The command a CLI runs for Lanka's MCP server: the desktop app, else this engine's own executable (it answers `--mcp` too).
@@ -381,14 +406,16 @@ impl Engine {
         true
     }
 
-    fn cli_connected(&self, cli: Cli) -> bool {
+    pub(super) fn cli_connected(&self, cli: Cli) -> bool {
         match cli {
-            Cli::Claude => self.claude_here() && !self.claude_local_tokens().is_empty(),
+            Cli::Claude => {
+                self.claude_local_tokens().iter().any(|id| self.token_alive(id)) && super::plugin::registered(&self.claude_config_dir(), &self.claude_folder())
+            }
             Cli::Codex => self.mcp_command(cli).is_ok_and(|s| codex_connected(&codex_path(), &s)) && self.has_cli_token(cli),
         }
     }
 
-    fn cli_connect(&self, cli: Cli) -> Result<Vec<String>, (u16, String)> {
+    pub(super) fn cli_connect(&self, cli: Cli) -> Result<Vec<String>, (u16, String)> {
         if claude::find_cli(cli.id()).is_none() {
             return Err((409, format!("{} isn’t installed on this computer. Install it, then connect again.", cli.name())));
         }
@@ -466,32 +493,31 @@ impl Engine {
 
     fn cli_disconnect(&self, cli: Cli) -> Result<Vec<String>, (u16, String)> {
         let fail = |m: String| (502, m);
-        match cli {
+        let ids = match cli {
             Cli::Codex => {
                 codex_disconnect(&codex_path()).map_err(fail)?;
-                let person = self.person_id();
-                let ids = self.cli_tokens(cli);
-                for id in &ids {
-                    crate::native::tokens::revoke(&self.db.lock().expect("db"), id, &person);
-                }
-                self.tokens_revoked(&ids);
-                self.refresh_source_bridge().map_err(fail)?;
-                true
+                self.cli_tokens(cli)
             }
+            Cli::Claude => self.claude_local_tokens(),
+        };
+        let person = self.person_id();
+        {
+            let db = self.db.lock().expect("db");
+            super::usage::clear_limits(&db, cli).map_err(|_| fail("Couldn’t clear saved provider limits.".into()))?;
+            for id in &ids {
+                crate::native::tokens::revoke(&db, id, &person);
+            }
+        }
+        self.tokens_revoked(&ids);
+        match cli {
+            Cli::Codex => self.refresh_source_bridge().map_err(fail)?,
             Cli::Claude => {
-                let person = self.person_id();
-                let ids = self.claude_local_tokens();
-                for id in &ids {
-                    crate::native::tokens::revoke(&self.db.lock().expect("db"), id, &person);
-                }
-                self.tokens_revoked(&ids);
                 if let Some(bin) = self.claude_find() {
                     run_claude(&bin, &["plugin", "uninstall", "lanka@lanka"], None);
                     run_claude(&bin, &["plugin", "marketplace", "remove", "lanka"], None);
                 }
-                true
             }
-        };
+        }
         Ok(vec![format!("Disconnected {}", cli.name())])
     }
 }
@@ -509,8 +535,20 @@ fn info_of(e: &Engine) -> Value {
                 "connected": found.is_some() && e.cli_connected(c),
                 "hooks": c == Cli::Claude,
             });
+            if let Some(command) = super::cli_install::command(c.id()) {
+                v["canSetup"] = json!(true);
+                v["installCommand"] = json!(command);
+            }
+            if let Some(setup) = e.agents_around.setups.status(c) {
+                v["setup"] = setup;
+            }
             if let Some(m) = default_model(e, c) {
                 v["defaultModel"] = json!(m);
+            }
+            if let Some(path) = found {
+                v["path"] = json!(path.to_string_lossy());
+            } else if npm().is_some() {
+                v["canInstall"] = json!(true);
             }
             if c == Cli::Claude
                 && let Some(x) = claude::claude_elsewhere(&e.claude_config_dir(), &e.claude_folder())
@@ -529,7 +567,9 @@ pub async fn list(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, 
     if !allowed(peer, req.headers()) {
         return not_here();
     }
-    blocking(move || reply(200, &info_of(&e))).await
+    let mut res = blocking(move || reply(200, &info_of(&e))).await;
+    res.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-store"));
+    res
 }
 
 pub async fn connect(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path(id): Path<String>, req: Request) -> Response<Body> {
@@ -537,6 +577,9 @@ pub async fn connect(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr
         return not_here();
     }
     let Some(cli) = Cli::parse(&id) else { return not_here() };
+    if !e.agents_around.setups.clear_if_idle(cli) {
+        return error(409, "Finish or cancel setup first.");
+    }
     blocking(move || match e.cli_connect(cli) {
         Ok(steps) => reply(200, &json!({ "steps": steps })),
         Err((status, m)) => error(status, m),
@@ -549,9 +592,137 @@ pub async fn disconnect(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketA
         return not_here();
     }
     let Some(cli) = Cli::parse(&id) else { return not_here() };
+    if !e.agents_around.setups.clear_if_idle(cli) {
+        return error(409, "Finish or cancel setup first.");
+    }
     blocking(move || match e.cli_disconnect(cli) {
         Ok(steps) => reply(200, &json!({ "steps": steps })),
         Err((status, m)) => error(status, m),
+    })
+    .await
+}
+
+pub(super) async fn check_auth(id: &str, bin: &FsPath) -> &'static str {
+    match Cli::parse(id) {
+        Some(cli) => auth_status(cli, bin).await,
+        None => "unknown",
+    }
+}
+
+/// Ask a CLI about its own sign-in. Account details stay in the child process output.
+async fn auth_status(cli: Cli, bin: &FsPath) -> &'static str {
+    use std::process::Stdio;
+    use std::time::Duration;
+
+    let args: &[&str] = match cli {
+        Cli::Claude => &["auth", "status", "--json"],
+        Cli::Codex => &["login", "status"],
+    };
+    let status = |args: &[&str]| {
+        let mut command = tokio::process::Command::new(bin);
+        command
+            .args(args)
+            .env("PATH", claude::claude_path(bin, std::env::var("PATH").ok().as_deref()))
+            .stdin(Stdio::null())
+            .kill_on_drop(true);
+        claude::hide_secrets(command.as_std_mut());
+        #[cfg(windows)]
+        command.creation_flags(0x08000000);
+        command.output()
+    };
+    let check = async {
+        let out = status(args).await?;
+        if cli == Cli::Claude && !out.status.success() && serde_json::from_slice::<Value>(&out.stdout).is_err() {
+            return status(&["auth", "status"]).await;
+        }
+        Ok(out)
+    };
+    let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(8), check).await else {
+        return "unknown";
+    };
+    match cli {
+        Cli::Claude => match serde_json::from_slice::<Value>(&out.stdout).ok().and_then(|v| v["loggedIn"].as_bool()) {
+            Some(true) if out.status.success() => "signed-in",
+            Some(false) => "signed-out",
+            _ => "unknown",
+        },
+        Cli::Codex => {
+            let has = |needle: &str| {
+                [&out.stdout, &out.stderr]
+                    .iter()
+                    .any(|b| String::from_utf8_lossy(b).to_ascii_lowercase().contains(needle))
+            };
+            if has("not logged in") {
+                "signed-out"
+            } else if out.status.success() && has("logged in") {
+                "signed-in"
+            } else {
+                "unknown"
+            }
+        }
+    }
+}
+
+async fn check_sign_in(ConnectInfo(peer): ConnectInfo<SocketAddr>, Path(id): Path<String>, req: Request) -> Response<Body> {
+    if !allowed(peer, req.headers()) {
+        return not_here();
+    }
+    let Some(cli) = Cli::parse(&id) else { return not_here() };
+    let Some(bin) = claude::find_cli(cli.id()) else {
+        return error(409, format!("{} isn’t installed on this computer.", cli.name()));
+    };
+    reply(200, &json!({ "auth": auth_status(cli, &bin).await }))
+}
+
+fn npm() -> Option<PathBuf> {
+    if cfg!(any(target_os = "macos", windows)) || std::env::var_os("LANKA_TEST_TERMINAL").is_some() {
+        claude::find_cli("npm")
+    } else {
+        None
+    }
+}
+
+async fn install(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path(id): Path<String>, req: Request) -> Response<Body> {
+    if !allowed(peer, req.headers()) {
+        return not_here();
+    }
+    let Some(cli) = Cli::parse(&id) else { return not_here() };
+    blocking(move || {
+        if claude::find_cli(cli.id()).is_some() {
+            return error(409, format!("{} is already installed. Refresh providers.", cli.name()));
+        }
+        let Some(bin) = npm() else {
+            return error(409, "Open a terminal with npm available and run the install command.");
+        };
+        let package = match cli {
+            Cli::Claude => "@anthropic-ai/claude-code@latest",
+            Cli::Codex => "@openai/codex",
+        };
+        match open_cli_terminal(&bin, &e.claude_agent_dir(), &["install".into(), "-g".into()], package) {
+            Ok(()) => reply(200, &json!({ "ok": true })),
+            Err(_) => error(409, "Couldn’t open a terminal. Copy the install command and run it manually."),
+        }
+    })
+    .await
+}
+
+async fn login(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, Path(id): Path<String>, req: Request) -> Response<Body> {
+    if !allowed(peer, req.headers()) {
+        return not_here();
+    }
+    let Some(cli) = Cli::parse(&id) else { return not_here() };
+    blocking(move || {
+        let Some(bin) = claude::find_cli(cli.id()) else {
+            return error(409, format!("{} isn’t installed on this computer.", cli.name()));
+        };
+        let args = match cli {
+            Cli::Claude => vec!["auth".into()],
+            Cli::Codex => vec![],
+        };
+        match open_cli_terminal(&bin, &e.claude_agent_dir(), &args, "login") {
+            Ok(()) => reply(200, &json!({ "ok": true })),
+            Err(_) => error(409, "Couldn’t open a terminal. Run the sign-in command in Setup details."),
+        }
     })
     .await
 }
@@ -567,23 +738,32 @@ pub async fn session(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr
             return error(409, format!("{} isn’t installed on this computer.", cli.name()));
         };
         let dir = e.claude_agent_dir();
-        match cli {
+        let result = match cli {
             Cli::Claude => {
                 let (m, f) = e.agent_thinking();
-                open_cli_terminal(&bin, &dir, &thinking_flags(&m, &f), claude::LISTEN_WORDS);
+                open_cli_terminal(&bin, &dir, &thinking_flags(&m, &f), claude::LISTEN_WORDS)
             }
-            Cli::Codex => open_cli_terminal(&bin, &dir, &model_flags(&e.agent_cli_model("codex")), LISTEN_PROMPT),
+            Cli::Codex => {
+                let (model, effort) = e.codex_thinking();
+                open_cli_terminal(&bin, &dir, &codex_flags(&model, &effort), LISTEN_PROMPT)
+            }
+        };
+        match result {
+            Ok(()) => reply(200, &json!({ "ok": true })),
+            Err(_) => error(409, format!("Couldn’t open a terminal for {}.", cli.name())),
         }
-        reply(200, &json!({ "ok": true }))
     })
     .await
 }
 
 pub fn routes(router: axum::Router<Arc<Engine>>) -> axum::Router<Arc<Engine>> {
     use axum::routing::{get, post};
-    router
+    super::cli_setup::routes(router)
         .route("/api/ai/clis", get(list))
         .route("/api/ai/clis/{id}/connect", post(connect).delete(disconnect))
+        .route("/api/ai/clis/{id}/check", post(check_sign_in))
+        .route("/api/ai/clis/{id}/install", post(install))
+        .route("/api/ai/clis/{id}/login", post(login))
         .route("/api/ai/clis/{id}/session", post(session))
 }
 
@@ -629,12 +809,19 @@ mod tests {
                 .replace("[mcp_servers.lanka]", &format!("[mcp_servers.lanka]\n{settings}"))
                 .parse()
                 .unwrap();
-            codex_run_args(&doc, &cmd(), "my-model", false)
+            codex_run_args(&doc, &cmd(), "my-model", "high", false, true)
         };
         let args = run("disabled_tools=['edit_note']").unwrap();
+        assert!(codex_flags("", "").is_empty());
+        assert!(args.windows(2).any(|p| p == ["-c", "model_reasoning_effort='high'"]));
+        assert!(args.windows(2).any(|p| p == ["--sandbox", "read-only"]));
         assert!(args.windows(2).any(|p| p == ["--model", "my-model"]));
         assert!(args.contains(&"mcp_servers.other.enabled=false".into()));
         assert!(!args.join(" ").contains("edit_note"));
+        assert!(args.join(" ").contains("permission_prompt"));
+        assert!(!run("disabled_tools=['permission_prompt']").unwrap().join(" ").contains("permission_prompt"));
+        let public = codex_run_args(&original.parse().unwrap(), &cmd(), "", "", false, false).unwrap();
+        assert!(!public.join(" ").contains("permission_prompt"));
         let limited = run("enabled_tools=['wait_for_requests','reply_to_request']").unwrap();
         assert!(!limited.join(" ").contains("add_note"));
         assert!(run("disabled_tools=['reply_to_request']").is_none());

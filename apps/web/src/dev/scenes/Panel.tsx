@@ -1,5 +1,5 @@
 // One feature panel, the same layout for each: the pill, headline and line at the top, the lockup at the right, and the
-// scene on a frosted glass card, over a grainy glow of the accent and the syntax violet.
+// scene on a frosted glass card, over a glow of the accent and the syntax violet.
 
 import type { ReactNode } from 'react';
 import { Logo, Wordmark } from '../../ui/Logo.tsx';
@@ -64,7 +64,6 @@ export function Panel({ panel }: { panel: PanelSpec }) {
   return (
     <div className="sc-panel">
       <div className="sc-glow" />
-      <div className="sc-grain" />
       <div className="sc-words">
         <span className="sc-pill">{panel.pill}</span>
         <h1>{panel.title}</h1>

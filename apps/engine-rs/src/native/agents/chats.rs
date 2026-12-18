@@ -22,7 +22,7 @@ const STEPS: usize = 60;
 const STEP_CHARS: usize = 200;
 const CHANGES: usize = 40;
 pub const GONE_CANVAS: &str = "a canvas you can't open now";
-const DETAIL_CHARS: usize = 600;
+const DETAIL_CHARS: usize = 3000;
 /// core `LANKA_TOOLS_RULE`.
 pub const LANKA_TOOLS_RULE: &str = "mcp__plugin_lanka_lanka";
 
@@ -54,6 +54,10 @@ pub struct Approval {
 }
 
 impl Approval {
+    pub(super) fn expired_at(&self, now: i64) -> bool {
+        self.state == "waiting" && now >= crate::native::canvas::format::js_date_ms(&self.at).unwrap_or(0) + super::around::APPROVAL_MS
+    }
+
     pub fn json(&self) -> Value {
         json!({ "id": self.id, "tool": self.tool, "detail": self.detail, "at": self.at, "state": self.state })
     }
@@ -114,6 +118,9 @@ fn read_message(v: &Value) -> Option<Value> {
     }
     if r.get("direct") == Some(&json!(true)) {
         o.insert("direct".into(), json!(true));
+    }
+    if r.get("readOnly") == Some(&json!(true)) {
+        o.insert("readOnly".into(), json!(true));
     }
     if r.get("webSearch") == Some(&json!(true)) {
         o.insert("webSearch".into(), json!(true));
@@ -297,6 +304,7 @@ pub struct NewMessage {
     pub area: Option<Value>,
     pub options: Vec<String>,
     pub direct: bool,
+    pub read_only: bool,
     pub web_search: bool,
     pub reply_to: Option<String>,
     /// Pictures kept outside the doc: the text may be empty.
@@ -317,12 +325,14 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
         return Err("Only the agent offers choices".into());
     }
     if !input.by_agent
-        && chat
-            .messages
-            .last()
-            .is_some_and(|last| last["byAgent"] != true && last["cancelled"] != true && (last["direct"] == true) != input.direct)
+        && chat.messages.last().is_some_and(|last| {
+            last["byAgent"] != true && last["cancelled"] != true && ((last["direct"] == true) != input.direct || (last["readOnly"] == true) != input.read_only)
+        })
     {
         return Err("Finish or cancel the current request before switching edit modes".into());
+    }
+    if input.read_only && (input.direct || input.by_agent) {
+        return Err("Choose one canvas access mode for your message".into());
     }
     if input.direct && input.by_agent {
         return Err("Only the person can authorize direct edits".into());
@@ -357,7 +367,7 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     if let Some(a) = &input.area {
         msg.insert("area".into(), a.clone());
     }
-    msg.insert("files".into(), json!([]));
+    msg.insert("files".into(), json!(input.attachments.iter().map(|(id, _)| id).collect::<Vec<_>>()));
     if let Some(r) = input.run.as_ref().and_then(read_run) {
         msg.insert("run".into(), r);
     }
@@ -366,6 +376,9 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     }
     if input.direct {
         msg.insert("direct".into(), json!(true));
+    }
+    if input.read_only {
+        msg.insert("readOnly".into(), json!(true));
     }
     if input.web_search {
         msg.insert("webSearch".into(), json!(true));
@@ -679,6 +692,24 @@ pub fn summary(c: &Chat) -> Value {
     Value::Object(o)
 }
 
+/// Only expose the current activity and whether an answer is needed. Tool details stay in the open chat.
+pub(super) fn live_summary(c: &Chat, runner: &super::runner::Runner, now: i64) -> Value {
+    let mut row = summary(c);
+    if c.ended_at.is_some() || c.archived_at.is_some() {
+        return row;
+    }
+    if c.approvals.iter().any(|a| a.state == "waiting" && !a.expired_at(now)) {
+        row["pendingApproval"] = json!(true);
+    }
+    if row["waiting"] == true
+        && let Some(message) = c.messages.last().and_then(|m| m["id"].as_str())
+        && let Some(progress) = runner.progress_for(&c.agent, &c.id, message, super::progress::Progress::summary)
+    {
+        row["progress"] = progress;
+    }
+    row
+}
+
 /// `toMessage`: a stored message as the API says it; canvas titles as this person sees them now.
 pub fn to_message(m: &Value, titles: &dyn Fn(&str) -> Option<String>, files: Option<&Vec<Value>>) -> Value {
     let mut o = JMap::new();
@@ -708,6 +739,9 @@ pub fn to_message(m: &Value, titles: &dyn Fn(&str) -> Option<String>, files: Opt
     }
     if m.get("direct") == Some(&json!(true)) {
         o.insert("direct".into(), json!(true));
+    }
+    if m.get("readOnly") == Some(&json!(true)) {
+        o.insert("readOnly".into(), json!(true));
     }
     if m.get("webSearch") == Some(&json!(true)) {
         o.insert("webSearch".into(), json!(true));
@@ -740,7 +774,9 @@ pub fn approval_words(tool_name: &str, input: &Value) -> (String, String) {
     (
         tool,
         if chars.len() > DETAIL_CHARS {
-            format!("{}…", chars[..DETAIL_CHARS - 1].iter().collect::<String>())
+            let head = chars[..DETAIL_CHARS / 2].iter().collect::<String>();
+            let tail = chars[chars.len() - DETAIL_CHARS / 2..].iter().collect::<String>();
+            format!("{head}\n[… {} characters omitted …]\n{tail}", chars.len() - DETAIL_CHARS)
         } else {
             said
         },
@@ -770,6 +806,7 @@ pub struct ChatInfo {
 pub struct PendingChat {
     pub message_id: String,
     pub direct: bool,
+    pub read_only: bool,
     pub chat_id: String,
     pub last_at: String,
     pub delivered_at: Option<String>,
@@ -845,14 +882,14 @@ impl Engine {
                 .unwrap_or_else(|| c.started_at.clone())
         };
         all.sort_by_key(|c| std::cmp::Reverse(key(c)));
-        all.iter().map(summary).collect()
+        let now = super::now_ms();
+        all.iter().map(|c| live_summary(c, &self.agents_around.runner, now)).collect()
     }
 
     /// A chat with its messages; canvas titles as this person sees them now.
     pub fn chat_view(&self, chat_id: &str, titles: &dyn Fn(&str) -> Option<String>) -> Option<Value> {
         let c = self.me_doc_do(|d| chat_of(d, chat_id))?;
-        let ids: Vec<String> = c.messages.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
-        let files = self.chat_files_for(&ids);
+        let files = self.chat_files_for(&c.messages);
         let mut o = JMap::new();
         o.insert("id".into(), json!(c.id));
         o.insert("tokenId".into(), json!(c.agent));
@@ -874,9 +911,28 @@ impl Engine {
             .collect();
         o.insert("messages".into(), json!(messages));
         if !c.approvals.is_empty() {
-            o.insert("approvals".into(), json!(c.approvals.iter().map(Approval::json).collect::<Vec<_>>()));
+            let now = super::now_ms();
+            let approvals: Vec<Value> = c
+                .approvals
+                .iter()
+                .map(|a| {
+                    let mut value = a.json();
+                    if a.expired_at(now) {
+                        value["state"] = json!("expired");
+                    }
+                    value
+                })
+                .collect();
+            o.insert("approvals".into(), Value::Array(approvals));
         }
         o.extend(state_of(&c));
+        if c.ended_at.is_none()
+            && o.contains_key("waiting")
+            && let Some(message) = c.messages.last().and_then(|m| m["id"].as_str())
+            && let Some(progress) = self.runner_progress(&c.agent, &c.id, message)
+        {
+            o.insert("progress".into(), progress);
+        }
         Some(Value::Object(o))
     }
 
@@ -1018,7 +1074,8 @@ impl Engine {
                 let last = c.messages.iter().rfind(|m| m["byAgent"] != true)?;
                 crate::native::comments::store::is_waiting(person.as_deref(), agent.as_deref(), c.picked_at.as_deref()).then(|| PendingChat {
                     message_id: last["id"].as_str().unwrap_or("").into(),
-                    direct: last["direct"] == true,
+                    direct: last["direct"] == true && last["readOnly"] != true,
+                    read_only: last["readOnly"] == true,
                     chat_id: c.id,
                     last_at: person.unwrap_or_default(),
                     delivered_at: c.picked_at,
@@ -1057,17 +1114,17 @@ impl Engine {
         self.chat_changed();
     }
 
-    /// What a headless run took, on the answers it wrote since it started.
-    pub fn chat_note_run(&self, token_id: &str, since: &str, run: &Value) {
+    /// A private run belongs to the reply directly after the message it collected.
+    pub(super) fn chat_note_run(&self, chat_id: &str, message: &str, since: &str, run: &Value) {
         self.me_doc_do(|d| {
-            for c in all_chats(d).into_iter().filter(|c| c.agent == token_id) {
-                let last = c
-                    .messages
-                    .iter()
-                    .rfind(|m| m.get("byAgent") == Some(&json!(true)) && m["at"].as_str().unwrap_or("") >= since);
-                if let Some(id) = last.and_then(|m| m["id"].as_str()) {
-                    let _ = set_message_run(d, &c.id, id, run);
-                }
+            let Some(chat) = chat_of(d, chat_id) else { return };
+            if let Some(pair) = chat.messages.windows(2).find(|pair| pair[0]["id"] == message)
+                && pair[0]["cancelled"] != true
+                && pair[1]["byAgent"] == true
+                && pair[1]["at"].as_str().is_some_and(|at| at >= since)
+                && let Some(id) = pair[1]["id"].as_str()
+            {
+                let _ = set_message_run(d, chat_id, id, run);
             }
         });
     }
@@ -1123,14 +1180,15 @@ impl Engine {
         }
     }
 
-    /// Pictures per message, in upload order.
-    pub fn chat_files_for(&self, ids: &[String]) -> std::collections::HashMap<String, Vec<Value>> {
+    /// Keep composer order even after replacement uploads. Older messages use upload order.
+    pub fn chat_files_for(&self, messages: &[Value]) -> std::collections::HashMap<String, Vec<Value>> {
         let mut out: std::collections::HashMap<String, Vec<Value>> = Default::default();
+        let ids: Vec<&str> = messages.iter().filter_map(|m| m["id"].as_str()).collect();
         if ids.is_empty() {
             return out;
         }
         let db = self.db.lock().expect("db");
-        let list = serde_json::to_string(ids).unwrap_or_else(|_| "[]".into());
+        let list = serde_json::to_string(&ids).unwrap_or_else(|_| "[]".into());
         let Ok(mut q) = db.prepare(&format!(
             "SELECT {} FROM comment_file WHERE comment_id IN (SELECT value FROM json_each(?1)) ORDER BY at, id",
             crate::native::comments::files::COLUMNS
@@ -1144,6 +1202,13 @@ impl Engine {
         for r in rows {
             if let Some(c) = r.comment_id.clone() {
                 out.entry(c).or_default().push(crate::native::comments::files::to_file(&r));
+            }
+        }
+        for m in messages {
+            if let Some(files) = m["id"].as_str().and_then(|id| out.get_mut(id))
+                && let Some(order) = m["files"].as_array().filter(|v| !v.is_empty())
+            {
+                files.sort_by_key(|file| order.iter().position(|id| *id == file["id"]).unwrap_or(usize::MAX));
             }
         }
         out
@@ -1208,6 +1273,18 @@ mod tests {
         add_message(&doc, &first, &msg("Still here"), T2).unwrap();
         assert_eq!(ongoing_chat(&doc, "a1").unwrap().id, second);
         assert!(ongoing_chat(&doc, "a2").is_none());
+    }
+
+    #[test]
+    fn chat_preserves_the_composer_picture_order_after_markup() {
+        let doc = Doc::new();
+        let chat = start_chat(&doc, "a1", "Claude", T0);
+        let input = NewMessage {
+            attachments: vec![("edited".into(), Some("First".into())), ("older".into(), None)],
+            ..msg("Compare them")
+        };
+        add_message(&doc, &chat, &input, T1).unwrap();
+        assert_eq!(chat_of(&doc, &chat).unwrap().messages[0]["files"], json!(["edited", "older"]));
     }
 
     #[test]
@@ -1353,6 +1430,28 @@ mod tests {
     }
 
     #[test]
+    fn live_summary_flags_only_open_unexpired_approvals_without_details() {
+        let doc = Doc::new();
+        let chat = start_chat(&doc, "a1", "Claude", T0);
+        add_approval(&doc, &chat, "Bash", "secret", T0).unwrap();
+        let start = crate::native::canvas::format::js_date_ms(T0).unwrap();
+        let runner = Default::default();
+        let row = |now| live_summary(&chat_of(&doc, &chat).unwrap(), &runner, now);
+        let mut expected = summary(&chat_of(&doc, &chat).unwrap());
+        expected["pendingApproval"] = json!(true);
+        assert_eq!(row(start + 239_999), expected);
+        assert!(row(start + 240_000).get("pendingApproval").is_none());
+        let next = crate::native::canvas::format::js_date_ms(T1).unwrap();
+        let id = add_approval(&doc, &chat, "Bash", "other", T1).unwrap();
+        assert_eq!(row(next), expected);
+        decide_approval(&doc, &chat, &id, "allowed", T1).unwrap();
+        assert!(row(next).get("pendingApproval").is_none());
+        add_approval(&doc, &chat, "Bash", "other", T1).unwrap();
+        end_chat(&doc, &chat, T1).unwrap();
+        assert!(row(next).get("pendingApproval").is_none());
+    }
+
+    #[test]
     fn approvals_wait_for_one_answer() {
         let doc = Doc::new();
         let chat = start_chat(&doc, "a1", "Claude (Ann)", T0);
@@ -1361,6 +1460,10 @@ mod tests {
             chat_of(&doc, &chat).unwrap().approvals[0].json(),
             json!({ "id": a, "tool": "Bash", "detail": "rm -rf build", "at": T0, "state": "waiting" })
         );
+        let waiting = chat_of(&doc, &chat).unwrap().approvals.remove(0);
+        let start = crate::native::canvas::format::js_date_ms(T0).unwrap();
+        assert!(!waiting.expired_at(start + 239_999));
+        assert!(waiting.expired_at(start + 240_000));
         decide_approval(&doc, &chat, &a, "allowed", T1).unwrap();
         let b = add_approval(&doc, &chat, "Lanka: create_canvas", "", T2).unwrap();
         let states: Vec<(String, String)> = chat_of(&doc, &chat).unwrap().approvals.into_iter().map(|x| (x.id, x.state)).collect();

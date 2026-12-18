@@ -253,7 +253,8 @@ export function GitSection({ crumbs }: { crumbs: Crumb[] }) {
     <>
       <PageHeader
         crumbs={crumbs}
-        title="Git"
+        title="Hosts and repositories"
+        level={2}
         subtitle="The Git hosts Lanka reads, and the repositories projects link. A host shows up when someone links a repository on it; add one here ahead of time (GitHub, GitLab, Gitea or Forgejo, on its own address or not) with a host-wide token if you like. Project owners link a repository on the project's Git page."
         action={<SplitButton label="Add host" icon={<Plus size={14} />} onClick={() => setDialog({})} menuLabel="More for Git" items={[{ label: 'Check again', icon: <RefreshCw size={14} />, onClick: () => void load() }]} />}
       />

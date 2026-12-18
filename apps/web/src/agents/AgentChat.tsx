@@ -5,7 +5,7 @@
 // Private to me; the agent follows the canvas.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArchiveRestore, ArrowUp, BellRing, CircleDashed, Hourglass, Plus, RotateCcw, ShieldQuestion, Square } from 'lucide-react';
+import { ArchiveRestore, ArrowUp, BellRing, CircleDashed, Hourglass, Paperclip, RotateCcw, ShieldQuestion, Square } from 'lucide-react';
 import { LIMITS, LISTEN_WORDS, type AgentApproval, type AgentChatMessage, type ApiToken, type AppUser } from '@lanka/core';
 import { api } from '../api.ts';
 import { PaneHead } from './PaneHead.tsx';
@@ -19,11 +19,13 @@ import { Pill } from '../ui/Pill.tsx';
 import { describe, FocusTools } from './AskComposer.tsx';
 import { agentStateText, limitWords } from './AskThread.tsx';
 import { SuggestionReview } from './SuggestionReview.tsx';
+import { ApprovalCard } from './ApprovalCard.tsx';
+import { ChatChapters } from './ChatChapters.tsx';
 import { ReplyProgress } from './ReplyProgress.tsx';
 import { TROUBLE, useConnecting, useNobodyCame } from './connecting.ts';
 import { StartSession } from './StartSession.tsx';
 import { ApprovalRow, ChangesCard, StepsLine, TurnFooter } from './ChatTurn.tsx';
-import { cliOf, EditMode, RunPickers, WebSearch } from './RunPickers.tsx';
+import { cliOf, EditMode, WebSearch, type CanvasAccess } from './RunPickers.tsx';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
 import { PictureButtons, PictureChips, usePictureDraft } from './PictureDraft.tsx';
@@ -51,7 +53,7 @@ interface Props {
   /** Every agent: the provider selector's menu. */
   agents?: ApiToken[];
   /** Chat with another agent: a new chat (this one is closed when it is still empty). */
-  onPickAgent(tokenId: string): void;
+  onPickAgent(tokenId: string, hasDraft: boolean): Promise<void>;
 }
 
 
@@ -95,49 +97,6 @@ function answerIn(bubble: HTMLElement) {
   if (when) rise(when, Math.min(120 + parts.length * 110, 1000), 300);
 }
 
-/** A step the agent asks to take: Allow or Deny while it waits (answered, it's an `ApprovalRow`). Its words are plain text. */
-function ApprovalCard({ approval: a, name, chatId, onDone }: { approval: AgentApproval; name: string; chatId: string; onDone(): void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const decide = async (allow: boolean) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.decideApproval(chatId, a.id, allow);
-      announce(allow ? `Allowed ${a.tool}` : `Denied ${a.tool}`);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-      onDone();
-    }
-  };
-  return (
-    <div className={`chat-approval is-${a.state}`} role="group" aria-label={`${name} asks to use ${a.tool}`}>
-      <p className="chat-approval-head">
-        <ShieldQuestion size={14} aria-hidden />
-        <span>
-          {name} asks to use <b>{a.tool}</b>
-        </span>
-      </p>
-      {a.detail && a.detail !== '{}' && <pre className="chat-approval-detail">{a.detail}</pre>}
-      <div className="chat-approval-actions">
-        <button type="button" data-intent="agree" className="btn small primary" disabled={busy} onClick={() => void decide(true)}>
-          Allow
-        </button>
-        <button type="button" className="btn small" disabled={busy} onClick={() => void decide(false)}>
-          Deny
-        </button>
-      </div>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, onCurrent, onOpenCanvas, onConnect, onPickAgent }: Props) {
   const { chat, error: loadError, reload } = useAgentChat(chatId);
   const connecting = useConnecting(agent);
@@ -158,17 +117,25 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   const problem = chat?.waiting && !chat.picked && !agent?.running && !agent?.listening && agent?.trouble ? TROUBLE[agent.trouble] : undefined;
   const canRetry = agent?.ready && (problem || nobodyCame);
   /** A new model or effort, while a session of yours is open: it keeps its own; this command changes it there. */
-  const [effortNote, setEffortNote] = useState<string>();
+  const [effortNote, setEffortNote] = useState<string | null>();
   const [draft, setDraft] = useKept(`agent-chat:${chatId}`, '');
-  /** Direct edit is a one-message opt-in. */
+  const [readOnly, setReadOnly] = useKept(`agent-chat-read-only:${chatId}`, false);
   const [direct, setDirect] = useState(false);
+  const access = readOnly ? 'read-only' : direct ? 'direct' : 'suggest';
+  const setAccess = (value: CanvasAccess) => {
+    setReadOnly(value === 'read-only');
+    setDirect(value === 'direct');
+  };
   const [webSearch, setWebSearch] = useKept(`agent-chat-web:${chatId}`, false);
+  const messageOptions = { ...(readOnly ? { readOnly: true } : direct ? { direct: true } : {}), ...(webSearch ? { webSearch: true } : {}) };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
+  const followEnd = useRef(true);
   const scrollRef = useCallback((el: HTMLDivElement | null) => {
     scroller.current = el;
     if (el) {
+      followEnd.current = true;
       const dispose = scrollFade(el);
       return () => { scroller.current = null; dispose?.(); };
     }
@@ -202,7 +169,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   }, [count, chat?.waiting, chat?.picked, chat?.approvals?.length, problem, nobodyCame]);
   useEffect(() => {
     const el = scroller.current;
-    if (visible && el && scrollPending.current) {
+    if (visible && el && scrollPending.current && followEnd.current) {
       el.scrollTop = el.scrollHeight;
       scrollPending.current = false;
     }
@@ -217,6 +184,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     const el = scroller.current;
     if (!from || !el || !last || last.byAgent) return;
     sentFrom.current = undefined;
+    followEnd.current = true;
     el.scrollTop = el.scrollHeight;
     const mine = [...el.querySelectorAll<HTMLElement>('.chat-group.is-mine .chat-bubble')].at(-1);
     if (mine && last.text) bubbleUp(mine, from);
@@ -225,7 +193,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     const before = shownCount.current;
     shownCount.current = chat ? { chat: chatId, count } : undefined;
     const el = scroller.current;
-    if (before?.chat !== chatId || count <= before.count || !last?.byAgent || !el) return;
+    if (before?.chat !== chatId || count <= before.count || !last?.byAgent || !el || !followEnd.current) return;
     el.scrollTop = el.scrollHeight;
     const answer = [...el.querySelectorAll<HTMLElement>('.chat-bubble.is-agent')].at(-1);
     if (answer) answerIn(answer);
@@ -242,7 +210,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
       return;
     }
     sentFrom.current = composer.current?.querySelector('.chat-send')?.getBoundingClientRect();
-    api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area }).then(
+    api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area, ...(readOnly ? { readOnly: true } : {}) }).then(
       () => {
         markStep('ask');
         setDirect(false);
@@ -276,7 +244,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   const send = async () => {
     const text = draft.trim();
     const files = pictures.files;
-    if ((!text && !files.length) || busy || pictures.uploading || !chat) return;
+    if ((!text && !files.length) || busy || pictures.uploading || !chat || chat.approvals?.some(a => a.state === 'waiting')) return;
     const wasHere = !!composer.current?.contains(document.activeElement);
     const written = draft;
     sentFrom.current = composer.current?.querySelector('.chat-send')?.getBoundingClientRect();
@@ -288,8 +256,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
         ...(canvas ? { canvasId: canvas.id } : {}),
         ...(focus ? { area: focus } : {}),
         ...(files.length ? { files } : {}),
-        ...(direct ? { direct: true } : {}),
-        ...(webSearch ? { webSearch: true } : {}),
+        ...messageOptions,
       });
       markStep('ask');
       setDirect(false);
@@ -310,8 +277,8 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
-      setDirect((p) => !p);
-      announce(direct ? 'Suggest edits' : 'Direct edit for the next message');
+      setAccess(access === 'suggest' ? 'direct' : 'suggest');
+      announce(access === 'suggest' ? 'Direct edit for the next message' : 'Suggest edits');
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -326,7 +293,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     setBusy(true);
     setError(undefined);
     try {
-      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...(direct ? { direct: true } : {}), ...(webSearch ? { webSearch: true } : {}) });
+      await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...messageOptions });
       setDirect(false);
       setWebSearch(false);
       asking.clear();
@@ -380,14 +347,13 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
     );
 
   const pictureCount = chat.messages.reduce((n, m) => n + (m.files?.length ?? 0), 0);
-  const offered = !chat.endedAt && last?.byAgent ? last.options : undefined;
   const approvals = chat.approvals ?? [];
-  const asksOk = approvals.some((a) => a.state === 'waiting');
+  const pending = approvals.filter((a) => a.state === 'waiting');
+  const offered = !chat.endedAt && !pending.length && last?.byAgent ? last.options : undefined;
   /** Approvals asked after message `i` and before the next one (`-1`: before the first). */
   const approvalsAt = (i: number) =>
     approvals.filter((a) => (i < 0 || a.at >= chat.messages[i]!.at) && (i + 1 >= chat.messages.length || a.at < chat.messages[i + 1]!.at));
-  const cards = (list: AgentApproval[]) =>
-    list.map((a) => (a.state === 'waiting' ? <ApprovalCard key={a.id} approval={a} name={name} chatId={chat.id} onDone={reload} /> : <ApprovalRow key={a.id} approval={a} />));
+  const cards = (list: AgentApproval[]) => list.map(a => <ApprovalRow key={a.id} approval={a} />);
   /** Nothing said yet: the provider's logo greets. */
   const empty = chat.messages.length === 0 && approvals.length === 0 && !chat.waiting;
   let n = 0;
@@ -397,133 +363,143 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
   return (
     <section className="conv" aria-label={`Chat with ${name}`}>
       {head}
-      <div className="chat-scroll" ref={scrollRef}>
-        <div className="chat-column">
-          {chat.messages.length > 0 && cards(approvals.filter((a) => a.at < chat.messages[0]!.at))}
-          {chat.messages.length === 0 && cards(approvals)}
-          {empty && (
-            <div className="chat-empty">
-              <ProviderLogo cli={cli} size={48} />
-              <b>How can I help?</b>
-              <p>Ask about the canvas you have open, or point at part of it.</p>
-            </div>
-          )}
-          {chat.messages.map((m, i) => {
-            const before = m.byAgent ? undefined : chat.messages.slice(0, i).findLast((x) => !x.byAgent);
-            const moved = before && (before.canvas?.id ?? '') !== (m.canvas?.id ?? '');
-            const pics = picturesOf(m);
-            const review = m.byAgent ? chat.messages[i - 1] : chat.messages[i + 1]?.byAgent ? undefined : m;
-            return (
-              <div key={m.id}>
-                {moved && <p className="chat-system chat-moved">{m.canvas ? `On ${m.canvas.title}` : 'Not on a canvas'}</p>}
-                <div className={`chat-group ${m.byAgent ? '' : 'is-mine'}`}>
-                  {m.byAgent && <span className="chat-sender">{name}</span>}
-                  {m.byAgent && m.run && <StepsLine run={m.run} />}
-                  <div className="chat-item">
-                    {(m.text || !pics.length) && (
-                      <div className="chat-line">
-                        <div className={`chat-bubble ${m.byAgent ? 'is-agent' : ''}`}>
-                          {m.byAgent ? <AgentText text={m.text} image={ReplyImage} /> : <CommentText text={m.text} />}
-                        </div>
-                      </div>
-                    )}
-                    {pics.length > 0 && <PictureRow canvasId={m.canvas?.id ?? chat.id} all={pics} commentId={m.id} canRemove={(p) => p.authorId === me.id} onRemoved={reload} />}
-                    {offered && m === last && (
-                      <div className="chat-options" role="group" aria-label={`Answers ${name} offers`}>
-                        {offered.map((o) => (
-                          <button key={o} type="button" className="btn small chat-option" disabled={busy} onClick={(e) => void pick(o, e.currentTarget.getBoundingClientRect())}>
-                            {o}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[
-                    ...(m.direct ? ['direct edit'] : []),
-                    ...(m.webSearch ? ['web search'] : []),
-                    ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : []),
-                    ...(m.cancelled ? ['cancelled'] : []),
-                  ]} />
-                  {m.byAgent && m.run && <ChangesCard run={m.run} />}
-                </div>
-                {review && !review.cancelled && review.suggestions?.map((draft) => (
-                  <SuggestionReview key={draft.revision} chatId={chat.id} messageId={review.id} draft={draft} reload={reload}
-                    waiting={review === last && !!chat.waiting} onOpenCanvas={onOpenCanvas} />
-                ))}
-                {cards(approvalsAt(i))}
+      <div className="chat-history">
+        <div className="chat-scroll" ref={scrollRef} onScroll={e => {
+          const el = e.currentTarget;
+          if (el.clientHeight) followEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
+        }}>
+          <div className="chat-column">
+            {chat.messages.length > 0 && cards(approvals.filter((a) => a.at < chat.messages[0]!.at))}
+            {chat.messages.length === 0 && cards(approvals)}
+            {empty && (
+              <div className="chat-empty">
+                <ProviderLogo cli={cli} size={48} />
+                <b>How can I help?</b>
+                <p>Ask about the canvas you have open, or point at part of it.</p>
               </div>
-            );
-          })}
-          {chat.waiting && !chat.endedAt && !problem && !nobodyCame && (
-            <p className="chat-system ask-state" aria-live="polite">
-              {agent?.attention?.kind === 'usage_limit' ? (
-                <>
-                  <Hourglass size={13} aria-hidden /> {limitWords(name, agent.attention)}
-                </>
-              ) : agent?.compacting ? (
-                <>
-                  <span className="chat-ring" aria-hidden /> {name} is compacting its conversation
-                </>
-              ) : asksOk ? (
-                <>
-                  <ShieldQuestion size={13} aria-hidden /> {name} waits for your OK above
-                </>
-              ) : agent?.attention ? (
-                <>
-                  <BellRing size={13} /> {name} waits for you in Claude Code: {agent.attention.message}
-                </>
-              ) : (
-                <ReplyProgress key={last?.id} picked={!!chat.picked} />
-              )}
-            </p>
-          )}
-          {(problem || canRetry) && !chat.endedAt && (
-            <p className="chat-system ask-state chat-connect-offer" role="status">
-              <span>{problem ? <><b>{problem.short}.</b> {problem.fix}</> : 'Your message is saved. Retry to pick up where you left off.'}</span>
-              {canRetry && (
-                <button type="button" className="btn small" disabled={retrying} onClick={() => void retry()}>
-                  <RotateCcw size={13} aria-hidden /> Retry
+            )}
+            {chat.messages.map((m, i) => {
+              const before = m.byAgent ? undefined : chat.messages.slice(0, i).findLast((x) => !x.byAgent);
+              const moved = before && (before.canvas?.id ?? '') !== (m.canvas?.id ?? '');
+              const pics = picturesOf(m);
+              const review = m.byAgent ? chat.messages[i - 1] : chat.messages[i + 1]?.byAgent ? undefined : m;
+              return (
+                <div key={m.id} data-chat-question={m.byAgent ? undefined : m.id}>
+                  {moved && <p className="chat-system chat-moved">{m.canvas ? `On ${m.canvas.title}` : 'Not on a canvas'}</p>}
+                  <div className={`chat-group ${m.byAgent ? '' : 'is-mine'}`}>
+                    {m.byAgent && <span className="sr-only">{name}</span>}
+                    {m.byAgent && m.run && <StepsLine run={m.run} />}
+                    <div className="chat-item">
+                      {(m.text || !pics.length) && (
+                        <div className="chat-line">
+                          <div className={`chat-bubble ${m.byAgent ? 'is-agent' : ''}`}>
+                            {m.byAgent ? <AgentText text={m.text} image={ReplyImage} /> : <CommentText text={m.text} />}
+                          </div>
+                        </div>
+                      )}
+                      {pics.length > 0 && <PictureRow canvasId={m.canvas?.id ?? chat.id} all={pics} commentId={m.id} canRemove={(p) => p.authorId === me.id} onRemoved={reload} />}
+                      {offered && m === last && (
+                        <div className="chat-options" role="group" aria-label={`Answers ${name} offers`}>
+                          {offered.map((o) => (
+                            <button key={o} type="button" className="btn small chat-option" disabled={busy} onClick={(e) => void pick(o, e.currentTarget.getBoundingClientRect())}>
+                              {o}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[
+                      ...(m.readOnly ? ['read only'] : []),
+                      ...(m.direct ? ['direct edit'] : []),
+                      ...(m.webSearch ? ['web search'] : []),
+                      ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : []),
+                      ...(m.cancelled ? ['cancelled'] : []),
+                    ]} />
+                    {m.byAgent && m.run && <ChangesCard run={m.run} />}
+                  </div>
+                  {review && !review.cancelled && review.suggestions?.map((draft) => (
+                    <SuggestionReview key={draft.revision} chatId={chat.id} messageId={review.id} draft={draft} reload={reload}
+                      waiting={review === last && !!chat.waiting} onOpenCanvas={onOpenCanvas} />
+                  ))}
+                  {cards(approvalsAt(i))}
+                </div>
+              );
+            })}
+            {chat.waiting && !chat.endedAt && !problem && !nobodyCame && (
+              <div className="chat-system ask-state chat-progress" aria-live="polite">
+                {agent?.attention?.kind === 'usage_limit' ? (
+                  <>
+                    <Hourglass size={13} aria-hidden /> {limitWords(name, agent.attention)}
+                  </>
+                ) : agent?.compacting ? (
+                  <>
+                    <span className="chat-ring" aria-hidden /> {name} is compacting its conversation
+                  </>
+                ) : pending.length ? (
+                  <>
+                    <ShieldQuestion size={13} aria-hidden /> Waiting for your approval
+                  </>
+                ) : agent?.attention ? (
+                  <>
+                    <BellRing size={13} /> {name} waits for you in Claude Code: {agent.attention.message}
+                  </>
+                ) : (
+                  <ReplyProgress key={last?.id} picked={!!chat.picked} since={last?.at} progress={chat.progress?.messageId === last?.id ? chat.progress : undefined} />
+                )}
+              </div>
+            )}
+            {(problem || canRetry) && !chat.endedAt && (
+              <p className="chat-system ask-state chat-connect-offer" role="status">
+                <span>{problem ? <><b>{problem.short}.</b> {problem.fix}</> : 'Your message is saved. Retry to pick up where you left off.'}</span>
+                {agent?.trouble === 'codex-login' && <button type="button" className="btn small" onClick={onConnect}>Connect AI…</button>}
+                {canRetry && (
+                  <button type="button" className="btn small" disabled={retrying} onClick={() => void retry()}>
+                    <RotateCcw size={13} aria-hidden /> Retry
+                  </button>
+                )}
+                {agent?.trouble === 'codex-run' && <StartSession small cli="codex" />}
+              </p>
+            )}
+            {nobodyCame && !canRetry && (
+              <p className="chat-system ask-state chat-connect-offer" role="status">
+                No {CLI_NAMES[cli]} picked this up.
+                <button type="button" className="btn small primary" onClick={onConnect}>
+                  Connect AI…
                 </button>
-              )}
-              {agent?.trouble === 'codex-run' && <StartSession small cli="codex" />}
-            </p>
-          )}
-          {nobodyCame && !canRetry && (
-            <p className="chat-system ask-state chat-connect-offer" role="status">
-              No {CLI_NAMES[cli]} picked this up.
-              <button type="button" className="btn small primary" onClick={onConnect}>
-                Connect AI…
-              </button>
-              {agent && !agent.ready && <StartSession small cli={cli} />}
-            </p>
-          )}
-          {effortNote && agent?.listening && !chat.endedAt && (
-            <p className="chat-system ask-state">
-              Your open session keeps its own model and effort. To change it, type <code>{effortNote}</code> in its window.
-              <CopyButton text={effortNote} name={`Copy ${effortNote}`} />
-            </p>
-          )}
-          {connecting && !chat.endedAt && (
-            <p className="chat-system ask-state">
-              <span className="chat-ring" aria-hidden /> Connecting to Claude… If a terminal window asks whether you trust the folder, say yes.
-            </p>
-          )}
-          {agent && !agent.listening && !agent.ready && !agent.attention && !agent.trouble && !connecting && !nobodyCame && !chat.endedAt && (
-            <p className="chat-system ask-state ask-listen-hint">
-              <CircleDashed size={13} aria-hidden />
-              {cli === 'claude' ? (
-                <>
-                  {' '}
-                  Not listening. In Claude Code, say <b>{LISTEN_WORDS}</b>
-                  <CopyButton text={LISTEN_WORDS} name={`Copy ${LISTEN_WORDS}`} />
-                </>
-              ) : (
-                <> {CLI_NAMES[cli]} isn’t running.</>
-              )}
-              <StartSession small cli={cli} />
-            </p>
-          )}
+                {agent && !agent.ready && <StartSession small cli={cli} />}
+              </p>
+            )}
+            {effortNote !== undefined && agent?.listening && !chat.endedAt && (
+              <p className="chat-system ask-state">
+                Your open session keeps its own model and effort.{' '}
+                {effortNote ? (
+                  <>To change it, type <code>{effortNote}</code> in its window. <CopyButton text={effortNote} name={`Copy ${effortNote}`} /></>
+                ) : 'Your choice applies to the next run Lanka starts.'}
+              </p>
+            )}
+            {connecting && !chat.endedAt && (
+              <p className="chat-system ask-state">
+                <span className="chat-ring" aria-hidden /> Connecting to Claude… If a terminal window asks whether you trust the folder, say yes.
+              </p>
+            )}
+            {agent && !agent.listening && !agent.ready && !agent.attention && !agent.trouble && !connecting && !nobodyCame && !chat.endedAt && (
+              <p className="chat-system ask-state ask-listen-hint">
+                <CircleDashed size={13} aria-hidden />
+                {cli === 'claude' ? (
+                  <>
+                    {' '}
+                    Not listening. In Claude Code, say <b>{LISTEN_WORDS}</b>
+                    <CopyButton text={LISTEN_WORDS} name={`Copy ${LISTEN_WORDS}`} />
+                  </>
+                ) : (
+                  <> {CLI_NAMES[cli]} isn’t running.</>
+                )}
+                <StartSession small cli={cli} />
+              </p>
+            )}
+          </div>
         </div>
+        <ChatChapters messages={chat.messages} scroller={scroller} />
       </div>
       {chat.endedAt ? (
         <div className="conv-compose">
@@ -541,18 +517,20 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
               {error}
             </p>
           )}
+          {pending[0] && <ApprovalCard key={pending[0].id} approval={pending[0]} name={name} chatId={chat.id} count={pending.length} onDone={reload} />}
           {canvas && (focus || tools) && (
             <div className="ask-tools">
               <FocusTools canvasId={canvas.id} area={focus} />
               {tools && <PictureButtons draft={pictures} canvasId={canvas.id} focus={focus} canDraw />}
             </div>
           )}
-          <PictureChips draft={pictures} />
+          <PictureChips draft={pictures} markup={!busy} />
           <div className="chat-compose chat-box" ref={composer}>
             <textarea
+              className="bare"
               data-autofocus
               rows={1}
-              placeholder={offered ? 'Or write your own answer' : webSearch ? 'Search the web…' : direct ? 'Edit the canvas directly' : 'Ask anything'}
+              placeholder={pending.length ? 'Draft a follow-up while you review…' : offered ? 'Or write your own answer' : webSearch ? 'Search the web…' : readOnly ? 'Ask without making edits' : direct ? 'Edit the canvas directly' : 'Ask anything'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}
@@ -563,22 +541,25 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
             <div className="chat-controls">
               {canvas && (
                 <button type="button" className={`icon chat-more ${tools ? 'is-on' : ''}`} aria-label="Point at part of the canvas, or add a picture" aria-expanded={tools} title="Point at part of the canvas, or add a picture" onClick={() => setTools((t) => !t)}>
-                  <Plus size={16} />
+                  <Paperclip size={17} />
                 </button>
               )}
-              <ProviderPicker cli={cli} agents={agents} current={agent} stateText={state.text} warn={state.warn} onPick={onPickAgent} onConnect={onConnect} />
-              <RunPickers cli={cli} up onChanged={setEffortNote} />
+              <ProviderPicker
+                cli={cli} agents={agents} current={agent} stateText={state.text} warn={state.warn}
+                onPick={(id) => onPickAgent(id, !!draft || !!pictures.list.length || busy)}
+                onConnect={onConnect} onChanged={setEffortNote} access={access} onAccess={setAccess}
+              />
               <div className="chat-actions">
                 <WebSearch on={webSearch} onChange={setWebSearch} />
-                <EditMode on={direct} onChange={setDirect} />
+                <EditMode value={access} onChange={setAccess} />
                 {chat.waiting && (
-                  <button type="button" className="btn chat-stop" title="Cancel reply" aria-label="Cancel reply" disabled={busy || retrying} onClick={() => void cancel()}>
+                  <button type="button" className="btn destructive chat-stop" title="Cancel reply" aria-label="Cancel reply" disabled={busy || retrying} onClick={() => void cancel()}>
                     <Square size={12} fill="currentColor" aria-hidden />
                   </button>
                 )}
                 {(!chat.waiting || draft.trim() || pictures.files.length > 0 || pictures.uploading) && (
-                  <button data-intent="send" className="btn primary chat-send" aria-label={pictures.uploading ? 'Uploading' : 'Send'} title={pictures.uploading ? 'Uploading…' : 'Send'} onClick={() => void send()} disabled={(!draft.trim() && !pictures.files.length) || busy || pictures.uploading}>
-                    {pictures.uploading ? <Throbber /> : <ArrowUp size={15} aria-hidden />}
+                  <button data-intent="send" className="btn primary chat-send" aria-label={pictures.uploading ? 'Uploading' : 'Send'} title={pictures.uploading ? 'Uploading…' : 'Send'} onClick={() => void send()} disabled={pending.length > 0 || (!draft.trim() && !pictures.files.length) || busy || pictures.uploading}>
+                    {pictures.uploading ? <Throbber /> : <ArrowUp size={18} strokeWidth={2.5} aria-hidden />}
                   </button>
                 )}
               </div>

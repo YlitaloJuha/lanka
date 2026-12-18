@@ -58,7 +58,7 @@ function Publish({ projectId, name }: { projectId: string; name: string }) {
     <div className="stack">
       <p className="pd-hint">This project is on this computer only. Publish it to a host to invite people to it.</p>
       {accounts.length === 0 ? (
-        <p className="pd-hint">Sign in to a host first: Lanka menu → Settings… → Accounts.</p>
+        <p className="pd-hint">Sign in to a host in Settings → Accounts first.</p>
       ) : (
         <div className="pd-buttons">
           {accounts.length > 1 && (

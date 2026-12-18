@@ -1,5 +1,5 @@
 // Personalize (shell/look.ts, look-colours.ts, LookDialog.tsx, CanvasPattern in Canvas.tsx), on the built app.
-// Every visible text must keep 4.5:1 (3:1 when large) on the canvas page, in the Lanka menu and in the dialog, in both themes,
+// Every visible text must keep 4.5:1 (3:1 when large) on the canvas page, in the Profile menu and in the dialog, in both themes,
 // with each surface tone (ours and your own from extreme colours) and each accent (ours and extreme ones of your own).
 // Then: Revert to defaults, a reload, and a theme switch while a look is on.
 
@@ -116,13 +116,13 @@ for (const theme of ['light', 'dark'] as const) {
         results.push({ theme, tone: tone.label, accent: accent.label, where: 'canvas page', misses: onPage });
         expect.soft(showMisses(`${label} · canvas page`, onPage)).toEqual([]);
 
-        await page.getByRole('button', { name: 'Lanka menu' }).click();
-        const menu = page.locator('[data-tour-menu="lanka"]');
+        await page.getByRole('button', { name: 'Profile', exact: true }).click();
+        const menu = page.locator('[role="menu"][aria-label="Profile"]');
         await expect(menu).toBeVisible();
         await settle(page);
-        const inMenu = fold(await audit(page, '[data-tour-menu="lanka"]'));
-        results.push({ theme, tone: tone.label, accent: accent.label, where: 'Lanka menu', misses: inMenu });
-        expect.soft(showMisses(`${label} · Lanka menu`, inMenu)).toEqual([]);
+        const inMenu = fold(await audit(page, '[role="menu"][aria-label="Profile"]'));
+        results.push({ theme, tone: tone.label, accent: accent.label, where: 'Profile menu', misses: inMenu });
+        expect.soft(showMisses(`${label} · Profile menu`, inMenu)).toEqual([]);
 
         await page.getByRole('menuitem', { name: /Personalize/ }).click();
         const dialog = page.getByRole('dialog', { name: 'Personalize' });
@@ -165,7 +165,7 @@ test('Revert to defaults: every token, the pattern and the theme come back, and 
   expect(Object.keys(await inlineTokens(page)).length).toBeGreaterThan(5);
   // Dark by choice on a light system: Back goes to Sync with OS, so light
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await dialog.getByRole('button', { name: 'Revert to defaults' }).click();
@@ -193,7 +193,7 @@ test('a look survives a reload, and switching theme while it is on swaps every t
   expect(await inlineTokens(page), 'the same tokens after a reload').toEqual(light);
 
   // Dark from the dialog, then the system's own switch with Sync with OS
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   await dialog.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
@@ -225,7 +225,7 @@ test('a look survives a reload, and switching theme while it is on swaps every t
 test('your own colours from the dialog: an extreme accent and an extreme surface are taken and kept readable', async ({ page, request }) => {
   const url = await seed(page, request);
   await showWith(page, url, 'light', {});
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: /Personalize/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   for (const [label, hex] of [['Your own accent colour', '#ffff00'], ['Your own surface colour', '#000000']] as const) {
@@ -251,7 +251,7 @@ test('each canvas pattern shows as chosen, Plain shows none, and the choice stay
       await expect(backgrounds).toHaveCount(pattern === 'graph' ? 2 : 1);
       await expect(backgrounds.first().locator(`pattern ${shape[pattern]}`)).toHaveCount(1);
     }
-    await page.getByRole('button', { name: 'Lanka menu' }).click();
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
     await page.getByRole('menuitem', { name: /Personalize/ }).click();
     await expect(page.getByRole('dialog', { name: 'Personalize' }).getByRole('combobox', { name: 'Background texture' })).toHaveValue(pattern);
     await page.keyboard.press('Escape');
@@ -275,10 +275,10 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await page.locator('#lk-look-parts').count(), 'the part rules are on').toBe(1);
       expect.soft(showMisses(`${label} · canvas page`, fold(await audit(page)))).toEqual([]);
 
-      await page.getByRole('button', { name: 'Lanka menu' }).click();
-      await expect(page.locator('[data-tour-menu="lanka"]')).toBeVisible();
+      await page.getByRole('button', { name: 'Profile', exact: true }).click();
+      await expect(page.locator('[role="menu"][aria-label="Profile"]')).toBeVisible();
       await settle(page);
-      expect.soft(showMisses(`${label} · Lanka menu`, fold(await audit(page, '[data-tour-menu="lanka"]')))).toEqual([]);
+      expect.soft(showMisses(`${label} · Profile menu`, fold(await audit(page, '[role="menu"][aria-label="Profile"]')))).toEqual([]);
 
       await page.getByRole('menuitem', { name: /Personalize/ }).click();
       const dialog = page.getByRole('dialog', { name: 'Personalize' });

@@ -135,7 +135,7 @@ export function TourHost({ onConnect }: { onConnect(): void }) {
     else shell.closePanel();
     if (stop?.assistant) shell.openAssistant();
     else shell.closeAssistant();
-    setTourMenu(stop?.menu ? { menu: stop.menu, item: stop.menuItem } : undefined);
+    setTourMenu(stop?.menu);
     announce(stop ? `${stop.title}. ${stop.text}` : `${TOUR_END.title}. ${TOUR_END.text}`);
     next.current?.focus();
   }, [stops, shownAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,7 +189,7 @@ export function TourHost({ onConnect }: { onConnect(): void }) {
   };
   const go = (to: number) => setTour({ at: Math.max(0, Math.min(to, stops?.length ?? 0)) });
 
-  // → next, ← back, Esc ends; not while a dialog (Connect AI) is up
+  // → next, ← back, Esc ends. Settings handles its own keys.
   useEffect(() => {
     if (at === undefined || !stops) return;
     const key = (e: KeyboardEvent) => {

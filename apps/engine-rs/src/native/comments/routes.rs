@@ -331,7 +331,7 @@ fn add_now(e: &Engine, canvas: &str, body: &Value) -> Response<Body> {
             .into_iter()
             .find(|t| t["id"] == a["tokenId"]);
         let Some(token) = token.filter(|_| thread_id.is_none()) else {
-            return error(400, "Pick one of your agents (Lanka menu → API tokens…)");
+            return error(400, "Pick one of your agents (Settings → Advanced → API tokens)");
         };
         ask = Some(AskIn {
             token_id: token["id"].as_str().unwrap_or("").to_string(),

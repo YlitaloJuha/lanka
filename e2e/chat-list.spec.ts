@@ -4,6 +4,7 @@
 // opens. A run's steps come from Lanka's own Claude Code, which tests never start: the answer's run facts are stood in for here.
 
 import { randomBytes } from 'node:crypto';
+import type { AgentChatSummary } from '../packages/core/src/api.ts';
 import { expect, test } from './test.ts';
 import { chatRow, clickCanvas, newCanvas, newChat, openAgents, ownAgent, stateOf, widePanel } from './people.ts';
 
@@ -103,7 +104,7 @@ test('an answer’s steps fold into one line that opens; its footer and the note
   await request.post(`/api/v1/requests/${ask!.id}/reply`, { headers: auth, data: { text: 'Added it to Sync flow.' } });
   await expect(chat.getByText('Added it to Sync flow.')).toBeVisible();
 
-  const line = chat.getByRole('button', { name: '3 steps · 1 note · 1 failed · 2 min 45 s' });
+  const line = chat.getByRole('button', { name: 'Worked for 2m 45s · Step failed' });
   await expect(line).toHaveAttribute('aria-expanded', 'false');
   await expect(chat.getByRole('list', { name: 'Steps' })).toHaveCount(0);
   await line.click();
@@ -131,11 +132,19 @@ test('Direct edit and Web search apply to one message and Shift-Tab toggles edit
   await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
   const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
   const box = chat.getByLabel(`Message to ${AGENT}`);
-  const mode = chat.getByRole('button', { name: /Suggest edits|Direct edit/ });
+  const mode = chat.getByRole('button', { name: /Suggest edits|Direct edit|Read only/ });
   await expect(mode).toHaveText('Suggest edits');
   await mode.click();
+  const access = chat.getByRole('menu', { name: 'Canvas access' });
+  await expect(access.getByRole('menuitemradio', { name: /^Suggest edits/ })).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(access.getByRole('menuitemradio', { name: /^Direct edit/ })).toBeFocused();
+  await expect(access.locator('.chat-access-preview')).toContainText('next message only');
+  await expect(mode).toHaveText('Suggest edits');
+  await access.getByRole('menuitemradio', { name: /^Direct edit/ }).click();
   await expect(mode).toHaveText('Direct edit');
   await mode.click();
+  await access.getByRole('menuitemradio', { name: /^Suggest edits/ }).click();
   const search = chat.getByRole('button', { name: 'Web search', exact: true });
   await expect(search).toHaveAttribute('aria-pressed', 'false');
   await search.click();
@@ -191,6 +200,17 @@ test('Direct edit and Web search apply to one message and Shift-Tab toggles edit
   expect(next?.message).toBe('Keep this one local');
   expect(next?.editMode).toBe('suggest');
   expect(next?.webSearch).toBeUndefined();
+  await request.post(`/api/v1/requests/${next!.id}/reply`, { headers: auth, data: { text: 'Done' } });
+  await mode.press('ArrowDown');
+  await page.keyboard.press('Home');
+  await expect(access.getByRole('menuitemradio', { name: /^Read only/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(mode).toHaveText('Read only');
+  await box.fill('Just explain this');
+  await box.press('Enter');
+  await expect.poll(async () => (await pending())[0]?.editMode).toBe('read-only');
+  await expect(mode).toHaveText('Read only');
+  await expect(chat.locator('.chat-group.is-mine .chat-time').last()).toContainText('read only');
 });
 
 test('publish a private canvas from chat and open the approved notes', async ({ page, request }) => {
@@ -225,14 +245,162 @@ test('publish a private canvas from chat and open the approved notes', async ({ 
   await first.getByRole('checkbox').click({ trial: true, timeout: 2500 });
   await preview.getByRole('button', { name: 'Next suggestion' }).click();
   await preview.locator('.proposal-note').filter({ hasText: 'Mac installer' }).getByRole('checkbox').uncheck();
+  await preview.getByRole('button', { name: 'Changes', exact: true }).click();
+  await expect(preview.getByRole('checkbox', { name: /Include Mac installer/ })).not.toBeChecked();
+  const windows = preview.locator('.proposal-group').filter({ hasText: 'Windows installer' });
+  await expect(windows.locator('.proposal-lines.is-add')).toContainText('Windows installer');
+  await windows.locator('.proposal-fold').click();
+  await expect(windows.locator('.proposal-lines')).toHaveCount(0);
+  await windows.locator('.proposal-fold').click();
+  await windows.getByTitle('Edit suggestion').click();
+  await windows.getByLabel('Suggested Markdown').fill('Windows installer ready');
+  await preview.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(preview.locator('.proposal-stage')).toContainText('Windows installer ready');
   await page.setViewportSize({ width: 580, height: 680 });
   await expect(preview.getByRole('heading').getByText(/Personal/)).toBeVisible({ timeout: 2000 });
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
   expect((await page.request.get(`/api/v1/canvases/${draft.id}`)).status()).toBe(404);
   await preview.getByRole('button', { name: 'Publish canvas' }).click();
   await expect(page.getByRole('banner').getByRole('textbox')).toHaveValue(title);
-  await expect(page.getByRole('group', { name: 'Note: Windows installer' })).toContainText('Planned');
+  await expect(page.getByRole('group', { name: 'Note: Windows installer ready' })).toContainText('Planned');
   await expect(page.getByRole('button', { name: /Review new canvas/ })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Note: Mac installer' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Review changes' })).toBeVisible();
+});
+
+test('chapter marks preview a turn, support keyboard navigation and keep the reading position on a new reply', async ({ page, request }) => {
+  const name = `E2E chapters ${TAG}`;
+  await page.goto('/');
+  const { auth } = await ownAgent(page, name);
+  await newCanvas(page, 'E2E Chapters');
+  await clickCanvas(page);
+  await openAgents(page);
+  await newChat(page).click();
+  const chat = page.getByRole('region', { name: `Chat with ${name}` });
+  const input = chat.getByLabel(`Message to ${name}`);
+  const marks = chat.getByRole('navigation', { name: 'Conversation chapters' });
+  const history = chat.locator('.chat-scroll');
+  const reply = async (text: string) => {
+    const { requests } = await (await request.get('/api/v1/requests', { headers: auth })).json();
+    expect((await request.post(`/api/v1/requests/${requests[0].id}/reply`, { headers: auth, data: { text } })).ok()).toBe(true);
+  };
+  for (let i = 1; i <= 4; i++) {
+    await input.fill(`Check release ${i}`);
+    await input.press('Enter');
+    await expect(chat.locator('.is-mine').last()).toContainText(`Check release ${i}`);
+    if (i === 1) await expect(marks).toHaveCount(0);
+    if (i === 4) break;
+    await reply(`**Release ${i}** is ready.\n\n- Review\n  - Mobile\n  - Desktop\n- Publish\n\n${'One more paragraph.\n\n'.repeat(6)}`);
+    await expect(chat.locator('.is-agent strong').last()).toHaveText(`Release ${i}`);
+  }
+  await expect(marks.getByRole('button')).toHaveCount(4);
+  const first = marks.getByRole('button').first();
+  const last = marks.getByRole('button').last();
+  await expect(last).toHaveAttribute('aria-current', 'location');
+  await first.hover();
+  const preview = chat.getByRole('tooltip');
+  await expect(preview).toContainText('Check release 1');
+  await expect(preview).toContainText('Release 1 is ready.');
+  await first.click();
+  await expect(preview).toHaveCount(0);
+  await expect.poll(() => history.evaluate(el => el.scrollTop)).toBeLessThan(20);
+  await expect(first).toHaveAttribute('aria-current', 'location');
+  await reply('Finished while reading.');
+  await expect(chat.getByText('Finished while reading.')).toBeVisible();
+  expect(await history.evaluate(el => el.scrollTop)).toBeLessThan(20);
+  await first.focus();
+  await first.press('ArrowDown');
+  await expect(preview).toContainText('Check release 2');
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(last).toHaveAttribute('aria-current', 'location');
+  await expect(chat.getByText('Finished while reading.')).toBeInViewport();
+});
+
+test('the sessions toggle follows other chats on the same agent through pickup, approval and reply', async ({ page, request }) => {
+  const name = 'E2E toggle ' + TAG;
+  await page.goto('/');
+  const { id, auth } = await ownAgent(page, name);
+  // Exclude other tests' chats from the counts. Only the local CLI's live activity is simulated.
+  await page.route('**/api/agent-chats', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const { chats } = await response.json() as { chats: AgentChatSummary[] };
+    const mine = chats.filter((chat) => chat.tokenId === id);
+    for (const chat of mine) {
+      if (chat.picked) chat.progress = { startedAt: new Date(Date.now() - 15000).toISOString(), activity: 'Reading canvas' };
+    }
+    await route.fulfill({ response, json: { chats: mine } });
+  });
+  const region = await openAgents(page);
+  const message = region.getByLabel('Message to ' + name);
+  const toggle = region.getByRole('button', { name: /^(Collapse|Expand) sessions$/ });
+  const mark = toggle.locator('.session-mark');
+  await newChat(page).click();
+  await message.fill('Plan the release');
+  await message.press('Enter');
+  await expect(chatRow(page, 'Plan the release', name)).toContainText('Queued');
+  await expect(mark).toHaveCount(0);
+  await newChat(page).click();
+  await expect(mark).toHaveAttribute('data-state', 'queued');
+  await chatRow(page, 'Plan the release', name).click();
+  await expect(mark).toHaveCount(0);
+  await chatRow(page, /^New chat/, name).click();
+  await region.getByLabel('Filter chats and asks').fill('Hidden by this filter');
+  await toggle.click();
+  await expect(toggle).toHaveAccessibleName('Expand sessions');
+  await expect(mark).toHaveAttribute('data-state', 'queued');
+  const { requests } = await (await request.get('/api/v1/requests/wait?timeout=0', { headers: auth })).json() as { requests: { id: string }[] };
+  await expect(mark).toHaveAttribute('data-state', 'working');
+  // Clicking dismisses the tooltip until the pointer comes back.
+  await page.mouse.move(1, 1);
+  await toggle.hover();
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toContainText('Plan the release');
+  await expect(tip).toContainText('Reading canvas');
+  await expect(tip).toContainText(/\d+s/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await request.post('/api/v1/requests/' + requests[0]!.id + '/reply', { headers: auth, data: { text: 'Ready to review.' } });
+  await expect(mark).toHaveAttribute('data-state', 'answered');
+  await toggle.click();
+  await region.getByLabel('Filter chats and asks').fill('');
+  await chatRow(page, 'Plan the release', name).click();
+  await expect(region.getByText('Ready to review.')).toBeVisible();
+  await expect(mark).toHaveCount(0);
+
+  // The approval belongs to the newest (empty) chat, even without a pending user message.
+  await request.post('/api/v1/approvals', { headers: auth, data: { tool_name: 'Bash', tool_input: { command: 'ls' } } });
+  await expect(mark).toHaveAttribute('data-state', 'attention');
+  await expect(chatRow(page, /^New chat/, name)).toContainText('Needs you');
+  await toggle.click();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
+  await expect(tip).toContainText('Approval needed');
+  await toggle.press('Enter');
+  await chatRow(page, /^New chat/, name).click();
+  await expect(mark).toHaveCount(0);
+  await region.getByRole('button', { name: 'Approve once' }).click();
+  await chatRow(page, 'Plan the release', name).click();
+  await expect(mark).toHaveCount(0);
+
+  // The number counts only working sessions. An approval always takes precedence.
+  await message.fill('Review the plan');
+  await message.press('Enter');
+  await expect(chatRow(page, 'Plan the release', name)).toContainText('Queued');
+  await chatRow(page, /^New chat/, name).click();
+  await message.fill('Check the docs');
+  await message.press('Enter');
+  await expect(chatRow(page, 'Check the docs', name)).toContainText('Queued');
+  await newChat(page).click();
+  await request.get('/api/v1/requests/wait?timeout=0', { headers: auth });
+  await expect(toggle).toHaveAttribute('aria-description', 'Working (1), Queued (1)');
+  await request.get('/api/v1/requests/wait?timeout=0', { headers: auth });
+  await expect(mark).toHaveText('2');
+  await expect(toggle).toHaveAttribute('aria-description', 'Working (2)');
+  await request.post('/api/v1/approvals', { headers: auth, data: { tool_name: 'Bash', tool_input: { command: 'pwd' } } });
+  await chatRow(page, 'Check the docs', name).click();
+  await expect(mark).toHaveAttribute('data-state', 'attention');
+  await expect(toggle).toHaveAttribute('aria-description', 'Needs you (1), Working (1)');
 });

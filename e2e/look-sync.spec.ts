@@ -15,7 +15,7 @@ async function browserOf(browser: Browser, who: Who, local: Record<string, strin
   const context = await browser.newContext({ storageState: { ...state, origins } as never, baseURL: urlOf(who) });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Lanka menu' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
   return page;
 }
 
@@ -25,7 +25,7 @@ async function browserAt(browser: Browser, url: string, local: Record<string, st
   const context = await browser.newContext({ baseURL: url, storageState: { cookies: [], origins: [{ origin: url, localStorage }] } });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Lanka menu' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
   return page;
 }
 
@@ -35,7 +35,7 @@ const accountLook = (page: Page) => page.evaluate(async () => (await (await fetc
 const setAccount = (page: Page, look: object) => page.evaluate(async (look) => void (await fetch('/api/me/look', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(look) })), look);
 
 async function personalize(page: Page) {
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   return page.getByRole('dialog', { name: 'Personalize' });
 }
@@ -119,7 +119,7 @@ test('this browser’s copy paints first, with the account unreachable too, and 
   // The first thing the page runs already has it, before any answer from the account
   await page.route('**/api/me/look', (route) => route.abort());
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Lanka menu' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
   expect(await css(page, '--accent-fill')).toContain('#6e3fc4');
 
   // A change made elsewhere: the account's look is in the person's own doc, so it arrives here by itself
@@ -173,7 +173,7 @@ test('a browser with a look of its own meets the account: nothing is lost withou
     await expect.poll(() => css(empty, '--accent-fill')).toContain('#c2363d');
     await expect.poll(() => empty.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
     await own.reload();
-    await expect(own.getByRole('button', { name: 'Lanka menu' })).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
     await expect(question(own)).toHaveCount(0);
 
     // Use my account's: this browser takes it, and isn't asked again
@@ -182,7 +182,7 @@ test('a browser with a look of its own meets the account: nothing is lost withou
     await expect.poll(() => css(another, '--accent-fill')).toContain('#c2363d');
     expect((await accountLook(another)).look).toEqual({ theme: 'dark', accent: '#c2363d' });
     await another.reload();
-    await expect(another.getByRole('button', { name: 'Lanka menu' })).toBeVisible();
+    await expect(another.getByRole('button', { name: 'Profile', exact: true })).toBeVisible();
     await expect(question(another)).toHaveCount(0);
 
     // Choosing something answers it too: the last change wins

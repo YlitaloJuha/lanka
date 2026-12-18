@@ -85,37 +85,15 @@
 .seg-tabs {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: var(--space-1);
   align-self: flex-start;
-  padding: 2px;
-  border-radius: var(--radius);
-  background: var(--hover);
 }
 
 .seg-tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: var(--control-sm);
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--muted);
-  font: inherit;
+  gap: var(--space-3);
   font-size: var(--text);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.seg-tabs button:hover {
-  color: var(--fg);
-}
-
-.seg-tabs button.is-on {
-  background: var(--panel);
-  box-shadow: var(--shadow-sm);
-  color: var(--fg);
 }
 
 .seg-count {

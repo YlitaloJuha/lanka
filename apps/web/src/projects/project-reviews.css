@@ -29,7 +29,7 @@
   gap: var(--space-4);
   width: 100%;
   padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-sm);
+  border-radius: var(--button-radius);
   background: transparent;
   border: 0;
   color: var(--fg);
@@ -38,7 +38,7 @@
   line-height: 1.55;
   cursor: pointer;
 }
-.pr-notes button:hover, .pr-trace:hover { background: var(--hover); }
+.pr-notes button:hover, .pr-trace:hover { background: var(--button-hover); }
 .pr-notes button[aria-pressed='true'] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
 .pr-notes [aria-pressed='true'] strong { color: var(--accent-strong); }
 .pr-columns svg { flex: none; }

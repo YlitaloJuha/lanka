@@ -200,7 +200,7 @@ async fn run_native(
     engine.start_background();
     let front = Arc::new(Front {
         key: config.engine_key.clone(),
-        web: web::WebApp::open(&config.web_dist),
+        web: web::WebApp::open(&config.web_dist, config.app_exe.is_some()),
         native: native::router(engine.clone()),
     });
     let (shut, server) = serve(listener, front.clone());
@@ -211,7 +211,10 @@ async fn run_native(
     say_ready(&parent, &env, port).await;
     stop_asked(&mut inbox, watched).await;
     engine.runner_stop();
-    let _ = tokio::time::timeout(Duration::from_secs(3), engine.runner_settled()).await;
+    let _ = tokio::time::timeout(Duration::from_secs(3), async {
+        tokio::join!(engine.runner_settled(), engine.agents_around.setups.stop());
+    })
+    .await;
     let _ = shut.send(());
     let _ = tokio::time::timeout(Duration::from_secs(5), server).await;
     if config.app_exe.is_none() && config.app_data.is_none() {

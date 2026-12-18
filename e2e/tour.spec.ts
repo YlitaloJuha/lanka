@@ -3,7 +3,7 @@
 // the panel back as it was; Help starts it again; its last stop is Settings.
 
 import { expect, test, type Page } from './test.ts';
-import { freshEngine } from './people.ts';
+import { freshEngine, skipAgentSetup } from './people.ts';
 
 const card = (page: Page) => page.locator('.tour-card');
 const onStop = async (page: Page, title: string) => {
@@ -33,6 +33,7 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     await page.keyboard.press('Space');
     await expect(mouse).toHaveAttribute('aria-pressed', 'true');
     await start.click();
+    await skipAgentSetup(page);
     // The New canvas prompt: Blank (focused), Enter
     await expect(page.getByRole('dialog', { name: 'New canvas' }).getByRole('radio', { name: /^Blank/ })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -84,8 +85,8 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     await expect(card(page)).toContainText('Suggest edits');
     await expect(card(page)).toContainText('Shift+Tab');
     await card(page).getByRole('button', { name: 'Connect AI' }).click();
-    const connect = page.getByRole('dialog', { name: 'Connect AI' });
-    await expect(connect).toBeVisible();
+    const connect = page.getByRole('dialog', { name: 'Settings' });
+    await expect(connect.getByRole('heading', { name: 'Providers', level: 1 })).toBeVisible();
     await connect.getByRole('button', { name: 'Close' }).click();
     await onStop(page, 'The Assistant');
 
@@ -100,21 +101,22 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     await expect(page.getByRole('region', { name: 'Notifications' })).toHaveCount(0);
     await expect(page.locator('.tour-ring')).toHaveCount(1);
     await card(page).getByRole('button', { name: 'Next' }).click();
-    await onStop(page, 'The Lanka menu');
+    await onStop(page, 'Sidebar actions');
     await expect(card(page)).toContainText('Connect AI');
     await expect(card(page)).not.toContainText('interface size');
-    // A menu's stop opens it: one outline around the button and the menu
-    await expect(page.getByRole('menuitem', { name: 'Help and shortcuts' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Connect AI…' })).toBeVisible();
+    const tools = page.getByRole('group', { name: 'Sidebar actions' });
+    await expect(tools.getByRole('button', { name: 'Help' })).toBeVisible();
+    await expect(tools.getByRole('button', { name: 'Connect AI' })).toBeVisible();
     await expect(page.locator('.tour-ring')).toHaveCount(1);
     await expect(card(page)).toContainText('9 of 10');
     await card(page).getByRole('button', { name: 'Next' }).click();
     await onStop(page, 'Settings');
-    await expect(page.locator('[data-tour-menu="lanka"] .is-pointed')).toHaveText(/Settings/);
+    const settings = (await tools.getByRole('button', { name: 'Settings' }).boundingBox())!;
+    await expect.poll(async () => (await page.locator('.tour-ring').boundingBox())?.width).toBeLessThan(settings.width + 30);
     await expect(card(page)).toContainText('10 of 10');
     await card(page).getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('dialog', { name: 'That’s it' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Connect AI…' })).toHaveCount(0);
+    await expect(page.locator('.tour-ring')).toHaveCount(0);
     await card(page).getByRole('button', { name: 'Done' }).click();
     await expect(card(page)).toHaveCount(0);
 
@@ -127,8 +129,7 @@ test('a new person is offered the tour, and it walks every part', async ({ brows
     await expect(offer).toHaveCount(0);
 
     // Help starts it again; Esc ends it
-    await page.getByRole('button', { name: 'Lanka menu' }).click();
-    await page.getByRole('menuitem', { name: 'Help and shortcuts' }).click();
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
     await page.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: 'Take the tour' }).click();
     await onStop(page, 'Your canvas');
     await page.keyboard.press('Escape');

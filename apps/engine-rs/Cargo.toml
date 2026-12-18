@@ -6,6 +6,20 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Offline browser tests substitute local vendor fixtures, never enabled for distribution.
+setup-testing = []
+
+[[example]]
+name = "setup_engine"
+path = "../../e2e/providers/setup_engine.rs"
+required-features = ["setup-testing"]
+
+[[example]]
+name = "setup_provider"
+path = "../../e2e/providers/setup_provider.rs"
+required-features = ["setup-testing"]
+
 [[bin]]
 name = "lanka-engine"
 path = "src/main.rs"

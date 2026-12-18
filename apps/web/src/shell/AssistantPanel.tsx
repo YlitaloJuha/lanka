@@ -1,4 +1,4 @@
-// Both surfaces travel together. The shell saves dimensions, while reopening centres the Assistant.
+// The shell saves dimensions, while reopening centres the Assistant.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ResizeHandle } from '../ui/ResizeHandle.tsx';
 import { useShell } from './context.tsx';

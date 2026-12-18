@@ -137,11 +137,11 @@ const TOUR: Canvas = {
             {
               body: lines(
                 '## AI',
-                '- Lanka menu → **Connect AI…**: Claude Code or Codex CLI, on your own subscription. No API keys.',
+                '- Choose **Connect AI** at the bottom of the sidebar to use your Claude Code or Codex CLI sign-in.',
                 '- Switch sessions in the list beside your chat. Choose the provider and model below your message.',
                 '- Ask for a table, a flowchart or a sequence diagram right in the conversation.',
                 '- Right-click words → **Ask the Assistant**: explain, challenge, turn into a flowchart or tasks.',
-                '- For Codex CLI, start a listening session in a terminal. Keep it open for replies in Lanka.',
+                '- Background runs appear under **Usage**. Choose **Limits** to see the latest allowances your CLI reported.',
                 "- Lanka's Claude Code plugin: `/lanka:listen` answers your chats, `/lanka:spec` keeps specs current while you code, `/lanka:bring` brings a repo's docs and specs in.",
                 '- An agent can watch projects and report what needs attention.',
                 '- Any other agent: a token from Settings → Advanced, the live API at `/api/v1` and MCP at `/mcp`.',

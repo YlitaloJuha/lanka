@@ -249,8 +249,7 @@ impl Engine {
         let chat = super::chats::request_chat(request);
         if let Some(info) = self.chat_info(chat).filter(|i| i.token_id == agent.token_id) {
             let rows = self.chat_messages(chat);
-            let mids: Vec<String> = rows.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
-            let files = self.chat_files_for(&mids);
+            let files = self.chat_files_for(&rows);
             let live: Vec<&Value> = rows
                 .iter()
                 .filter(|m| files.get(m["id"].as_str().unwrap_or("")).is_some_and(|f| !f.is_empty()))

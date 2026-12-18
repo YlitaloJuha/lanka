@@ -344,8 +344,7 @@ test('in a narrow note the hint goes under the empty note’s placeholder, then 
 
 test('Help lists the writing keys', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
-  await page.getByRole('menuitem', { name: 'Help and shortcuts' }).click();
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
   const help = page.getByRole('dialog', { name: 'Help' });
   const writing = help.locator('section', { has: page.getByRole('heading', { name: 'Writing in a note' }) });
   await expect(writing).toContainText('Bold');

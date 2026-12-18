@@ -95,7 +95,7 @@ test('a diagram never goes blank while it updates', async ({ page }) => {
 
   // The theme switches: each diagram dissolves into its new colours
   const before = await svgId();
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   await page.getByRole('radio', { name: 'Dark' }).click();
   await expect.poll(svgId).not.toBe(before);

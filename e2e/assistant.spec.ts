@@ -1,5 +1,5 @@
-// The Assistant: a floating conversation beside a list of sessions. The sidebar row and ⌘J open it;
-// the list is its only switcher (New chat and Close at its top); the provider's logo shows which AI it is; a pending approval is announced.
+// The Assistant: a floating window with sessions and a conversation. The sidebar row and ⌘J open it;
+// the list is its only switcher; the provider's logo shows which AI it is; a pending approval is announced.
 
 import { randomBytes } from 'node:crypto';
 import { expect, test } from './test.ts';
@@ -66,7 +66,17 @@ test('the Assistant floats over the page: New chat adds a row, the list switches
   await expect(chat.locator('.chat-empty')).toHaveCount(0);
   await expect(chat.locator('.chat-state .provider-logo')).toHaveAttribute('aria-hidden', 'true');
   await expect(chat.locator('.chat-chip .provider-logo[data-cli="claude"]')).toBeVisible();
-  expect((await list.boundingBox())!.x + (await list.boundingBox())!.width).toBeLessThan((await chat.boundingBox())!.x);
+  const sessions = region.locator('#assistant-sessions');
+  const join = await sessions.evaluate((el) => {
+    const left = el.getBoundingClientRect();
+    const right = el.nextElementSibling!.getBoundingClientRect();
+    return { gap: right.left - left.right, top: right.top - left.top, bottom: right.bottom - left.bottom };
+  });
+  expect(join).toEqual({ gap: 0, top: 0, bottom: 0 });
+  await expect(sessions).toHaveCSS('border-right-width', '1px');
+  await expect(sessions).toHaveCSS('box-shadow', 'none');
+  await expect(region.locator('.msgs-pane')).toHaveCSS('box-shadow', 'none');
+  await expect(region.locator('.msgs-in')).not.toHaveCSS('box-shadow', 'none');
   const panel = page.locator('.assistant');
   for (const [edge, dx, dy] of [['right', -48, 0], ['top', 0, -40]] as const) {
     const handle = panel.locator(`:scope > .resize-handle.is-${edge}`);
@@ -120,8 +130,8 @@ test('the Assistant floats over the page: New chat adds a row, the list switches
   const card = chat.getByRole('group', { name: `${AGENT} asks to use Bash` });
   await expect(card).toBeVisible();
   await expect(page.locator('body > .sr-only[aria-live="assertive"]')).toContainText('The assistant is waiting for you');
-  await card.getByRole('button', { name: 'Allow' }).click();
-  await expect(card.getByRole('button', { name: 'Allow' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Approve once' }).click();
+  await expect(card.getByRole('button', { name: 'Approve once' })).toHaveCount(0);
 
   // The provider selector by the composer names the AI and says its state in its tooltip
   await expect(chat.locator('.chat-state .chat-provider')).toHaveAttribute('title', /^Claude Code: /);
@@ -132,10 +142,73 @@ test('the Assistant floats over the page: New chat adds a row, the list switches
   await mine.first().click();
   await expect(mine).toHaveCount(0);
 
-  // Open or closed stays as it was after a reload; Close sits in the list's top
+  // Open or closed stays as it was after a reload
   await page.reload();
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close the Assistant' }).click();
   await page.reload();
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
+});
+
+test('collapsing sessions widens the conversation, keeps the draft and remembers the choice only in wide views', async ({ page }) => {
+  const agent = `E2E sessions ${TAG}`;
+  await page.goto('/');
+  await ownAgent(page, agent);
+  const region = await openAgents(page);
+  const list = region.getByRole('navigation', { name: 'Chats and asks' });
+  const collapse = region.getByRole('button', { name: 'Collapse sessions' });
+  const expand = region.getByRole('button', { name: 'Expand sessions' });
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await chatRow(page, /^New chat/, agent).click();
+  const chat = region.getByRole('region', { name: `Chat with ${agent}` });
+  const message = chat.getByLabel(`Message to ${agent}`);
+  await message.fill('Save this draft');
+  const filter = list.getByLabel('Filter chats and asks');
+  await filter.fill(agent);
+  const chatWidth = () => chat.evaluate((el) => el.clientWidth);
+  const before = await chatWidth();
+  const sessions = region.locator('#assistant-sessions');
+  await sessions.evaluate((el) => {
+    el.addEventListener('transitionend', (event) => {
+      if (event.target === el && event instanceof TransitionEvent && event.propertyName === 'margin-left') el.dataset.slid = getComputedStyle(el).visibility;
+    });
+  });
+  await collapse.press('Enter');
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(expand).toBeFocused();
+  await expect(list).toBeHidden();
+  await expect(sessions).toHaveAttribute('data-slid', 'hidden');
+  await expect(message).toHaveValue('Save this draft');
+  expect(await chatWidth()).toBeGreaterThan(before + 150);
+  await expect(region.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Close the Assistant' })).toBeVisible();
+  await region.getByRole('button', { name: 'Collapse AI chat' }).click();
+  await region.getByRole('button', { name: 'Expand AI chat' }).click();
+  await expand.click();
+  await expect(sessions).toHaveAttribute('data-slid', 'visible');
+  expect(await chatWidth()).toBe(before);
+  await expect(filter).toHaveValue(agent);
+  await expect(message).toHaveValue('Save this draft');
+  await collapse.click();
+
+  const edge = page.locator('.assistant > .resize-handle.is-right');
+  const grip = (await edge.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 420, grip.y + grip.height / 2);
+  await page.mouse.up();
+  await expect(expand).toBeHidden();
+  await chat.getByRole('button', { name: 'Back to the list' }).click();
+  await expect(list).toBeVisible();
+  await edge.dblclick();
+  await expect(expand).toBeVisible();
+  await expect(message).toHaveValue('Save this draft');
+  await page.reload();
+  await expect(expand).toBeVisible();
+  await expect(list).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expand.click();
+  await expect(list).toBeVisible();
+  expect(await sessions.evaluate((el) => el.getAnimations().length)).toBe(0);
+  expect(await chatWidth()).toBe(before);
 });

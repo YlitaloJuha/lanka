@@ -101,27 +101,48 @@ impl Engine {
         Ok(())
     }
 
-    pub(super) fn suggestion_turn<'a>(&'a self, c: &Caller) -> R<Option<Turn<'a>>> {
-        let Some(a) = &c.agent else { return Ok(None) };
-        let guard = self.agents_around.suggestions.lock().expect("suggestions");
+    // Called with the suggestions lock held. A restarted stdio bridge has a fresh session ID,
+    // but the running private message still governs that provider until the process exits.
+    pub(super) fn writable_bound_chat(&self, c: &Caller, token: &str) -> R<Option<chats::PendingChat>> {
+        let read_only = || ApiErr::forbidden("This message is read-only. Answer in chat without staging or publishing canvas changes.");
+        let running = self.runner_turn(token);
+        if matches!(running, Some((_, true))) {
+            return Err(read_only());
+        }
         let bound: Option<String> = self
             .db
             .lock()
             .expect("db")
-            .query_row("SELECT value FROM app_setting WHERE key=?1", [turn_key(&a.token_id, c)], |row| row.get(0))
+            .query_row("SELECT value FROM app_setting WHERE key=?1", [turn_key(token, c)], |row| row.get(0))
             .optional()
             .map_err(|_| stale())?;
-        let Some(id) = bound else {
+        let Some(id) = bound else { return Ok(None) };
+        if running.is_some_and(|(run, _)| run != id) {
+            return Err(stale());
+        }
+        let p = self.chat_pending(token).into_iter().find(|p| p.message_id == id).ok_or_else(stale)?;
+        if p.read_only {
+            return Err(read_only());
+        }
+        Ok(Some(p))
+    }
+
+    // Public asks have their own permission to reply, independent of other pending chats.
+    pub(super) fn check_public_reply(&self, c: &Caller, token: &str) -> R<()> {
+        let _guard = self.agents_around.suggestions.lock().expect("suggestions");
+        self.writable_bound_chat(c, token).map(drop)
+    }
+
+    pub(super) fn suggestion_turn<'a>(&'a self, c: &Caller) -> R<Option<Turn<'a>>> {
+        let Some(a) = &c.agent else { return Ok(None) };
+        let guard = self.agents_around.suggestions.lock().expect("suggestions");
+        let Some(p) = self.writable_bound_chat(c, &a.token_id)? else {
             // An unbound terminal works independently. Stateless calls must collect the pending request first.
             if c.session.is_none() && !self.chat_pending(&a.token_id).is_empty() {
                 return Err(stale());
             }
             return Ok(None);
         };
-        if self.runner_message(&a.token_id).is_some_and(|run| run != id) {
-            return Err(stale());
-        }
-        let p = self.chat_pending(&a.token_id).into_iter().find(|p| p.message_id == id).ok_or_else(stale)?;
         if p.direct {
             return Ok(None);
         }
@@ -317,7 +338,7 @@ impl Engine {
         let rows = self.chat_messages(chat);
         let m = rows
             .iter()
-            .find(|m| m["id"] == mid && m["cancelled"] != true && m["direct"] != true)
+            .find(|m| m["id"] == mid && m["cancelled"] != true && m["direct"] != true && m["readOnly"] != true)
             .ok_or_else(stale)?;
         if rows.last().is_some_and(|last| last["id"] == mid) && !info.ended {
             return Err(ApiErr::new(409, "Wait for the agent to finish before reviewing these suggestions."));

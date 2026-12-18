@@ -128,18 +128,10 @@
   border-radius: var(--radius);
   background: var(--elevated);
 }
-.colour-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--control);
-  padding: 2px 8px 2px 3px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: none;
+.btn.colour-button {
+  padding-inline: var(--space-2) var(--space-4);
   color: var(--fg-2);
   font-size: var(--text-small);
-  cursor: pointer;
 }
 .colour-button[aria-expanded='true'],
 .colour-button.is-on {

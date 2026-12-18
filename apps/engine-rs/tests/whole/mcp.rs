@@ -22,6 +22,30 @@ fn parsed(text: &str) -> Value {
 }
 
 #[test]
+fn cli_paths_and_independent_reasoning_efforts() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    let path = "/api/claude/local/thinking";
+    let choices = json!({"model":"opus", "effort":"max", "models":{"codex":"gpt-5"}, "efforts":{"codex":"xhigh"}});
+    e.put(path, json!({"thinking": choices})).ok(200);
+    assert_eq!(e.get("/api/claude/local").ok(200)["thinking"], choices);
+    e.post("/api/ai/clis/codex/session", json!({})).ok(200);
+    assert!(
+        std::fs::read_to_string(w.path("terminal.log"))
+            .unwrap()
+            .contains("--model gpt-5 -c model_reasoning_effort='xhigh'")
+    );
+    e.put(path, json!({"thinking": {"model":"", "effort":"", "efforts":{"codex":"max"}}})).ok(400);
+    let defaults = json!({"model":"", "effort":""});
+    e.put(path, json!({"thinking": defaults})).ok(200);
+    assert_eq!(e.get("/api/claude/local").ok(200)["thinking"], defaults);
+    for cli in e.get("/api/ai/clis").ok(200)["clis"].as_array().unwrap() {
+        assert!(cli["path"].as_str().unwrap().contains(cli["id"].as_str().unwrap()));
+    }
+}
+
+#[test]
 fn codex_connect_serves_text_and_all_four_apps_over_stdio() {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
@@ -333,7 +357,7 @@ fn mcp_refuses_a_call_without_the_key_or_with_a_bad_token() {
 fn cancelling_an_active_chat_stops_only_its_local_run() {
     for cli in ["codex", "claude"] {
         let w = World::new();
-        let e = w.engine("ann");
+        let e = w.engine_with("ann", &[("LANKA_AUTH_SECRET", "test-secret-123456789"), ("BETTER_AUTH_SECRET", "other-secret")]);
         e.start_as("Ann");
         e.post(&format!("/api/ai/clis/{cli}/connect"), json!({})).ok(200);
         let agent = || {
@@ -350,9 +374,17 @@ fn cancelling_an_active_chat_stops_only_its_local_run() {
             format!("/api/agent-chats/{}", chat["id"].as_str().unwrap())
         };
         let started = w.path("running");
+        let activity = if cli == "codex" {
+            json!({"type":"item.started","item":{"type":"mcp_tool_call","id":"secret-id","server":"lanka","tool":"read_canvas","arguments":{"q":"secret"}}})
+        } else {
+            json!({"type":"assistant","message":{"content":[{"type":"tool_use","id":"secret-id","name":"mcp__plugin_lanka_lanka__read_canvas","input":{"text":"secret"}}]}})
+        };
         std::fs::write(
             w.path(&format!("bin/{cli}")),
-            format!("#!/bin/sh\ncat >/dev/null\necho started >> '{}'\nexec sleep 45\n", started.display()),
+            format!(
+                "#!/bin/sh\n[ -z \"$LANKA_ENGINE_KEY$LANKA_AUTH_SECRET$BETTER_AUTH_SECRET\" ] || exit 3\ncat >/dev/null\necho '{activity}'\necho started >> '{}'\nexec sleep 45\n",
+                started.display()
+            ),
         )
         .unwrap();
         let first = open();
@@ -361,14 +393,27 @@ fn cancelling_an_active_chat_stops_only_its_local_run() {
         let b = e.post(&format!("{second}/messages"), json!({"text":"Second"})).ok(201);
         let runs = || std::fs::read_to_string(&started).unwrap_or_default().lines().count();
         eventually("the first run", 10, || (runs() == 1).then_some(()));
+        let progress = |chat: &str| e.get(chat).ok(200)["progress"].clone();
+        let active = eventually("the first chat shows its actual tool", 3, || {
+            let p = progress(&first);
+            (p["activity"] == "Reading canvas").then_some(p)
+        });
+        assert_eq!(active["messageId"], a["id"]);
+        assert!(active["startedAt"].is_string());
+        assert_eq!(active["steps"], json!([{"tool":"Read canvas"}]));
+        assert!(!active.to_string().contains("secret"));
+        assert!(progress(&second).is_null());
         let cancel = |chat: &str, msg: &Value| e.post(&format!("{chat}/cancel"), json!({"messageId":msg["id"]}));
         cancel(&first, &b).ok(409);
         cancel(&first, &a).ok(204);
         eventually("the other run gets its turn", 10, || (runs() == 2).then_some(()));
+        assert!(progress(&first).is_null());
+        assert_eq!(progress(&second)["messageId"], b["id"]);
         assert_eq!(e.get(&second).ok(200)["waiting"], true);
         assert_eq!(e.get(&first).ok(200)["messages"][0]["cancelled"], true);
         cancel(&second, &b).ok(204);
         eventually("the runner stopped", 10, || (agent()["running"] != true).then_some(()));
+        assert!(progress(&second).is_null());
         assert!(agent()["trouble"].is_null());
         assert!(e.get(&second).ok(200)["waiting"].is_null());
         e.post(&format!("{first}/retry"), json!({})).ok(409);
@@ -452,6 +497,7 @@ fn codex_answers_without_a_terminal_and_retries_the_same_message() {
     let w = World::new();
     let e = w.engine("ann");
     e.start_as("Ann");
+    assert_eq!(e.get("/api/ai/usage").ok(200)["days"], json!([]));
     std::fs::create_dir_all(w.path("codex-home")).unwrap();
     let config = w.path("codex-home/config.toml");
     std::fs::write(&config, "model = 'my-model'\n[mcp_servers.extra]\ncommand = 'other'\n").unwrap();
@@ -489,12 +535,22 @@ mkfifo "$pipe"
     IFS= read -r requests
     case "$requests" in *'private question'*) ;; *) exit 1 ;; esac
     printf '%s\n' '{}' >&3
+    IFS= read -r decision
+    case "$decision" in *behavior*allow*|*behavior*deny*) ;; *) exit 1 ;; esac
+    echo "$decision" > "$CODEX_HOME/decision"
+    echo '{{"type":"item.completed","item":{{"type":"mcp_tool_call","id":"hidden","server":"lanka","tool":"read_canvas","arguments":{{"query":"hidden"}}}}}}'
+    printf '%s\n' '{}' >&3
     IFS= read -r reply
 )
+echo '{{"type":"turn.completed","usage":{{"input_tokens":100,"cached_input_tokens":80,"output_tokens":5}}}}'
 "#,
         lanka["env"]["LANKA_DESKTOP_DATA"].as_str().unwrap(),
         lanka["command"].as_str().unwrap(),
         rpc("tools/call", json!({"name":"wait_for_requests","arguments":{"timeoutSeconds":0}})),
+        rpc(
+            "tools/call",
+            json!({"name":"permission_prompt","arguments":{"tool_name":"create_canvas","input":{"title":"Private plan"}}})
+        ),
         rpc(
             "tools/call",
             json!({"name":"reply_to_request","arguments":{"requestId":chat["id"],"text":"Answer in Lanka"}})
@@ -508,9 +564,20 @@ mkfifo "$pipe"
             e.post(&format!("{path}/messages"), json!({"text":"Another private question", "webSearch":search}))
                 .ok(201);
         }
-        eventually("a reply via the Codex bridge", 10, || {
-            (e.get(&path).ok(200)["messages"][index]["text"] == "Answer in Lanka").then_some(())
+        let approval = eventually("one confirmation for this private request", 10, || {
+            e.get(&path).ok(200)["approvals"].as_array()?.iter().find(|a| a["state"] == "waiting").cloned()
         });
+        assert_eq!(approval["tool"], "Lanka: create_canvas");
+        e.post(&format!("{path}/approvals/{}", approval["id"].as_str().unwrap()), json!({"allow":search}))
+            .ok(204);
+        let answer = eventually("a reply and its facts via the Codex bridge", 10, || {
+            let chat = e.get(&path).ok(200);
+            let answer = &chat["messages"][index];
+            (answer["text"] == "Answer in Lanka" && answer["run"]["ms"].is_number() && chat["progress"].is_null()).then(|| answer.clone())
+        });
+        assert_eq!(answer["run"]["steps"], json!([{"tool":"Read canvas"}]));
+        let decision = std::fs::read_to_string(w.path("codex-home/decision")).unwrap();
+        assert!(decision.contains(if search { "allow" } else { "deny" }));
         let args = std::fs::read_to_string(w.path("codex-home/args")).unwrap();
         let mode = if search { "live" } else { "disabled" };
         assert!(args.contains(&format!("web_search=\"{mode}\"")), "{args}");
@@ -521,6 +588,12 @@ mkfifo "$pipe"
         assert_eq!(e.get(&path).ok(200)["messages"][index - 1]["webSearch"] == true, search);
     }
     assert!(agent()["trouble"].is_null());
+    eventually("usage counted once for each completed turn", 8, || {
+        let report = e.get("/api/ai/usage").ok(200);
+        let day = &report["days"][0];
+        (day["cli"] == "codex" && day["runs"] == 3 && day["input"] == 300 && day["cached"] == 240 && day["output"] == 15 && day["costUsd"].is_null())
+            .then_some(())
+    });
     assert!(!w.path("terminal.log").exists());
     let args = std::fs::read_to_string(w.path("codex-home/args")).unwrap();
     let prompt = std::fs::read_to_string(w.path("codex-home/prompt")).unwrap();
@@ -535,4 +608,163 @@ mkfifo "$pipe"
     let text = std::fs::read_to_string(&config).unwrap();
     std::fs::write(&config, text.replace("[mcp_servers.lanka]", "[mcp_servers.lanka]\nenabled = false")).unwrap();
     assert!(agent()["ready"].is_null());
+}
+
+#[test]
+fn read_only_chat_can_read_and_reply_but_never_stage_or_publish_edits() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    let cv = e.canvas("Runway", None);
+    let agent = e.token("Pilot", false);
+    let token = &e.get("/api/tokens").ok(200)["tokens"][0];
+    let ask = e
+        .post(
+            &format!("/api/canvases/{cv}/comments"),
+            json!({"ask":{"tokenId":token["id"]},"text":"Check this"}),
+        )
+        .ok(201);
+    let public_id = ask["threadId"].as_str().unwrap();
+    let board = || {
+        let params = json!({
+            "name":"list_items", "arguments":{},
+            "_meta":{"io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/ui":{}}}}
+        });
+        agent.rpc(rpc("tools/call", params)).ok(200)["result"]["structuredContent"]["canChange"].clone()
+    };
+    assert_eq!(board(), true);
+    let chat = e.post("/api/agent-chats", json!({"tokenId": token["id"]})).ok(201);
+    let path = format!("/api/agent-chats/{}", chat["id"].as_str().unwrap());
+    let send = |body| e.post(&format!("{path}/messages"), body);
+    send(json!({"text":"Conflicting modes","readOnly":true,"direct":true})).ok(400);
+    let sent = send(json!({"text":"Review","canvasId":cv,"readOnly":true})).ok(201);
+    assert_eq!(sent["readOnly"], true);
+    send(json!({"text":"Switch while pending"})).ok(400);
+    let request = &parsed(&agent.tool("list_requests", json!({})).0)[0];
+    assert_eq!(request["editMode"], "read-only");
+    assert!(!agent.tool("read_canvas", json!({"canvasId":cv})).1);
+    assert!(agent.tool("add_note", json!({"canvasId":cv,"text":"Blocked"})).1);
+    assert!(agent.tool("create_canvas", json!({"title":"Blocked"})).1);
+    agent.post(&format!("/canvases/{cv}/notes"), json!({"text":"Blocked"})).ok(403);
+    let reply = json!({"requestId":public_id,"text":"Blocked","resolve":true});
+    assert!(agent.tool("reply_to_request", reply).1);
+    agent
+        .post(&format!("/requests/{public_id}/reply"), json!({"text":"Blocked","resolve":true}))
+        .ok(403);
+    assert_eq!(board(), false);
+    assert!(!agent.tool("reply_to_request", json!({"requestId":request["id"],"text":"Reviewed"})).1);
+    let messages = &e.get(&path).ok(200)["messages"];
+    assert_eq!(messages[0]["readOnly"], true);
+    assert!(messages[0].get("suggestions").is_none());
+    assert_eq!(messages[1]["text"], "Reviewed");
+    // Collecting a separate public ask releases the private turn's policy.
+    assert_eq!(parsed(&agent.tool("list_requests", json!({})).0)[0]["id"], public_id);
+    assert_eq!(board(), true);
+    agent
+        .post(&format!("/requests/{public_id}/reply"), json!({"text":"Checked","resolve":true}))
+        .ok(201);
+    send(json!({"text":"Suggest corrections"})).ok(201);
+    assert_eq!(parsed(&agent.tool("list_requests", json!({})).0)[0]["editMode"], "suggest");
+}
+
+#[cfg(unix)]
+#[test]
+fn read_only_runner_still_protects_the_canvas_after_a_bridge_reconnect() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    let cv = e.canvas("Runway", None);
+    e.post("/api/ai/clis/claude/connect", json!({})).ok(200);
+    std::fs::write(w.path("bin/claude"), "#!/bin/sh\ncat >/dev/null\nexec sleep 45\n").unwrap();
+    let agent = || e.get("/api/tokens").ok(200)["tokens"][0].clone();
+    let chat = e.post("/api/agent-chats", json!({"tokenId":agent()["id"]})).ok(201);
+    let path = format!("/api/agent-chats/{}", chat["id"].as_str().unwrap());
+    let msg = e.post(&format!("{path}/messages"), json!({"text":"Check","readOnly":true})).ok(201);
+    eventually("the read-only runner started", 10, || (agent()["running"] == true).then_some(()));
+    let add = || {
+        let headers: [(&str, &str); 4] = [
+            ("Cookie", &format!("lanka-engine={KEY}")),
+            ("Accept", "application/json, text/event-stream"),
+            ("x-lanka-as", "claude"),
+            ("x-lanka-session", &uuid::Uuid::new_v4().to_string()),
+        ];
+        let message = rpc("tools/call", json!({"name":"add_note","arguments":{"canvasId":cv,"text":"New note"}}));
+        e.raw("POST", "/mcp", &headers, Some(&message)).ok(200)["result"].clone()
+    };
+    let during_run = add();
+    e.post(&format!("{path}/cancel"), json!({"messageId":msg["id"]})).ok(204);
+    eventually("the runner stopped", 10, || (agent()["running"] != true).then_some(()));
+    assert_eq!(during_run["isError"], true, "{during_run}");
+    assert_ne!(add()["isError"], true);
+}
+
+#[cfg(unix)]
+#[test]
+fn provider_check_uses_only_status_commands_and_returns_no_account_details() {
+    let w = World::new();
+    let e = w.engine_with("ann", &[("LANKA_AUTH_SECRET", "test-secret-123456789"), ("BETTER_AUTH_SECRET", "other-secret")]);
+    e.start_as("Ann");
+    let check = |id| e.post(&format!("/api/ai/clis/{id}/check"), json!({}));
+    check("unavailable").ok(404);
+    e.post("/api/ai/clis/unknown/login", json!({})).ok(404);
+    for id in ["codex", "claude"] {
+        e.post(&format!("/api/ai/clis/{id}/login"), json!({})).ok(200);
+    }
+    let launches = std::fs::read_to_string(w.path("terminal.log")).unwrap();
+    assert!(launches.contains("claude auth login") && launches.contains("codex login"));
+    for (cli, command, status, code, auth) in [
+        (
+            "claude",
+            "auth status --json",
+            r#"{"loggedIn":true,"email":"private@example.org"}"#,
+            0,
+            "signed-in",
+        ),
+        ("codex", "login status", "Logged in using ChatGPT", 0, "signed-in"),
+        ("codex", "login status", "Not logged in", 1, "signed-out"),
+        ("claude", "auth status --json", r#"{"loggedIn":false}"#, 1, "signed-out"),
+        ("claude", "auth status", r#"{"loggedIn":true}"#, 0, "signed-in"),
+        ("codex", "login status", "Unknown command", 1, "unknown"),
+    ] {
+        let script = format!(
+            "#!/bin/sh\n[ \"$*\" = '{command}' ] && [ -z \"$LANKA_ENGINE_KEY$LANKA_AUTH_SECRET$BETTER_AUTH_SECRET\" ] || exit 3\necho '{status}'\nexit {code}\n"
+        );
+        std::fs::write(w.path(&format!("bin/{cli}")), script).unwrap();
+        assert_eq!(check(cli).ok(200), json!({"auth":auth}));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_installer_only_offers_missing_providers_and_uses_a_fixed_package() {
+    let w = World::new();
+    std::fs::write(w.path("bin/npm"), "#!/bin/sh\nexit 1\n").unwrap();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    let install = |id| e.post(&format!("/api/ai/clis/{id}/install"), json!({}));
+    install("unknown").ok(404);
+    install("codex").ok(409);
+    assert!(!w.path("terminal.log").exists());
+    std::fs::rename(w.path("bin/claude"), w.path("bin/hidden")).unwrap();
+    let providers = e.get("/api/ai/clis").ok(200);
+    let claude = &providers["clis"][0];
+    // A system-wide installation can still be found outside the test home.
+    if claude["found"] == false {
+        assert_eq!(claude["canInstall"], true);
+        install("claude").ok(200);
+        let launch = std::fs::read_to_string(w.path("terminal.log")).unwrap();
+        assert!(launch.ends_with("/bin/npm install -g @anthropic-ai/claude-code@latest\n"));
+    }
+}
+
+#[test]
+fn setup_only_accepts_supported_providers_and_expected_sign_in_codes() {
+    let w = World::new();
+    let e = w.engine("ann");
+    e.start_as("Ann");
+    assert_eq!(e.get("/api/ai/clis/setup").ok(200), json!({"setups":{}}));
+    e.post("/api/ai/clis/unknown/setup", json!({})).ok(404);
+    e.post("/api/ai/clis/claude/setup/code", json!({"code":"unused"})).ok(409);
+    e.post("/api/ai/clis/codex/setup/code", json!({"code":"unused"})).ok(409);
+    e.delete("/api/ai/clis/codex/setup").ok(409);
 }

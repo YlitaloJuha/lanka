@@ -128,7 +128,7 @@ export function ColourButton({ value, onChange, label, className = '', children 
   };
   return (
     <>
-      <button ref={button} type="button" className={`colour-button ${className}`} aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" className={`btn colour-button ${className}`} aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
         <span className="colour-chip" style={{ background: value }} aria-hidden="true" />
         {children}
       </button>

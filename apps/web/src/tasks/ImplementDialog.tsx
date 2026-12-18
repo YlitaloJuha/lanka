@@ -54,7 +54,7 @@ function ImplementDialog({ target, onClose }: { target: ImplementTarget; onClose
     );
     // Lanka says at once what's missing
     void api.claudeLocal().then(
-      (info) => live && setBlocked(!info.claude ? 'Claude Code isn’t installed on this computer.' : !info.connected ? 'Connect Claude Code first: Lanka menu → Connect Claude Code….' : undefined),
+      (info) => live && setBlocked(!info.claude ? 'Claude Code isn’t installed on this computer.' : !info.connected ? 'Choose Connect AI in the sidebar and connect Claude Code first.' : undefined),
       () => undefined,
     );
     return () => {

@@ -128,6 +128,18 @@ describe('prefs', () => {
     expect(mePrefs(doc).thinking).toEqual({ model: '', effort: '' });
   });
 
+  it('keeps Codex reasoning effort separate from Claude and drops unsupported or default values', () => {
+    const doc = new Y.Doc();
+    const base = { model: 'opus', effort: 'max', models: { codex: 'gpt-5' } };
+    const read = (codex: string) => {
+      doc.getMap('prefs').set('thinking', { ...base, efforts: { codex } });
+      return mePrefs(doc).thinking;
+    };
+    expect(read('high')).toEqual({ ...base, efforts: { codex: 'high' } });
+    expect(read('')).toEqual(base);
+    expect(read('max')).toEqual(base);
+  });
+
   it('drops an old chatTabs pref: not read, not offered', () => {
     const doc = new Y.Doc();
     doc.getMap('prefs').set('chatTabs', { open: ['C1', 'C2'], active: 'C2' });

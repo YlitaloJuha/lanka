@@ -20,6 +20,7 @@ pub const PLUGIN_NAME: &str = "lanka";
 pub const NO_CLAUDE: &str = "Claude Code isn’t installed on this computer. Install it (claude.com/claude-code), then connect again.";
 /// core `AI_MODELS`, `AGENT_EFFORTS`, `DEFAULT_THINKING`, `MODEL_ID`, `LISTEN_WORDS`. A blank model or effort is the CLI's own default.
 const EFFORTS: [&str; 6] = ["", "low", "medium", "high", "xhigh", "max"];
+const CODEX_EFFORTS: [&str; 5] = ["", "low", "medium", "high", "xhigh"];
 pub const LISTEN_WORDS: &str = "lanka listen";
 
 /// Installers' own places for Claude Code, beside the home folder's.
@@ -65,6 +66,10 @@ pub fn find_claude() -> Option<PathBuf> {
 }
 
 pub fn find_cli(stem: &str) -> Option<PathBuf> {
+    #[cfg(feature = "setup-testing")]
+    if std::env::var_os("LANKA_TEST_SETUP_DIR").is_some() {
+        return super::cli_install::find_installed(stem);
+    }
     find_cli_in(
         stem,
         std::env::var("PATH").ok().as_deref(),
@@ -72,6 +77,7 @@ pub fn find_cli(stem: &str) -> Option<PathBuf> {
         &FIXED_DIRS,
         std::env::var("APPDATA").ok().as_deref(),
     )
+    .or_else(|| super::cli_install::find_installed(stem))
 }
 
 /// A PATH on which an npm-installed `claude` (a Node script) finds Node: its own folder first (Homebrew and nvm keep `node`
@@ -170,40 +176,71 @@ pub fn open_claude_desktop(dir: &FsPath) {
     }
 }
 
+#[cfg(any(test, target_os = "macos"))]
 fn sh(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// A terminal window running `<cli> <flags> "<first>"` in `dir`.
-pub fn open_cli_terminal(cli: &FsPath, dir: &FsPath, flags: &[String], first: &str) {
-    let _ = std::fs::create_dir_all(dir);
-    // Tests: what would run, in a file, and no window
+pub(super) fn hide_secrets(command: &mut std::process::Command) {
+    for key in ["LANKA_ENGINE_KEY", "LANKA_AUTH_SECRET", "BETTER_AUTH_SECRET"] {
+        command.env_remove(key);
+    }
+}
+
+// cmd /s strips the outer quotes. Keep the executable path out of the command text.
+#[cfg(any(test, windows))]
+fn cmd_line(flags: &[String], first: &str) -> std::io::Result<String> {
+    let mut line = String::from(r#"""%LANKA_CLI_BIN%""#);
+    for arg in flags.iter().map(String::as_str).chain([first]) {
+        if arg.contains(['"', '%', '\r', '\n']) {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        }
+        line.push_str(&format!(" \"{arg}\""));
+    }
+    line.push('"');
+    Ok(line)
+}
+
+pub(super) fn open_cli_terminal(cli: &FsPath, dir: &FsPath, flags: &[String], first: &str) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
     if let Some(file) = std::env::var_os("LANKA_TEST_TERMINAL") {
         use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file) {
-            let _ = write!(f, "{}\n{}\n", dir.display(), first);
-        }
-        return;
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(file)?;
+        let args = flags.iter().map(String::as_str).chain([first]).collect::<Vec<_>>().join(" ");
+        return writeln!(f, "{}\n{} {args}", dir.display(), cli.display());
     }
-    if cfg!(target_os = "macos") {
-        let flags: String = flags.iter().map(|f| format!("{f} ")).collect();
+    #[cfg(target_os = "macos")]
+    {
+        let flags: String = flags.iter().map(|f| format!("{} ", sh(f))).collect();
         let command = format!("cd {} && {} {}{}", sh(&dir.to_string_lossy()), sh(&cli.to_string_lossy()), flags, sh(first));
         let script = format!(
             "tell application \"Terminal\"\n  activate\n  do script \"{}\"\nend tell",
             command.replace('\\', "\\\\").replace('"', "\\\"")
         );
-        let _ = std::process::Command::new("osascript").args(["-e", &script]).spawn();
-    } else if cfg!(windows) {
-        let mut parts = flags.to_vec();
-        parts.push(format!("\"{first}\""));
-        let line = format!(
-            "start \"Lanka agent\" /d \"{}\" cmd /k \"\"{}\" {}\"",
-            dir.display(),
-            cli.display(),
-            parts.join(" ")
-        );
-        let _ = std::process::Command::new("cmd.exe").args(["/d", "/c", &line]).spawn();
+        let mut launcher = std::process::Command::new("/usr/bin/osascript");
+        hide_secrets(&mut launcher);
+        if !launcher.args(["-e", &script]).output()?.status.success() {
+            return Err(std::io::Error::other("Terminal could not start the command"));
+        }
+        Ok(())
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x10;
+        let mut launcher = std::process::Command::new("cmd.exe");
+        hide_secrets(&mut launcher);
+        launcher
+            .creation_flags(CREATE_NEW_CONSOLE)
+            .current_dir(dir)
+            .env("LANKA_CLI_BIN", cli)
+            .args(["/d", "/v:off", "/s", "/k"])
+            .raw_arg(cmd_line(flags, first)?)
+            .spawn()?;
+        Ok(())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 const IMPLEMENT_KEEP: std::time::Duration = std::time::Duration::from_secs(7 * 86_400);
@@ -282,9 +319,10 @@ impl Engine {
         self.stored_thinking().as_ref().and_then(read_thinking).unwrap_or_default()
     }
 
-    /// The model Lanka's runs of Codex use (`models.<cli>`); blank is the CLI's own default.
-    pub fn agent_cli_model(&self, cli: &str) -> String {
-        self.stored_thinking().map(|v| cli_model_of(&v, cli)).unwrap_or_default()
+    pub fn codex_thinking(&self) -> (String, String) {
+        let pref = self.stored_thinking().unwrap_or_default();
+        let effort = pref["efforts"]["codex"].as_str().filter(|e| CODEX_EFFORTS.contains(e)).unwrap_or("");
+        (cli_model_of(&pref, "codex"), effort.to_string())
     }
 
     fn stored_thinking(&self) -> Option<Value> {
@@ -360,9 +398,12 @@ pub async fn info(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, 
         let elsewhere = claude_elsewhere(&e.claude_config_dir(), &e.claude_folder());
         let (model, effort) = e.agent_thinking();
         let mut thinking = json!({ "model": model, "effort": effort });
-        let codex = e.agent_cli_model("codex");
+        let (codex, reasoning) = e.codex_thinking();
         if !codex.is_empty() {
             thinking["models"] = json!({ "codex": codex });
+        }
+        if !reasoning.is_empty() {
+            thinking["efforts"] = json!({ "codex": reasoning });
         }
         let connected = elsewhere.is_none()
             && crate::native::tokens::list(&e.db.lock().expect("db"), &e.person_id())
@@ -434,8 +475,10 @@ pub async fn implement(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAd
         match e.claude_implement(s("canvasId"), s("node"), s("shape"), v["words"].as_str(), &base) {
             Ok(first) => {
                 let (m, f) = e.agent_thinking();
-                open_cli_terminal(&claude, &e.claude_agent_dir(), &thinking_flags(&m, &f), &first);
-                reply(200, &json!({ "ok": true }))
+                match open_cli_terminal(&claude, &e.claude_agent_dir(), &thinking_flags(&m, &f), &first) {
+                    Ok(()) => reply(200, &json!({ "ok": true })),
+                    Err(_) => error(409, "Couldn’t open a terminal for Claude Code."),
+                }
             }
             Err(WriteError(m, status)) => error(status, m),
         }
@@ -457,6 +500,7 @@ pub async fn thinking(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAdd
                     ("model", S::Str(0, 100)),
                     ("effort", S::OneOf(&EFFORTS)),
                     ("models", S::Obj(vec![("codex", S::Str(0, 100))], &[])),
+                    ("efforts", S::Obj(vec![("codex", S::OneOf(&CODEX_EFFORTS))], &[])),
                 ],
                 &["model", "effort"],
             ),
@@ -475,6 +519,9 @@ pub async fn thinking(State(e): Shared, ConnectInfo(peer): ConnectInfo<SocketAdd
         let mut stored = json!({ "model": t["model"], "effort": t["effort"] });
         if let Some(model) = t["models"]["codex"].as_str().filter(|m| !m.is_empty()) {
             stored["models"] = json!({ "codex": model });
+        }
+        if let Some(effort) = t["efforts"]["codex"].as_str().filter(|e| !e.is_empty()) {
+            stored["efforts"] = json!({ "codex": effort });
         }
         e.set_agent_thinking(&stored);
         reply(200, &json!({ "thinking": stored }))
@@ -538,6 +585,19 @@ pub fn routes(router: axum::Router<Arc<Engine>>) -> axum::Router<Arc<Engine>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_quotes_paths_and_fixed_arguments() {
+        assert_eq!(sh("O'Brien & Sons"), r#"'O'\''Brien & Sons'"#);
+        assert_eq!(
+            cmd_line(&["install".into(), "-g".into()], "@openai/codex").unwrap(),
+            r#"""%LANKA_CLI_BIN%" "install" "-g" "@openai/codex"""#
+        );
+        assert_eq!(cmd_line(&[], "login").unwrap(), r#"""%LANKA_CLI_BIN%" "login"""#);
+        for invalid in ["%PATH%", "arg\"extra", "line\nbreak", "line\rbreak"] {
+            assert!(cmd_line(&[], invalid).is_err());
+        }
+    }
 
     #[test]
     fn the_default_passes_nothing() {

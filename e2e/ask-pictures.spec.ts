@@ -3,8 +3,10 @@
 // canvas sees them.
 
 import { crc32, deflateSync } from 'node:zlib';
+import type { Locator } from '@playwright/test';
+import sharp from 'sharp';
 import { expect, test } from './test.ts';
-import { addNote, newCanvas, openAgents, ownAgent, stateOf } from './people.ts';
+import { addNote, newCanvas, newChat, openAgents, ownAgent, stateOf } from './people.ts';
 
 test.use({ storageState: stateOf('ann') });
 
@@ -28,8 +30,13 @@ function png(r: number, g: number, b: number): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', head), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** The browser's DataTransfer and ClipboardEvent, which the e2e types (Node only) don't know. */
-type PasteGlobals = { DataTransfer: new () => { items: { add(file: File): void } }; ClipboardEvent: new (type: string, init: object) => Event };
+async function pastePicture(message: Locator, image: Buffer) {
+  await message.evaluate((el, b64) => {
+    const data = new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, image.toString('base64'));
+}
 
 test('pictures go with a chat message, show in the chat, and reach only the agent', async ({ page, request }) => {
   await page.goto('/');
@@ -62,12 +69,7 @@ test('pictures go with a chat message, show in the chat, and reach only the agen
   await chat.getByLabel('Description of picture 1, for screen readers and the agent').fill('Red totals');
 
   // Paste one
-  await message.evaluate((el, b64) => {
-    const web = globalThis as unknown as PasteGlobals;
-    const data = new web.DataTransfer();
-    data.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' }));
-    el.dispatchEvent(new web.ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, png(50, 50, 220).toString('base64'));
+  await pastePicture(message, png(50, 50, 220));
   await expect(chips.getByRole('listitem')).toHaveCount(2);
 
   // Picture ▾ → The focus: the selected note, drawn
@@ -154,5 +156,67 @@ test('pictures go with a chat message, show in the chat, and reach only the agen
   await expect(chat.getByRole('alert')).toContainText('At most 4 pictures per message');
   await expect(chips.getByRole('listitem')).toHaveCount(4);
   // The next browser has its own read markers. Leave no new answers in its inbox.
+  expect((await page.request.post(`/api/agent-chats/${requests[0]!.id}/archive`)).status()).toBe(204);
+});
+
+test('mark up a pasted picture, cancel, then retry saving and send the annotated image in place', async ({ page, request }) => {
+  await page.goto('/');
+  const { auth } = await ownAgent(page, 'Markup agent');
+  await newCanvas(page, 'E2E Picture markup');
+  await openAgents(page);
+  await newChat(page).click();
+  const message = page.getByLabel('Message to Markup agent');
+  await message.fill('What happens here?');
+  await pastePicture(message, await sharp(png(240, 240, 240)).resize(640, 400).png().toBuffer());
+  await pastePicture(message, png(50, 50, 220));
+  const chips = page.getByRole('list', { name: 'Pictures to send' });
+  await expect(chips.getByText('640 × 400')).toBeVisible();
+  await expect(chips.getByText('64 × 40', { exact: true })).toBeVisible();
+  const description = chips.getByLabel(/Description of picture 1/);
+  await description.fill('Checkout');
+  const original = await chips.locator('img').first().getAttribute('src');
+  const edit = chips.getByRole('button', { name: 'Mark up picture 1' });
+  const editor = page.getByRole('dialog', { name: 'Mark up picture' });
+  const button = (name: string) => editor.getByRole('button', { name, exact: true });
+  const draw = async (tool: string) => {
+    await edit.click();
+    await button(tool).click();
+    const canvas = editor.locator('canvas');
+    await canvas.hover();
+    const { x, y, width, height } = (await canvas.boundingBox())!;
+    await page.mouse.move(x + width * 0.2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.8, y + height / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(button('Undo')).toBeEnabled();
+  };
+  await draw('Pen');
+  await button('Undo').click();
+  await expect(button('Undo')).toBeDisabled();
+  await button('Redo').click();
+  await expect(button('Undo')).toBeEnabled();
+  await button('Cancel').click();
+  await expect(chips.locator('img').first()).toHaveAttribute('src', original!);
+
+  await draw('Arrow');
+  await page.route('**/api/canvases/*/comment-files', (route) => route.fulfill({ status: 413, json: { error: 'Upload refused' } }), { times: 1 });
+  await button('Done').click();
+  await expect(editor.getByRole('alert')).toContainText('Upload refused');
+  await button('Done').click();
+  await expect(editor).toBeHidden();
+  await expect(message).toHaveValue('What happens here?');
+  await expect(description).toHaveValue('Checkout');
+  await expect(chips.getByRole('listitem')).toHaveCount(2);
+  await message.press('Enter');
+  await expect(page.getByRole('button', { name: 'Open picture 1 of 2: Checkout' })).toBeVisible();
+
+  // Inspect the pixels returned to the agent, including the red arrow across the centre of the first image.
+  type Req = { id: string; chat: { pictures: { alt?: string; width: number; url: string }[] }[] };
+  const { requests } = await (await request.get('/api/v1/requests', { headers: auth })).json() as { requests: Req[] };
+  const pictures = requests[0]!.chat[0]!.pictures;
+  expect(pictures.map((p) => [p.width, p.alt ?? null])).toEqual([[640, 'Checkout'], [64, null]]);
+  const bytes = await request.get(new URL(pictures[0]!.url).pathname, { headers: auth });
+  const strip = await sharp(await bytes.body()).extract({ left: 260, top: 180, width: 120, height: 40 }).removeAlpha().raw().toBuffer();
+  expect(strip.some((r, i) => i % 3 === 0 && r > strip[i + 1]! + 70 && r > strip[i + 2]! + 70)).toBe(true);
   expect((await page.request.post(`/api/agent-chats/${requests[0]!.id}/archive`)).status()).toBe(204);
 });

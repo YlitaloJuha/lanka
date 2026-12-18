@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react';
-import { reducedMotion } from '../motion.ts';
+import { Terminal } from 'lucide-react';
+import type { AgentRunProgress } from '@lanka/core';
+import { elapsed } from './ChatTurn.tsx';
 
-const QUEUED = ['Warming up…', 'Knocking on the door…', 'One moment…'];
-const THINKING = ['Gathering the threads…', 'Connecting the dots…', 'Mulling it over…', 'Turning it around…', 'Still on it…'];
-
-/** The visible phrase changes quietly. Assistive technology hears only the actual state changes. */
-export function ReplyProgress({ picked = false }: { picked?: boolean }) {
-  const phrases = picked ? THINKING : QUEUED;
-  const [index, setIndex] = useState(0);
+/** Only the state changes are announced. A long-running tool can stay quiet for minutes. */
+export function ReplyProgress({ picked = false, since, progress }: { picked?: boolean; since?: string; progress?: AgentRunProgress }) {
+  const start = Date.parse(progress?.startedAt ?? since ?? '');
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    setIndex(0);
-    if (reducedMotion()) return;
-    const timers = phrases.slice(1).map((_, i) => setTimeout(() => setIndex(i + 1), 5000 * (i + 1)));
-    return () => timers.forEach(clearTimeout);
-  }, [phrases]);
+    if (!Number.isFinite(start)) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [start]);
   return (
     <>
-      <span className="chat-ring" aria-hidden />
-      <span className="reply-phrase" aria-hidden>{phrases[index] ?? phrases[0]}</span>
-      <span className="sr-only">{picked ? 'Preparing a reply' : 'Message queued'}</span>
+      {progress?.activity ? <Terminal size={15} aria-hidden /> : <span className="chat-ring" aria-hidden />}
+      <span className="reply-phrase">{progress?.activity ?? (picked || progress ? 'Working' : 'Waiting for agent')}</span>
+      {Number.isFinite(start) && <span className="reply-elapsed" aria-hidden>{elapsed(now - start)}</span>}
+      {!!progress?.steps.length && (
+        <details className="reply-steps">
+          <summary>{progress.steps.length} {progress.steps.length === 1 ? 'step' : 'steps'}</summary>
+          <ol className="chat-steps-list" aria-label="Activity">
+            {progress.steps.map((step, index) => <li key={index}>{step.tool}{step.failed && ' · Failed'}</li>)}
+          </ol>
+        </details>
+      )}
     </>
   );
 }

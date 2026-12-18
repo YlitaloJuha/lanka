@@ -74,7 +74,7 @@ pub async fn open(State(e): Shared, req: Request) -> Response<Body> {
             .into_iter()
             .find(|t| t["id"] == json!(want));
         let Some(token) = token else {
-            return error(400, "Pick one of your agents (Lanka menu → API tokens…)");
+            return error(400, "Pick one of your agents (Settings → Advanced → API tokens)");
         };
         let id = e.chat_open(
             token["id"].as_str().unwrap_or(""),
@@ -186,6 +186,10 @@ pub async fn approve(State(e): Shared, Path((id, aid)): Path<(String, String)>, 
         let Some(a) = e.chat_approval(&aid).filter(|a| a.chat_id == id) else {
             return error(404, "No such approval");
         };
+        if a.approval.expired_at(super::now_ms()) {
+            e.chat_settle(&aid, "expired");
+            return error(409, "The approval timed out");
+        }
         if !e.chat_settle(&a.approval.id, if b["allow"] == json!(true) { "allowed" } else { "denied" }) {
             return error(409, "Already answered, or the time ran out");
         }
@@ -227,6 +231,7 @@ fn message_schema() -> S {
                 S::Arr(4, Box::new(S::Obj(vec![("id", id_schema()), ("alt", S::Str(0, 200))], &["id"]))),
             ),
             ("direct", S::Bool),
+            ("readOnly", S::Bool),
             ("webSearch", S::Bool),
         ],
         &["text"],
@@ -294,6 +299,7 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
         area: if canvas.is_some() { focus } else { None },
         attachments: sent,
         direct: b["direct"] == json!(true),
+        read_only: b["readOnly"] == true,
         web_search: b["webSearch"] == json!(true),
         ..Default::default()
     };
@@ -303,7 +309,7 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
     };
     let mid = row["id"].as_str().unwrap_or("").to_string();
     let titles = e.canvas_titles();
-    let files = e.chat_files_for(std::slice::from_ref(&mid));
+    let files = e.chat_files_for(std::slice::from_ref(&row));
     reply(201, &to_message(&row, &|c| titles.get(c).cloned(), files.get(&mid)))
 }
 

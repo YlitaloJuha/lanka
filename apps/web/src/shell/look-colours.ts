@@ -169,13 +169,6 @@ export function glowLayers(glow: LookGlow, side: 0 | 1): string {
     .join(', ');
 }
 
-/** Grain as a background layer: noise from feTurbulence, as strong as `grain` (1 to 100) says. Lanka's own is in shell.css. */
-export function grainLayer(grain: number): string {
-  const alpha = (grain / 100) * 0.35;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 ${alpha.toFixed(3)} 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>`;
-  return `url("data:image/svg+xml,${svg.replace(/</g, '%3C').replace(/>/g, '%3E')}")`;
-}
-
 /** A canvas pattern's ink from its strength (0 to 100, 50 is Lanka's own): fainter below, mixed toward the text colour above. */
 export function patternInk(strength: number, base: string): string {
   if (strength <= PATTERN_STRENGTH.default) return `color-mix(in srgb, ${base} ${strength * 2}%, transparent)`;
@@ -324,7 +317,7 @@ export const CANVAS_PATTERNS = [
 export type CanvasPattern = (typeof CANVAS_PATTERNS)[number]['id'];
 
 /** Every token a look can set: what taking one off has to clear. */
-export const LOOK_TOKENS = ['--canvas-grain', '--frame-glows', '--frame-grain', '--look-opacity', ...Object.keys(accentTokens('#000000')), ...new Set(SURFACES.flatMap((s) => Object.keys(s.tone)))];
+export const LOOK_TOKENS = ['--frame-glows', '--look-opacity', ...Object.keys(accentTokens('#000000')), ...new Set(SURFACES.flatMap((s) => Object.keys(s.tone)))];
 
 /** The tone of the surfaces chosen for everything; nothing for Lanka's own. */
 export const surfaceTone = (look: Pick<LookChoices, 'surfaces' | 'tint'>): Tokens | undefined => (look.tint ? toneFrom(look.tint) : SURFACES.find((s) => s.id === look.surfaces)?.tone);
@@ -350,6 +343,17 @@ export const PART_DERIVED: Record<string, string> = {
   '--glass-depth': 'color-mix(in srgb, var(--fg) 7%, transparent)',
   '--ring': '0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent)',
   '--focus': 'var(--accent)',
+  '--button-muted': 'var(--muted)',
+  '--button-outline-hover': 'light-dark(color-mix(in srgb, var(--fg) 3%, var(--elevated)), var(--button-pressed))',
+  '--button-surface': 'light-dark(var(--elevated), rgb(255 255 255 / 0.04))',
+  '--button-hover': 'color-mix(in srgb, var(--fg) 5%, transparent)',
+  '--button-pressed': 'color-mix(in srgb, var(--fg) 9%, transparent)',
+  '--button-primary-hover': 'color-mix(in srgb, var(--accent-fill) 91%, var(--panel))',
+  '--button-primary-shadow': 'inset 0 1px rgb(255 255 255 / 0.16), 0 1px 2px color-mix(in srgb, var(--accent-fill) 24%, transparent)',
+  '--button-danger-hover': 'color-mix(in srgb, var(--button-danger-fill) 92%, var(--panel))',
+  '--button-danger-shadow': 'inset 0 1px rgb(255 255 255 / 0.16), 0 1px 2px color-mix(in srgb, var(--button-danger-fill) 24%, transparent)',
+  '--button-track': 'color-mix(in srgb, var(--fg) 7%, transparent)',
+  '--button-selected': 'light-dark(var(--panel), var(--active))',
   '--row-selected': 'color-mix(in srgb, var(--accent) 14%, transparent)',
   '--row-selected-quiet': 'var(--active)',
   '--tab-underline': '2px solid var(--accent)',
