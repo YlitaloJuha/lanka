@@ -1611,6 +1611,10 @@
   justify-content: space-between;
 }
 
+.cm-tools .segmented button {
+  flex: 1 1 auto;
+}
+
 .cm-panel .link {
   padding: 0;
   border: none;
