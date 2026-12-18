@@ -46,7 +46,9 @@ It stays small on purpose: one app per person, one host per team, plain files on
   </picture>
 </p>
 
-## The plan is the spec
+## A Markdown Kanban board for your spec
+
+In the frost alert example, **Push alert** is a step in a flowchart. Set it to **In progress** and it appears on the project's Kanban board. Open the card to see the spec and the linked pull request. Drag it to **Done** and the shape on the canvas updates too.
 
 <p align="center">
   <picture>
@@ -58,11 +60,26 @@ It stays small on purpose: one app per person, one host per team, plain files on
 - **Any note or shape is an item.** Press **S** for a state, start and due dates, priority, an estimate, labels, a parent and blockers, and in a team's project an owner. A flowchart's boxes show where the work is.
 - **Overview, milestones up front.** A project's Overview leads with its milestones, their progress and days left, then every item from every canvas as a table, a **Kanban** board or a timeline.
 - **My tasks** gathers what is yours across projects.
-- **[Import issues from Jira or Linear](docs/MANUAL.md#importing-from-another-tracker)** with a CSV export, or bring in GitHub issues from your linked repository. Preview how statuses and assignees map to your project before you import.
+- **Import issues** from a Jira or Linear CSV export, another spreadsheet saved as CSV, or a linked GitHub repository.
 
 <p align="center">
   <img alt="A project's Overview: milestones with progress and days left, then its items on a Kanban board" src="docs/images/overview.png" width="100%">
 </p>
+
+### Moving from Jira to Lanka
+
+Lanka is free under the MIT licence. [Build the desktop app](docs/INSTALL.md#building-the-app) to work offline on your own computer. To share projects, your team [runs one small server](docs/INSTALL.md#a-team-host).
+
+Export a few Jira issues as CSV with all fields, then choose **Overview → Import issues** in Lanka. Preview the changes before you import.
+
+| Jira data | What happens in Lanka |
+|---|---|
+| Issues and epics | Issues become Markdown notes. Each epic gets a frame around its items. |
+| Statuses and assignees | Map statuses in the preview. In a shared project, match assignees to teammates. |
+| Sprints and story points | The importer skips both. You can use Jira fix versions as milestones. |
+| Later changes | Import a fresh CSV to update matching issues. If you also changed a field in Lanka, your edit stays. |
+
+[See all supported fields and import limits](docs/MANUAL.md#importing-from-another-tracker)
 
 ## Git beside it
 

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Lanka | Free Jira alternative you can self-host</title>
-  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Import Jira issues, link tasks to pull requests and build Lanka from source for Mac or Windows.">
+  <title>Lanka | Free Jira alternative with a Markdown Kanban board</title>
+  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Turn Markdown notes into Kanban cards, import Jira issues from CSV and self-host Lanka for your team.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f8">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080c14">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="../docs/brand/mark-512.png">
   <link rel="stylesheet" href="site.css">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Lanka | Free Jira alternative you can self-host">
+  <meta property="og:title" content="Lanka | Free Jira alternative with a Markdown Kanban board">
   <meta property="og:description" content="Write Markdown specs together, track tasks on a Kanban board and link them to pull requests. Open source for Mac and Windows.">
   <meta property="og:url" content="https://ylitalojuha.github.io/lanka/">
   <meta property="og:image" content="https://ylitalojuha.github.io/lanka/social-preview.png">
@@ -117,10 +117,10 @@
 
       <article class="feature" id="plan" aria-labelledby="plan-title">
         <div class="words">
-          <h3 id="plan-title">The plan is the spec</h3>
-          <p>Give any note or shape an owner, dates and a state. Track it on a Kanban board alongside issues you import from Jira, Linear or GitHub.</p>
+          <h3 id="plan-title">A Markdown Kanban board for your spec</h3>
+          <p>Set a note or flowchart step to <strong>In progress</strong>. It appears on the board, like the <strong>Push alert</strong> card here. Drag the card to <strong>Done</strong> and the diagram updates too.</p>
           <ul class="tags" aria-label="Also">
-            <li>Milestones</li><li>Kanban</li><li>Timeline</li><li>My tasks</li><li>Import issues</li>
+            <li>Milestones</li><li>Timeline</li><li>My tasks</li><li><a href="#jira">Import Jira issues</a></li>
           </ul>
           <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#plans-states-owners-and-dates">Plans in the manual<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </div>
@@ -217,6 +217,12 @@ LANKA_HOST_URL=https://lanka.example.com \
           <p>Choose light or dark mode and an accent for the frosted frame. Navigate with the keyboard, zoom the canvas or read one note at a time.</p>
         </li>
       </ul>
+    </section>
+
+    <section id="jira" class="why wrap" aria-labelledby="jira-title">
+      <h2 id="jira-title" class="center">Moving from Jira to Lanka</h2>
+      <p class="statement">Start with one epic. Export it and its issues from Jira as a CSV, then choose <strong>Overview → Import issues</strong> in Lanka.</p>
+      <p>Preview statuses and assignees before you import. Your epic becomes a frame around its Markdown notes. You can turn fix versions into milestones. Sprints and story points stay in Jira. When you import a newer CSV, Lanka keeps fields you edited locally. <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#importing-from-another-tracker">See which fields transfer</a>.</p>
     </section>
 
     <section id="docs" class="docs wrap" aria-labelledby="docs-title">
