@@ -443,8 +443,7 @@ function Workspace({ me }: { me: AppUser }) {
   return (
     <ShellProvider ctx={ctx}>
       <RepoContext.Provider value={repoContext}>
-        <Shell nav={nav} overlays={overlays}>
-          <SyncConflicts />
+        <Shell nav={nav} banner={<SyncConflicts />} overlays={overlays}>
           {joinPage ? (
             <JoinPage />
           ) : tasksPage ? (

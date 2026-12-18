@@ -1,5 +1,5 @@
 import { expect, test } from './test.ts';
-import { stateOf } from './people.ts';
+import { openAgents, stateOf } from './people.ts';
 import { audit, settle } from './web-kit.ts';
 import type { SyncConflict } from '../packages/core/src/api.ts';
 
@@ -36,6 +36,11 @@ test('conflicts on another canvas survive closing the dialog, require all decisi
   const draft = dialog.getByRole('textbox', { name: 'Merged text' });
   await draft.fill('Saturday or Sunday');
   await dialog.getByRole('button', { name: 'Review later' }).click();
+  await page.getByRole('group', { name: 'Sidebar actions' }).getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
   await review.click();
   await expect(draft).toHaveValue('Saturday or Sunday');
   await expect(apply).toBeDisabled();
@@ -55,6 +60,15 @@ test('conflicts on another canvas survive closing the dialog, require all decisi
     { id: 'one', revision: 'r1', choices: [{ id: 'text', choice: 'manual', text: 'Saturday or Sunday' }, { id: 'gone', choice: 'theirs' }] },
     { id: 'one', revision: 'r2', choices: [{ id: 'text', choice: 'theirs' }, { id: 'gone', choice: 'mine' }] },
   ]);
+});
+
+test('the Assistant leaves the conflict review button reachable in a short window', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.route('**/api/sync/conflicts', (route) => route.fulfill({ json: { conflicts: [overlap] } }));
+  await page.goto('/tasks');
+  await openAgents(page);
+  await page.getByRole('button', { name: 'Review conflicts' }).click({ timeout: 5000 });
+  await expect(page.getByRole('dialog', { name: 'Review sync conflicts' })).toBeVisible();
 });
 
 test('a viewer can compare versions, defer or explicitly discard the local edits without sharing', async ({ page }) => {

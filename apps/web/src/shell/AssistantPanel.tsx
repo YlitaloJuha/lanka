@@ -15,9 +15,11 @@ export function AssistantPanel() {
   useLayoutEffect(() => {
     const el = panel.current!;
     const parent = el.parentElement!;
-    const measure = () => setRoom({ width: parent.clientWidth, height: parent.clientHeight });
+    // The page shrinks when a sync review banner appears above it.
+    const page = parent.querySelector<HTMLElement>('.shell-page') ?? parent;
+    const measure = () => setRoom({ width: page.clientWidth, height: page.clientHeight });
     const observer = new ResizeObserver(measure);
-    observer.observe(parent);
+    observer.observe(page);
     measure();
     // The title lives in a React portal, so listen on the actual DOM parent.
     const handle = (event: MouseEvent) => event.target instanceof Element && !event.target.closest('button, input, a, textarea') && event.target.closest('.conv-head, .msg-top');
@@ -31,7 +33,7 @@ export function AssistantPanel() {
       const scale = parent.getBoundingClientRect().width / parent.offsetWidth;
       const move = (e: PointerEvent) => setPosition({
         left: fit(left + (e.clientX - event.clientX) / scale, parent.clientWidth - el.offsetWidth),
-        bottom: fit(bottom - (e.clientY - event.clientY) / scale, parent.clientHeight - el.offsetHeight - 44),
+        bottom: fit(bottom - (e.clientY - event.clientY) / scale, page.clientHeight - el.offsetHeight),
       });
       grip.setPointerCapture(event.pointerId);
       grip.addEventListener('pointermove', move);
@@ -52,11 +54,11 @@ export function AssistantPanel() {
     previous.current = compact;
   }, [compact]);
   const maxWidth = Math.min(SIZES.assistantWidth.max, room.width - 2 * inset);
-  const maxHeight = Math.min(SIZES.assistant.max, room.height - 44 - 2 * inset);
+  const maxHeight = Math.min(SIZES.assistant.max, room.height - 2 * inset);
   const width = Math.max(0, Math.min(shell.frame.size.assistantWidth, maxWidth));
   const height = Math.max(0, Math.min(shell.frame.size.assistant, maxHeight));
   const left = fit(position?.left ?? (room.width - width) / 2, room.width - width);
-  const bottom = fit(position?.bottom ?? 18, room.height - height - 44);
+  const bottom = fit(position?.bottom ?? 18, room.height - height);
   return (
     <aside ref={panel} className={compact ? 'assistant is-compact' : 'assistant'} data-panel="assistant" aria-label="Assistant" tabIndex={-1} style={compact ? undefined : { width, height, left, bottom }}>
       {!compact && <ResizeHandle edge="top" width={height} {...SIZES.assistant} max={maxHeight} onWidth={(v) => shell.setSize('assistant', v)} />}
