@@ -7,7 +7,7 @@
 | Use | Copy |
 |---|---|
 | Tagline | Plan, spec and track engineering projects on one live canvas. |
-| One line | Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use. |
+| One line | Lanka is a free, open-source Jira alternative you can self-host. Write specs together in Markdown, track the same notes on a Kanban board and link them to pull requests. |
 | Banner line | Specs, milestones and tasks on canvases your team edits together, beside your Git and your AI. On your machines. |
 | Pills | Live co-editing · Diagrams · Milestones & Kanban · Any Git host · AI assistant |
 

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Lanka: plan, spec and track engineering projects on one live canvas</title>
-  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use.">
+  <title>Lanka | Free Jira alternative with a Markdown Kanban board</title>
+  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Turn Markdown notes into Kanban cards, import Jira issues from CSV and self-host Lanka for your team.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f8">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080c14">
@@ -14,8 +14,8 @@
   <link rel="apple-touch-icon" href="../docs/brand/mark-512.png">
   <link rel="stylesheet" href="site.css">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Lanka">
-  <meta property="og:description" content="Plan, spec and track engineering projects on one live canvas.">
+  <meta property="og:title" content="Lanka | Free Jira alternative with a Markdown Kanban board">
+  <meta property="og:description" content="Write Markdown specs together, track tasks on a Kanban board and link them to pull requests. Open source for Mac and Windows.">
   <meta property="og:url" content="https://ylitalojuha.github.io/lanka/">
   <meta property="og:image" content="https://ylitalojuha.github.io/lanka/social-preview.png">
   <meta property="og:image:alt" content="Lanka: plan, spec and track engineering projects on one live canvas">
@@ -60,7 +60,7 @@
       <div class="wrap hero-words">
         <p class="pill">Desktop app for Mac and Windows</p>
         <h1 id="hero-title">Plan, spec and track engineering projects on one live canvas.</h1>
-        <p class="pitch">Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use.</p>
+        <p class="pitch">Lanka is a free, open-source Jira alternative you can self-host. Write specs together in Markdown, track the same notes on a Kanban board and link them to pull requests.</p>
         <div class="actions">
           <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
           <a class="btn large" href="https://github.com/YlitaloJuha/lanka">View on GitHub<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
@@ -117,10 +117,10 @@
 
       <article class="feature" id="plan" aria-labelledby="plan-title">
         <div class="words">
-          <h3 id="plan-title">The plan is the spec</h3>
-          <p>Any note or shape is an item with a state, dates and an owner. Milestones and a Kanban board gather them from every canvas.</p>
+          <h3 id="plan-title">A Markdown Kanban board for your spec</h3>
+          <p>Set a note or flowchart step to <strong>In progress</strong>. It appears on the board, like the <strong>Push alert</strong> card here. Drag the card to <strong>Done</strong> and the diagram updates too.</p>
           <ul class="tags" aria-label="Also">
-            <li>Milestones</li><li>Kanban</li><li>Timeline</li><li>My tasks</li><li>Import issues</li>
+            <li>Milestones</li><li>Timeline</li><li>My tasks</li><li><a href="#jira">Import Jira issues</a></li>
           </ul>
           <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#plans-states-owners-and-dates">Plans in the manual<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </div>
@@ -164,7 +164,7 @@
     <div class="pair wrap">
       <section id="teams" class="glass card" aria-labelledby="teams-title">
         <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
-        <h2 id="teams-title">A small host for your team</h2>
+        <h2 id="teams-title">Self-host Lanka for your team</h2>
         <p>Your Lanka runs on your computer, with no account and no password there. A team shares projects through <code>lanka-host</code>: one program it runs and looks after itself, behind HTTPS, with no Docker. People join with an invite link; members edit, viewers read, and it works offline.</p>
         <pre class="code" tabindex="0" role="region" aria-label="Build and start a host"><code>cargo build --release -p lanka-host
 LANKA_HOST_DATA=/srv/lanka-host \
@@ -219,6 +219,12 @@ LANKA_HOST_URL=https://lanka.example.com \
       </ul>
     </section>
 
+    <section id="jira" class="why wrap" aria-labelledby="jira-title">
+      <h2 id="jira-title" class="center">Moving from Jira to Lanka</h2>
+      <p class="statement">Start with one epic. Export it and its issues from Jira as a CSV, then choose <strong>Overview → Import issues</strong> in Lanka.</p>
+      <p>Preview statuses and assignees before you import. Your epic becomes a frame around its Markdown notes. You can turn fix versions into milestones. Sprints and story points stay in Jira. When you import a newer CSV, Lanka keeps fields you edited locally. <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/MANUAL.md#importing-from-another-tracker">See which fields transfer</a>.</p>
+    </section>
+
     <section id="docs" class="docs wrap" aria-labelledby="docs-title">
       <h2 id="docs-title" class="center">Read the docs</h2>
       <ul class="grid four">
@@ -248,7 +254,7 @@ LANKA_HOST_URL=https://lanka.example.com \
     <section class="cta wrap" aria-labelledby="cta-title">
       <div class="glass cta-card">
         <h2 id="cta-title">Get Lanka</h2>
-        <p>The desktop app for Mac and Windows, and a small host for your team. Open source under the MIT License, with no subscription of its own.</p>
+        <p>Lanka 1.0 is available as source code under the MIT License. Build the desktop app for Mac or Windows and run a small host if you want to share projects with your team.</p>
         <div class="actions">
           <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
           <a class="btn large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a team host<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
