@@ -1,21 +1,27 @@
 // Member removal and role changes on hosted projects (issue #25 Y5): Ann, the owner, changes Bea's role or removes her on
 // the host. Bea's engine follows: a viewer sees every change and edits nothing; a removed member keeps a read-only copy.
 
+import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from './test.ts';
 import { addNote, arrived, BEA, hostAs, hostedProject, newCanvas, pageAs, panelTab } from './people.ts';
 import { PORTS } from './ports.ts';
 
 /** Ann's new canvas in a new hosted project, open on both engines with one note. */
-async function together(ann: Page, bea: Page, project: string, title: string, note: string): Promise<{ projectId: string; path: string }> {
+async function together(ann: Page, bea: Page, name: string, title: string, note: string): Promise<{ projectId: string; path: string }> {
+  // Both engines keep their projects across retries and repeated runs.
+  const project = `${name} ${randomBytes(3).toString('hex')}`;
   await ann.goto('/');
   await bea.goto('/');
   const projectId = await hostedProject(ann, bea, project);
   await ann.reload();
   await newCanvas(ann, title, project);
-  await addNote(ann, note);
   const path = new URL(ann.url()).pathname;
   await arrived(bea, path.split('/').pop()!);
   await bea.goto(path);
+  // The library can list the canvas before Bea has opened its document.
+  await expect(bea.getByRole('banner').getByRole('textbox')).toHaveValue(title);
+  await expect(bea.locator('.react-flow')).toBeVisible();
+  await addNote(ann, note);
   await expect(bea.getByRole('group', { name: `Note: ${note}` })).toBeVisible();
   return { projectId, path };
 }
