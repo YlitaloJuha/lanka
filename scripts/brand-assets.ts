@@ -1,5 +1,6 @@
 // Brand assets from the brand geometry (apps/web/src/ui/brand.ts): favicons, app icons and the web manifest in
-// apps/web/public; logo files, README banners and the social preview in docs/brand. Run: node scripts/brand-assets.ts
+// apps/web/public, the desktop startup logo in apps/desktop-rs/ui, and the marketing assets in docs/brand.
+// Run: node scripts/brand-assets.ts
 
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -78,6 +79,23 @@ await writeFile(path.join(brand, 'wordmark.svg'), wordmarkSvg('#111723'));
 await writeFile(path.join(brand, 'wordmark-white.svg'), wordmarkSvg('#ffffff'));
 await writeFile(path.join(brand, 'lockup.svg'), lockupSvg('#111723'));
 await writeFile(path.join(brand, 'lockup-white.svg'), lockupSvg('#ffffff'));
+
+// Tauri's offline startup page uses the Mac title bar's 18:14 tile-to-wordmark ratio.
+const scale = 50 / w.h;
+await writeFile(path.join(root, 'apps/desktop-rs/ui/lanka.svg'), `<svg xmlns="http://www.w3.org/2000/svg" width="225" height="64" viewBox="0 0 225 64">
+  <style>
+    svg { color: #111723; }
+    rect { fill: ${BRAND_BLUE}; }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #f5f5f7; }
+      rect { fill: #2d68e6; }
+    }
+  </style>
+  <rect width="64" height="64" rx="${MARK_RADIUS}"/>
+  ${markGroup()}
+  <g transform="translate(82 ${7 - w.y * scale}) scale(${scale})">${wordmarkGroup('currentColor')}</g>
+</svg>
+`);
 
 // --- Banner: the lockup, the tagline, and a small canvas of notes joined by threads ---
 

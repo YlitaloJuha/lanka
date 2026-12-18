@@ -28,6 +28,8 @@ The mark and wordmark are Inter ExtraBold letters turned into outlines (filled p
 - Keep clear space around the mark of at least a quarter of its size.
 - Don't recolour the letters, stretch the tile, or set "lanka" in another font in place of the wordmark.
 
+The desktop startup screen loads `apps/desktop-rs/ui/lanka.svg` before the engine starts. Regenerate it with `node scripts/brand-assets.ts`. It uses the Mac title bar’s proportions and the same outlines in both themes.
+
 ## Colour
 
 | Token | Light | Dark | Use |
@@ -82,7 +84,7 @@ Every colour is a token with a light and a dark value (`light-dark()`), so dark 
 
 The README and landing page use the fictional Weather station project in `docs/images`. Keep the example consistent with **New canvas → Welcome to Lanka**. The forecast calls for frost at 05:00, the station sends its first warning at 02:00 and snooze lasts until 06:00.
 
-- `canvas-light.png` and `canvas-dark.png` show the same field test, forecast table, checklist and diagrams in the two themes.
+- `canvas-light.png` and `canvas-dark.png` show the same field test, forecast table, checklist and diagrams in the two themes. Use the Mac layout with the KA tile, wordmark and history arrows visible.
 - `overview.png` shows the milestones and the **Push alert** card linked to pull request #42.
 - `assistant.png` shows a scripted private review of the revised snooze rule and a new field test. Use fictional data and no real provider credentials.
 

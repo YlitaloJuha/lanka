@@ -8,6 +8,8 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 - **1.0.0 everywhere:** the app, the engine, the host and their packages carry 1.0.0, and the README no longer calls Lanka a pre-release. There is no 1.0 download yet: build it from source (INSTALL.md).
 
 ### Providers, usage and chat controls
+- The desktop startup screen uses the same KA tile and lowercase wordmark as the Mac title bar. The loading indicator follows your reduced motion setting. If Lanka can't open, long errors wrap above **Try again**.
+- Fixed a freeze when a canvas was moved to the trash while Lanka checked project folders for changes.
 - Replacing the desktop app while it is running keeps Settings and other pages available until you restart to use the new build.
 - The sidebar keeps **Settings**, **Usage**, **Connect AI**, **Help** and **Profile** visible at the bottom. Select your initials for Accounts, Personalize, Theme and About Lanka.
 - **Settings** and **Usage** open over your workspace. **General** brings together notifications, sidebar choices and the scroll wheel. **Appearance** shows a live preview.

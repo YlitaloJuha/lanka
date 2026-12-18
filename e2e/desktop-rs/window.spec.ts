@@ -1,12 +1,30 @@
 // What a browser gives for free, in the Tauri app's real window: downloads, drops, pages that try to leave, the guide and
 // Back, the frosted frame, and the updater's word in the menu.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ownPage, quit, startApp, type AppRun } from './app.ts';
+import { ENGINE_EXE, ROOT, ownPage, quit, startApp, type AppRun } from './app.ts';
+
+test('startup loads the bundled logo without an engine and retries into the workspace', async () => {
+  const data = mkdtempSync(path.join(os.tmpdir(), 'lanka-start-'));
+  const engine = path.join(data, path.basename(ENGINE_EXE));
+  const run = await startApp(data, { LANKA_DESKTOP_ENGINE: engine, LANKA_WEB_DIST: path.join(ROOT, 'apps/web/dist') });
+  try {
+    await run.win.waitForUrl(/[?]error=/);
+    await run.win.until((d) => d.visible(d.byRole('button', 'Try again')));
+    await run.win.until(() => !!document.querySelector<HTMLImageElement>('img[alt="Lanka"]')?.naturalWidth);
+    expect(await run.win.eval(() => document.getElementById('failed-text')?.textContent)).toContain(path.basename(engine));
+    copyFileSync(ENGINE_EXE, engine);
+    await run.win.eval((d) => d.click(d.byRole('button', 'Try again')!));
+    const page = await ownPage(run);
+    await page.firstStart();
+  } finally {
+    await quit(run);
+  }
+});
 
 test('downloads and drops work; a file never replaces the page', async () => {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'lanka-downloads-'));
