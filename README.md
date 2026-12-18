@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Plan, spec and track engineering projects on one live canvas.</b><br>
-  Lanka is a free, open-source Jira alternative you can self-host. Write specs together in Markdown, track the same notes on a Kanban board and link them to pull requests.
+  Lanka is a free, open-source Jira alternative you can self-host. Turn Markdown notes and diagram steps into Kanban cards, link pull requests and review changes with Claude Code or Codex CLI.
 </p>
 
 <p align="center">
@@ -21,28 +21,30 @@
 
 ## Why Lanka
 
-Specs hide in branches, tasks drift in a tracker, and the diagram in the drawing tool stopped matching both a month ago. In Lanka they are one thing: the spec is a canvas of Markdown notes and diagrams, the plan is the states, owners and dates on those notes, and the whole team, people and agents, edits it live. Git and your AI sit beside it, not in another tab.
+A grower needs three hours to cover a crop before frost. If the forecast says 05:00, the station should send an alert at 02:00. What happens if the grower snoozes it?
 
-It stays small on purpose: one app per person, one host per team, plain files on disk, and no subscription of its own.
+Draw that decision in a flowchart. Put the forecast table and a field test checklist beside it. Assign the alert step to a teammate and link their pull request. The next person who opens the spec can see the rule, the test and the code that implements it.
+
+To try the field test, choose **New canvas → Welcome to Lanka**. You can work on your own without a Lanka account, or invite teammates to a project on your own host.
 
 ## Live specs
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-live-dark.jpg">
-    <img alt="Write the spec together, live: a spec note with a line a teammate just typed and her pointer beside it, the header saying who changed it, and her comment quoting the words it means" src="docs/images/feature-live.jpg" width="100%">
+    <img alt="A teammate edits the frost alert checklist and comments on a specific line." src="docs/images/feature-live.jpg" width="100%">
   </picture>
 </p>
 
 - **Markdown notes on a canvas.** Tick a checklist and the progress bar follows. Copy a hex colour from its swatch or turn the first picture into a cover. Group notes, tables, equations and code in frames. Each note is a Markdown file you can open in any editor.
 - **Diagrams from text.** Flowcharts and sequence diagrams in Mermaid's syntax, drawn by Lanka itself, with icons and pictures in their shapes. Click a shape to edit it; the text stays the source.
-- **Together, live.** Everyone sees each keystroke and pointer. Comments quote the words they mean and carry pictures and PDFs; **What changed** shows what moved since you last looked, and **History** keeps every version.
+- **Edit together.** Work on different notes at the same time and see teammates’ pointers. A note shows who is editing it. Quote the exact line in a comment, attach a screenshot or PDF, then check **What changed** when you return.
 - **Templates are worked examples.** A feature spec, design doc, decision record, release plan and incident review, each filled in as a real case, so you see how a good one reads before you overwrite it.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-diagrams-dark.jpg">
-    <img alt="Diagrams you write as text: a flowchart's Mermaid text, the same flowchart drawn with icons, owners and states, and a sequence diagram" src="docs/images/feature-diagrams.jpg" width="100%">
+    <img alt="The frost alert flowchart with owners and task states beside a snooze sequence and its Mermaid source." src="docs/images/feature-diagrams.jpg" width="100%">
   </picture>
 </p>
 
@@ -53,7 +55,7 @@ In the frost alert example, **Push alert** is a step in a flowchart. Set it to *
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-plan-dark.jpg">
-    <img alt="The spec is the plan: milestones with progress and days left, a Kanban board of items from every canvas, and a note's state, assignee and dates" src="docs/images/feature-plan.jpg" width="100%">
+    <img alt="Weather station milestones, the Kanban board and a note with its assignee, status and dates." src="docs/images/feature-plan.jpg" width="100%">
   </picture>
 </p>
 
@@ -63,7 +65,7 @@ In the frost alert example, **Push alert** is a step in a flowchart. Set it to *
 - **Import issues** from a Jira or Linear CSV export, another spreadsheet saved as CSV, or a linked GitHub repository.
 
 <p align="center">
-  <img alt="A project's Overview: milestones with progress and days left, then its items on a Kanban board" src="docs/images/overview.png" width="100%">
+  <img alt="Weather station milestones and a Kanban board with the Push alert step in progress and linked to pull request #42." src="docs/images/overview.png" width="100%">
 </p>
 
 ### Moving from Jira to Lanka
@@ -86,7 +88,7 @@ Export a few Jira issues as CSV with all fields, then choose **Overview → Impo
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-git-dark.jpg">
-    <img alt="Git beside the spec: a repository's pull requests with their CI, and a Kanban card whose item links its pull request" src="docs/images/feature-git.jpg" width="100%">
+    <img alt="Pull requests and CI results beside the tasks they implement, including the Push alert card." src="docs/images/feature-git.jpg" width="100%">
   </picture>
 </p>
 
@@ -94,37 +96,46 @@ Export a few Jira issues as CSV with all fields, then choose **Overview → Impo
 - **The Git board** shows commits, pull or merge requests with their CI, releases and branches; chips on notes link the work to the spec.
 - **From item to branch.** Open an issue or a branch from an item; a milestone with a tag closes as shipped when that release is published.
 
-## Check the spec with Codex or Claude
+## Review the spec with Claude Code or Codex CLI
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-ai-dark.jpg">
-    <img alt="Codex CLI draws the snooze decision in a floating conversation alongside the field test notes and chat history." src="docs/images/feature-ai.jpg" width="100%">
+    <img alt="Codex CLI diagrams when to send the alert or wait until 06:00. Claude Code is working on quiet hours in another chat." src="docs/images/feature-ai.jpg" width="100%">
   </picture>
 </p>
 
-- **Ask for a diagram in chat.** In this field test, growers can snooze frost alerts until 06:00. Codex draws the decision in the reply so you can check it against the plan before changing the canvas.
-- **Choose who answers.** Link Codex CLI or Claude Code in [Connect AI](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli). Use your existing subscription and open the Assistant with ⌘J. Switch conversations in the list on the left. Drag the title or resize the chat to keep the notes you need in view.
-- **Review changes before sharing.** Private chat starts in [Suggest edits](docs/MANUAL.md#review-suggestions-in-chat). Ask for a shorter warning and a new field test. Edit the wording, select the notes you want and apply them together. **Shift+Tab** switches to **Direct edit** for one message.
-- **Work from your terminal or an MCP app.** Lanka’s tools return text in the terminal. In [hosts that render MCP Apps](docs/CLAUDE-CODE.md#mcp-app-views), explore a canvas, move a card on the board or check progress on a milestone timeline. Compare an agent’s edits to text, diagrams and tasks in the chat or in [Review changes](docs/MANUAL.md#what-changed). Claude Code also gets a plugin that keeps the spec current as you code.
+Open **Connect AI** at the bottom of the sidebar. On macOS and Windows, choose **Set up** for one provider or **Set up all** for both. Lanka checks for existing tools, installs missing CLIs and guides you through browser sign-in. [Connect an existing installation](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli) if you already use one.
+
+Open **Assistant** on the sample canvas and ask a question like this.
+
+> Draw the snooze decision. If the grower snoozes the first alert, what happens at 06:00? Propose a field test for that case.
+
+- **Show the exact problem.** Paste a screenshot, open its preview and draw an arrow or add a label. Choose a model and reasoning effort before sending.
+- **Decide what can change.** Use **Read only** for a question. The default **Suggest edits** gives you a [private preview](docs/MANUAL.md#review-suggestions-in-chat) where you can edit the wording and apply selected notes. **Direct edit** applies to one message. When a tool asks for permission, approve it once or decline it in chat.
+- **Follow other chats.** Collapse the session list for more room. Hover over the sessions button or focus it with Tab to see what’s running, how long it’s taken and which chat needs your input.
+- **Check usage.** [Usage](docs/GUIDE.md#assistant-usage) shows tokens, estimated costs and remaining allowances when your provider reports them for runs on this computer.
 
 <p align="center">
-  <img alt="Private preview of a revised snooze rule and a proposed field test. Checkboxes select the changes to share." src="docs/images/assistant.png" width="100%">
+  <img alt="A private preview with the revised 06:00 snooze rule and a new field test both selected for sharing." src="docs/images/assistant.png" width="100%">
 </p>
 
-## Teams
+You can also work from a terminal or [an MCP app](docs/CLAUDE-CODE.md#mcp-app-views). Claude Code’s Lanka plugin can bring a repository’s docs onto a canvas and keep the spec up to date as you code.
 
-- **One app per person.** Your Lanka runs on your computer, with no account and no password there.
-- **A small host per team.** A team shares projects through `lanka-host`, one program it runs and manages itself behind HTTPS (no Docker). People join with an invite link and its password; their accounts are tied to their devices. Members edit, viewers read.
-- **Works offline.** Edit on the train; changes meet when you reconnect.
+## Work offline with your team
+
+A team runs one [Lanka host](docs/INSTALL.md#a-team-host) behind HTTPS. Invite people as editors or viewers. Editors can work on different notes together, and the host coordinates who can edit each note.
+
+Imagine you change the field test to Saturday while offline. A teammate moves it to Sunday. When you reconnect, **Review conflicts** shows both versions. Keep either one, merge the text yourself or defer the decision. Your team still sees Sunday until you share a change.
+
+If you return with view-only access, you can copy your edits or keep them on your computer. Getting edit access back leaves them private until you choose to share them. [See how reconnecting works](docs/GUIDE.md#working-offline).
 
 ## Yours
 
 - **Plain files.** Every canvas is a folder of Markdown and JSON on your disk, readable by people, scripts and agents.
-- **Your machines.** Your data stays on your computer and your team's host, with no cloud service in between.
+- **Your machines.** Projects live on your computer and the host your team runs. AI is optional. When you use it, your chosen provider processes the context you share.
 - **Open, all the way down.** MIT licensed, built only on openly licensed code, fonts and images.
-- **Try it on a field test.** Choose **Welcome to Lanka** in New canvas for an editable example with a cover, palette, checklist and an Assistant prompt.
-- **Made for long days.** Choose light or dark mode and an accent for the frosted frame. Navigate with the keyboard, zoom the canvas or read one note at a time.
+- **Made for long days.** Choose a theme and accent in **Settings → Appearance**. Window opacity also applies to the canvas background on supported desktops. Navigate with the keyboard, zoom the canvas or read one note at a time.
 
 ## Get Lanka
 

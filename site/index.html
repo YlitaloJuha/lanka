@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="site.css">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Lanka | Free Jira alternative with a Markdown Kanban board">
-  <meta property="og:description" content="Write Markdown specs together, track tasks on a Kanban board and link them to pull requests. Open source for Mac and Windows.">
+  <meta property="og:description" content="Turn a flowchart step into a Kanban card, review the spec with Claude Code or Codex CLI and reconcile offline edits with your team.">
   <meta property="og:url" content="https://ylitalojuha.github.io/lanka/">
   <meta property="og:image" content="https://ylitalojuha.github.io/lanka/social-preview.png">
   <meta property="og:image:alt" content="Lanka: plan, spec and track engineering projects on one live canvas">
@@ -60,7 +60,7 @@
       <div class="wrap hero-words">
         <p class="pill">Desktop app for Mac and Windows</p>
         <h1 id="hero-title">Plan, spec and track engineering projects on one live canvas.</h1>
-        <p class="pitch">Lanka is a free, open-source Jira alternative you can self-host. Write specs together in Markdown, track the same notes on a Kanban board and link them to pull requests.</p>
+        <p class="pitch">Lanka is a free, open-source Jira alternative you can self-host. Turn Markdown notes and diagram steps into Kanban cards, link pull requests and review changes with Claude Code or Codex CLI.</p>
         <div class="actions">
           <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
           <a class="btn large" href="https://github.com/YlitaloJuha/lanka">View on GitHub<svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
@@ -77,9 +77,9 @@
     </section>
 
     <section class="why wrap" aria-labelledby="why-title">
-      <h2 id="why-title" class="eyebrow">Why do I need Lanka?</h2>
-      <p class="statement">Specs hide in branches, tasks drift in a tracker, and the diagram in the drawing tool stopped matching both a month ago. In Lanka they are one thing, and the whole team, people and agents, edits it live.</p>
-      <p>Write the spec in Markdown, then add owners, dates and status to those same notes. Review the work with Git and your AI on the canvas. It stays small on purpose: one app per person, one host per team, plain files on disk, and no subscription of its own.</p>
+      <h2 id="why-title" class="eyebrow">From field test to pull request</h2>
+      <p class="statement">Frost is due at 05:00. Growers need three hours to cover their crops. What happens if someone snoozes the warning?</p>
+      <p>Draw the alert flow, assign a step to a teammate and link the pull request that implements it. Move the card to Done and the diagram updates too. Try the field test in <strong>New canvas → Welcome to Lanka</strong>.</p>
     </section>
 
     <section id="features" class="features wrap" aria-labelledby="features-title">
@@ -88,7 +88,7 @@
       <article class="feature" id="live" aria-labelledby="live-title">
         <div class="words">
           <h3 id="live-title">Live specs</h3>
-          <p>Tick a checklist to see progress, copy a colour from a swatch or give a note a cover. Everyone edits the same Markdown together.</p>
+          <p>Write the field test in Markdown. See who is editing each note, quote a line in a comment and watch the progress bar move as teammates tick off checks.</p>
           <ul class="tags" aria-label="Also">
             <li>Markdown files</li><li>Comments</li><li>What changed</li><li>History</li><li>Templates</li>
           </ul>
@@ -96,7 +96,7 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-live-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-live.jpg" srcset="../docs/images/feature-live.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Write the spec together, live: a spec note with a line a teammate just typed and her pointer beside it, the header saying who changed it, and her comment quoting the words it means">
+          <img src="../docs/images/feature-live.jpg" srcset="../docs/images/feature-live.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="A teammate edits the frost alert checklist and comments on a specific line.">
         </picture>
       </article>
 
@@ -111,7 +111,7 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-diagrams-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-diagrams.jpg" srcset="../docs/images/feature-diagrams.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Diagrams you write as text: a flowchart's Mermaid text, the same flowchart drawn with icons, owners and states, and a sequence diagram">
+          <img src="../docs/images/feature-diagrams.jpg" srcset="../docs/images/feature-diagrams.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="The frost alert flowchart with owners and task states beside a snooze sequence and its Mermaid source.">
         </picture>
       </article>
 
@@ -126,14 +126,14 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-plan-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-plan.jpg" srcset="../docs/images/feature-plan.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="The spec is the plan: milestones with progress and days left, a Kanban board of items from every canvas, and a note's state, assignee and dates">
+          <img src="../docs/images/feature-plan.jpg" srcset="../docs/images/feature-plan.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Weather station milestones, the Kanban board and a note with its assignee, status and dates.">
         </picture>
       </article>
 
       <article class="feature" id="git" aria-labelledby="git-title">
         <div class="words">
-          <h3 id="git-title">Git beside it</h3>
-          <p>Link a repository on GitHub, GitLab, Gitea or Forgejo, and its pull requests, CI and releases sit next to the items they build.</p>
+          <h3 id="git-title">From the spec to the pull request</h3>
+          <p>Link a repository on GitHub, GitLab, Gitea or Forgejo. Open the alert card to find the pull request, then check whether the tests passed.</p>
           <ul class="tags" aria-label="Also">
             <li>Pull requests</li><li>CI</li><li>Releases</li><li>Branches from items</li>
           </ul>
@@ -141,22 +141,22 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-git-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-git.jpg" srcset="../docs/images/feature-git.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Git beside the spec: a repository's pull requests with their CI, and a Kanban card whose item links its pull request">
+          <img src="../docs/images/feature-git.jpg" srcset="../docs/images/feature-git.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Pull requests and CI results beside the tasks they implement, including the Push alert card.">
         </picture>
       </article>
 
       <article class="feature" id="ai" aria-labelledby="ai-title">
         <div class="words">
-          <h3 id="ai-title">Review changes before sharing</h3>
-          <p>Ask Codex or Claude to draw the snooze rule in chat. Then ask for a field test. Preview the new note privately and choose what goes on the team canvas.</p>
+          <h3 id="ai-title">Test the rule in chat</h3>
+          <p>Ask Claude Code or Codex CLI to draw what happens when the snooze ends at 06:00. Mark up a screenshot to show an edge case. With <strong>Suggest edits</strong>, you can revise the proposed test and choose which notes to share.</p>
           <ul class="tags" aria-label="Also">
-            <li>The Assistant</li><li>MCP tools</li><li>MCP Apps</li><li>REST API</li>
+            <li>Read only</li><li>Suggest edits</li><li>Direct edit</li>
           </ul>
           <a class="more" href="https://github.com/YlitaloJuha/lanka/blob/main/docs/GUIDE.md#chat-with-an-agent">Chat and review in the guide<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-ai-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-ai.jpg" srcset="../docs/images/feature-ai.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Codex CLI draws the snooze decision in a floating conversation alongside the field test notes and chat history.">
+          <img src="../docs/images/feature-ai.jpg" srcset="../docs/images/feature-ai.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Codex CLI diagrams when to send the alert or wait until 06:00. Claude Code is working on quiet hours in another chat.">
         </picture>
       </article>
     </section>
@@ -165,36 +165,38 @@
       <section id="teams" class="glass card" aria-labelledby="teams-title">
         <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
         <h2 id="teams-title">Self-host Lanka for your team</h2>
-        <p>Your Lanka runs on your computer, with no account and no password there. A team shares projects through <code>lanka-host</code>: one program it runs and looks after itself, behind HTTPS, with no Docker. People join with an invite link; members edit, viewers read, and it works offline.</p>
+        <p>Work on your computer without a Lanka account. To share projects, run <code>lanka-host</code> behind HTTPS and invite people as editors or viewers.</p>
+        <p>Out of signal in the field? Keep editing. If you reschedule the test for Saturday and a teammate chooses Sunday, <strong>Review conflicts</strong> shows both versions when you reconnect. Keep either one or merge the text yourself.</p>
         <pre class="code" tabindex="0" role="region" aria-label="Build and start a host"><code>cargo build --release -p lanka-host
 LANKA_HOST_DATA=/srv/lanka-host \
 LANKA_HOST_URL=https://lanka.example.com \
 ./target/release/lanka-host</code></pre>
         <p class="links">
           <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a host<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
-          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/ADMIN.md">Look after it<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/ADMIN.md">Host administration<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </p>
       </section>
 
       <section id="connect-ai" class="glass card" aria-labelledby="connect-title">
         <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-terminal"/></svg></span>
-        <h2 id="connect-title">From your terminal to the canvas</h2>
-        <p>Choose Codex CLI or Claude Code in <strong>Connect AI</strong>. Ask about a project in your terminal or chat in Lanka’s Assistant using your existing subscription.</p>
-        <p>Get text answers in the terminal. In clients that support <strong>MCP Apps</strong>, explore a canvas, move a task or check a milestone. After a live edit, compare changed lines and diagrams side by side or undo a change.</p>
-        <p>Claude Code also comes with three shortcuts for project work.</p>
+        <h2 id="connect-title">Connect Claude Code or Codex CLI</h2>
+        <p>Choose <strong>Connect AI</strong> on Mac or Windows. Set up one provider or both. Lanka checks for an existing sign-in, installs missing CLIs and guides you through browser sign-in when needed.</p>
+        <p>Pick a model and reasoning effort in chat. Hover over the sessions button to check another chat’s progress. Approve a tool request once or decline it. Open <strong>Usage</strong> to see token counts, estimated costs and any limits the provider reports.</p>
+        <p>Use the same project in your terminal or an MCP app. The Claude Code plugin adds three shortcuts.</p>
         <dl class="skills">
           <div><dt><code>/lanka:spec</code></dt><dd>keeps the task's spec current while it codes</dd></div>
           <div><dt><code>/lanka:bring</code></dt><dd>brings a repo's docs and plans into Lanka as canvases</dd></div>
           <div><dt><code>/lanka:listen</code></dt><dd>answers asks from Lanka in a session you keep open</dd></div>
         </dl>
         <p class="links">
-          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/CLAUDE-CODE.md">How it works<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/GUIDE.md#connect-ai-claude-code-and-codex-cli">Set up a provider<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/CLAUDE-CODE.md">Explore the CLI tools<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </p>
       </section>
     </div>
 
     <section class="yours wrap" aria-labelledby="yours-title">
-      <h2 id="yours-title" class="center">Yours, all the way down</h2>
+      <h2 id="yours-title" class="center">Where your work lives</h2>
       <ul class="grid four">
         <li class="glass card small">
           <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-drive"/></svg></span>
@@ -204,7 +206,7 @@ LANKA_HOST_URL=https://lanka.example.com \
         <li class="glass card small">
           <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
           <h3>Your machines</h3>
-          <p>Your data stays on your computer and your team's host, with no cloud service in between.</p>
+          <p>Store projects on your computer and your team’s host. If you use AI, your provider processes the context you share.</p>
         </li>
         <li class="glass card small">
           <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-scale"/></svg></span>
@@ -214,7 +216,7 @@ LANKA_HOST_URL=https://lanka.example.com \
         <li class="glass card small">
           <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-sun-moon"/></svg></span>
           <h3>Made for long days</h3>
-          <p>Choose light or dark mode and an accent for the frosted frame. Navigate with the keyboard, zoom the canvas or read one note at a time.</p>
+          <p>Choose a theme and accent, adjust the canvas background and read one note at a time.</p>
         </li>
       </ul>
     </section>
