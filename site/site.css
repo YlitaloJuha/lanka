@@ -1,4 +1,4 @@
-/* Lanka's landing page: the app's tokens (apps/web/src/styles.css) and fonts (fonts.css), on a grainy glow of Lanka blue with
+/* Lanka's landing page: the app's tokens (apps/web/src/styles.css) and fonts (fonts.css), on a smooth glow of Lanka blue with
    a hint of the syntax violet, with frosted glass cards like the README's feature panels. Built by scripts/site.ts. */
 
 /* ── Tokens ── */
@@ -33,7 +33,6 @@
   --glow-2: light-dark(color-mix(in srgb, #6b4fd8 10%, transparent), color-mix(in srgb, #6b4fd8 15%, transparent));
   --glow-3: light-dark(color-mix(in srgb, #1f57e0 26%, transparent), color-mix(in srgb, #2d68e6 38%, transparent));
   --glow-4: light-dark(color-mix(in srgb, #1f57e0 16%, transparent), color-mix(in srgb, #2d68e6 26%, transparent));
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
   /* Frosted glass: a sheen over a tint, a bright rim and a soft shadow */
   --glass:
@@ -84,30 +83,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* The frame's glow and grain, fixed to the window */
-body::before,
-body::after {
+/* The frame’s glow stays fixed as the page scrolls. */
+body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-}
-
-body::before {
   z-index: -2;
   background:
     radial-gradient(70vmax 50vmax at 0% 0%, var(--glow-1), transparent 72%),
     radial-gradient(60vmax 45vmax at 100% 0%, var(--glow-2), transparent 72%),
     radial-gradient(80vmax 60vmax at 12% 100%, var(--glow-3), transparent 72%),
     radial-gradient(75vmax 60vmax at 100% 88%, var(--glow-4), transparent 72%);
-}
-
-body::after {
-  z-index: -1;
-  background-image: var(--grain);
-  background-size: 300px 300px;
-  mix-blend-mode: overlay;
-  opacity: 0.42;
 }
 
 .wrap {
@@ -221,19 +208,6 @@ code {
   box-shadow: var(--glass-shine), var(--glass-shadow);
 }
 
-.glass::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background-image: var(--grain);
-  background-size: 300px 300px;
-  mix-blend-mode: overlay;
-  opacity: 0.16;
-  pointer-events: none;
-}
-
 /* ── Controls ── */
 .btn {
   display: inline-flex;
@@ -334,7 +308,7 @@ code {
   background: var(--chip);
 }
 
-/* ── Hero: big words in the middle, the product on glass over a spotlight of the glow (under the page's grain) ── */
+/* ── Hero: big words in the middle, the product on glass over a spotlight of the glow ── */
 .hero {
   position: relative;
   overflow-x: clip;
@@ -824,11 +798,6 @@ main > .pair {
 
 /* No see-through when the system asks for less transparency or more contrast */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  body::after,
-  .glass::after {
-    display: none;
-  }
-
   .glass,
   .cta-card,
   .btn:not(.primary),
