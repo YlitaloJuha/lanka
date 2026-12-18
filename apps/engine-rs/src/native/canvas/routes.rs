@@ -332,7 +332,10 @@ pub async fn generation(State(e): Shared, Path(id): Path<String>) -> Response<Bo
         if e.canvas_folder(&id).is_none() {
             return error(404, not_found(&id));
         }
-        reply(200, &json!({ "generation": e.canvas_generation(&id) }))
+        reply(
+            200,
+            &json!({ "generation": e.canvas_generation(&id), "cacheEpoch":e.cache_epoch(&format!("canvas:{id}")) }),
+        )
     })
     .await
     .unwrap_or_else(|_| error(500, "failed"))

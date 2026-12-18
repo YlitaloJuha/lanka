@@ -142,6 +142,26 @@ fn join_soon(e: &Arc<Engine>, account: &Value) {
 
 // --- Joining (`Hosting.checkJoin`, `Hosting.join`) ---
 
+#[derive(Debug, PartialEq)]
+enum InviteTarget {
+    New,
+    Here,
+    Rejoin,
+}
+
+fn invite_target(e: &Engine, id: &str, host: &str) -> Result<InviteTarget, AccountError> {
+    let folders = e.folders.lock().expect("folders");
+    let Some(p) = folders.project(id) else { return Ok(InviteTarget::New) };
+    if let Some(h) = p.get("host") {
+        if h["url"] == host && h["projectId"] == id {
+            return Ok(InviteTarget::Here);
+        }
+    } else if p.get("detached").is_some_and(|d| d["host"] == host) {
+        return Ok(InviteTarget::Rejoin);
+    }
+    Err(AccountError::new(409, "TAKEN", "A local project here has the same id"))
+}
+
 async fn join_check(State(e): Shared, req: Request) -> Response<Body> {
     let a = store!(e);
     let b = match object(req, &[("host", str_of(ADDRESS)), ("token", str_of(200))], &["host", "token"]).await {
@@ -176,7 +196,7 @@ async fn join_check(State(e): Shared, req: Request) -> Response<Body> {
                 if let Some(acc) = account {
                     v["account"] = acc;
                 }
-                let here = e.folders.lock().expect("folders").project(&id).is_some_and(|p| p.contains_key("host"));
+                let here = invite_target(&e, &id, &host)? == InviteTarget::Here;
                 v["here"] = json!(here);
                 return Ok(v);
             }
@@ -227,13 +247,20 @@ async fn join(State(e): Shared, req: Request) -> Response<Body> {
     };
     let id = project["id"].as_str().unwrap_or("").to_string();
     let pname = project["name"].as_str().unwrap_or("").to_string();
-    let local = e.folders.lock().expect("folders").project(&id).cloned();
-    if local.as_ref().is_some_and(|p| !p.contains_key("host")) {
-        return refused(AccountError::new(409, "TAKEN", "A local project here has the same id"));
-    }
-    if local.is_none() {
+    let target = match invite_target(&e, &id, &host) {
+        Ok(t) => t,
+        Err(err) => return refused(err),
+    };
+    if target != InviteTarget::Here {
         let (me, i, n, h) = (e.clone(), id.clone(), pname.clone(), host.clone());
-        match tokio::task::spawn_blocking(move || me.link_project(&i, &h, Some(&n))).await {
+        match tokio::task::spawn_blocking(move || {
+            if target == InviteTarget::Rejoin {
+                me.require_rejoin_review(&i)?;
+            }
+            me.link_project(&i, &h, Some(&n))
+        })
+        .await
+        {
             Ok(Ok(())) => {}
             Ok(Err(m)) => return Fail::new(500, m).reply(),
             Err(m) => return Fail::new(500, m.to_string()).reply(),
@@ -259,4 +286,30 @@ pub fn router() -> Router<Arc<Engine>> {
         .route("/api/join", post(join))
         .merge(super::hosting::router())
         .merge(super::backups::router())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::native::testing::open;
+
+    #[tokio::test]
+    async fn only_a_detached_copy_from_the_inviting_host_can_rejoin() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = open(dir.path());
+        let project = e.create_project("Local");
+        let host = "https://team.example";
+        assert!(invite_target(&e, &project, host).is_err());
+        assert_eq!(invite_target(&e, "fresh", host), Ok(InviteTarget::New));
+        e.set_host(&project, Some(host), None).unwrap();
+        assert_eq!(invite_target(&e, &project, host), Ok(InviteTarget::Here));
+        assert!(invite_target(&e, &project, "https://other.example").is_err());
+        e.detach(&project, host, "removed");
+        assert_eq!(invite_target(&e, &project, host), Ok(InviteTarget::Rejoin));
+        assert!(invite_target(&e, &project, "https://other.example").is_err());
+        e.set_host(&project, Some(host), None).unwrap();
+        assert!(e.project_read_only(&project));
+        e.set_host_role(&project, "editor", None);
+        assert!(!e.project_read_only(&project));
+    }
 }

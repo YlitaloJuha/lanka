@@ -15,6 +15,17 @@ const collabUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${lo
 
 /** IndexedDB name of a canvas cache; per person, so a shared computer keeps people apart. */
 const cacheName = (userId: string, canvasId: string) => `lanka:${userId}:${canvasId}`;
+const epochCache = (name: string, epoch: string | null) => epoch ? `${name}:${epoch}` : name;
+
+/** A deliberate discard replaces the local document. Never reauthenticate the superseded Y.Doc. */
+export const epochToken = (epoch: string | null) => epoch ? `epoch:${epoch}` : '';
+export function syncReplaced(payload: string): boolean {
+  try {
+    return JSON.parse(payload)?.t === 'sync-replaced';
+  } catch {
+    return false;
+  }
+}
 
 /** How long after the server ends a canvas's session to start again: a moment, so a trash or a move underway has finished. */
 const RESYNC_MS = 400;
@@ -46,11 +57,11 @@ export function rejoinOnReset(provider: HocuspocusProvider, onReset?: () => void
 }
 
 /** Asks the server which generation a canvas is on; undefined when it can't be reached. */
-async function serverGeneration(id: string): Promise<string | null | undefined> {
+async function serverGeneration(id: string): Promise<{ generation: string | null; cacheEpoch?: string | null } | undefined> {
   try {
     const res = await fetch(`/api/canvases/${encodeURIComponent(id)}/generation`, { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return res.status === 404 ? null : undefined;
-    return ((await res.json()) as { generation: string | null }).generation;
+    if (!res.ok) return res.status === 404 ? { generation: null } : undefined;
+    return await res.json();
   } catch {
     return undefined;
   }
@@ -66,27 +77,56 @@ export function useCanvasDoc(id: string, userId: string) {
   const [synced, setSynced] = useState(false);
   const [cached, setCached] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
+  const [reset, setReset] = useState(0);
 
   useEffect(() => {
     let live = true;
     let doc = new Y.Doc();
-    let local = new IndexeddbPersistence(cacheName(userId, id), doc);
+    let local: IndexeddbPersistence | undefined;
     let provider: HocuspocusProvider | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     setSynced(false);
     setCached(false);
 
-    void (async () => {
-      await local.whenSynced;
-      const mine = generationOf(doc);
-      const theirs = mine ? await serverGeneration(id) : undefined;
+    const replace = () => {
       if (!live) return;
-      if (mine && theirs !== undefined && theirs !== mine) {
+      live = false;
+      provider?.detach();
+      void local?.clearData();
+      setConn(undefined);
+      setStatus('connecting');
+      setReset((r) => r + 1);
+    };
+
+    const load = async () => {
+      const theirs = await serverGeneration(id);
+      if (!live) return;
+      if (reset && !theirs) {
+        retry = setTimeout(load, 1500);
+        return;
+      }
+      // Another tab may still hold the old database open. A replacement gets a distinct cache.
+      const name = cacheName(userId, id);
+      const key = `${name}:epoch`;
+      const last = localStorage.getItem(key);
+      const epoch = theirs ? theirs.cacheEpoch ?? null : last;
+      if (epoch !== last) {
+        indexedDB.deleteDatabase(epochCache(name, last));
+        if (epoch) localStorage.setItem(key, epoch);
+        else localStorage.removeItem(key);
+      }
+      const cache = epochCache(name, epoch);
+      local = new IndexeddbPersistence(cache, doc);
+      await local.whenSynced;
+      if (!live) return;
+      const mine = generationOf(doc);
+      if (mine && theirs && theirs.generation !== mine) {
         // Rebuilt on the server since: this copy would merge in twice
         await local.clearData();
         if (!live) return;
         doc.destroy();
         doc = new Y.Doc();
-        local = new IndexeddbPersistence(cacheName(userId, id), doc);
+        local = new IndexeddbPersistence(cache, doc);
         await local.whenSynced;
       }
       if (!live) return;
@@ -94,24 +134,30 @@ export function useCanvasDoc(id: string, userId: string) {
       provider = new HocuspocusProvider({
         url: collabUrl(),
         name: id,
+        token: epochToken(epoch),
         document: doc,
         onStatus: ({ status }) => setStatus(status as ConnectionStatus),
         onSynced: () => setSynced(true),
         onAuthenticated: ({ scope }) => setReadOnly(scope === 'readonly'),
-        // No longer allowed to see it: forget the copy too
-        onAuthenticationFailed: () => void local.clearData(),
+        onStateless: ({ payload }) => { if (syncReplaced(payload)) replace(); },
+        onAuthenticationFailed: ({ reason }) => {
+          if (reason === 'sync-replaced') replace();
+          else void local?.clearData();
+        },
       });
       rejoinOnReset(provider);
       setConn({ doc, provider });
-    })();
+    };
+    void load();
 
     return () => {
       live = false;
+      clearTimeout(retry);
       provider?.destroy();
-      void local.destroy();
+      void local?.destroy();
       doc.destroy();
     };
-  }, [id, userId]);
+  }, [id, userId, reset]);
 
   return { conn, status, synced: synced || cached, readOnly };
 }

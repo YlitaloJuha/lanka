@@ -64,7 +64,7 @@ export interface ProjectInfo {
   /** Who you are in it when it's hosted: your account on its host (local projects: the engine's person). */
   me?: { id: string; name: string };
   /** A hosted project's host (its origin) and its team there. */
-  hosted?: { host: string; team?: string };
+  hosted?: { host: string; team?: string; role?: HostMember['role'] };
   /** Its linked Git repository, for members who see the board. */
   repo?: RepoSummary;
   /** Its owners turned watching agents off. */
@@ -293,6 +293,32 @@ export interface SyncStatus {
   /** Projects this engine may not edit: a viewer's on its host, or a copy detached after removal or deletion there. */
   readOnly?: { projectId: string; host: string; why: 'viewer' | 'removed' | 'deleted' }[];
 }
+
+/** An offline edit awaiting a decision on this computer. Null means missing or deleted. */
+export interface ConflictItem {
+  id: string;
+  nodeId?: string | null;
+  label: string;
+  field: string;
+  base: string | null;
+  mine: string | null;
+  theirs: string | null;
+  editable: boolean;
+}
+
+export interface SyncConflict {
+  id: string;
+  projectId: string;
+  project: string;
+  canvasId?: string | null;
+  title: string;
+  reason: 'overlap' | 'access' | 'rejoin';
+  writable: boolean;
+  revision: string;
+  items: ConflictItem[];
+}
+
+export type ConflictChoice = { id: string } & ({ choice: 'mine' | 'theirs' } | { choice: 'manual'; text: string });
 
 export interface LoadIssue {
   folder: string;

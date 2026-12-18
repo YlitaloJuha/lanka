@@ -312,7 +312,11 @@ Click the comment button on a note to start a thread in the panel's **Comments**
 
 Your projects live on your computer, so Lanka needs no network. If the window loses Lanka's engine for a moment, the page's header says "Offline · changes sync later"; keep editing, and your edits are saved when it's back.
 
-A project on a team host works offline too. When the desktop app can't reach the host, the canvas's header says "<host> offline · changes sync later": keep working, everything is saved on your computer as usual, and when the host is back your changes and everyone else's merge, on both sides. A canvas someone else made while you were away arrives then. If the host ended your session, the header says so: sign in again in Settings → Accounts and the sync goes on. A canvas of a hosted project that this computer has never opened can't open while the host is out of reach: Lanka never rebuilds a shared canvas from files alone, since two copies built apart don't merge.
+A project on a team host works offline too. If the header says **offline · changes sync later** beside the host name, keep working on the canvases already on this computer. Your teammates will see your changes once the connection returns and any conflicts are resolved. New canvases from the team arrive then too. If the header says **Signed out**, sign in again in **Settings → Accounts**.
+
+**Review conflicts** appears across the app when a shared canvas needs a decision. For example, if you changed Monday to Tuesday and a teammate changed it to Friday, you see both versions. The team keeps seeing Friday. Choose **Keep mine**, **Keep team version** or **Merge manually** for note text. Choose a version for each conflicting task field too. **Apply choices** shares the result along with any independent edits to that canvas. **Review later** leaves those edits on this computer. Refresh the comparison if someone changes it again. Copy a draft before refreshing or closing the window.
+
+If you return as a viewer, you can copy your work, wait for edit access or explicitly discard your unshared changes. Regaining edit access leaves them private until you choose **Share my edits** and **Apply choices**. Check any remaining differences before sharing. Removal leaves a read-only copy. A new invite to the same project on the same host reconnects that copy and lets you review unshared edits. A restored canvas reopens on teammates’ computers without restarting Lanka.
 
 ## Your look
 

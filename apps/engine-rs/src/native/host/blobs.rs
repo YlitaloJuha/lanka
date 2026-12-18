@@ -188,7 +188,9 @@ impl Blobs {
                 missing += 1;
             }
         }
-        self.upload(&url, &token, project, offers).await;
+        if writable && sync.writable(project, &url) {
+            self.upload(&url, &token, project, offers).await;
+        }
         sync.status_changed();
         missing > 0
     }
@@ -320,13 +322,12 @@ impl Blobs {
         }
     }
 
-    async fn upload(&self, url: &str, token: &str, project: &str, mut offers: HashMap<String, PathBuf>) {
+    async fn upload(&self, url: &str, token: &str, project: &str, offers: HashMap<String, PathBuf>) {
         let key = |h: &str| format!("{project} {h}");
         let mut waiting: HashMap<String, PathBuf> = {
             let s = self.state.lock().expect("blobs");
-            for (h, abs) in s.unsent.get(project).cloned().unwrap_or_default() {
-                offers.entry(h).or_insert(abs);
-            }
+            // Only retry files still referenced after review. A rejected attachment
+            // may have been discarded since the previous attempt.
             offers.into_iter().filter(|(h, _)| !s.on_host.contains(&key(h))).collect()
         };
         self.set_waiting(project, &waiting);
@@ -449,13 +450,27 @@ impl Blobs {
         let Some((url, token)) = self.endpoint(&e, &project) else {
             return Fetched::None;
         };
-        let entry = e
-            .docs
-            .get(&format!("canvas:{canvas}"))
-            .and_then(|d| doc_files(&d.lock().expect("doc").doc).get(rel).cloned());
-        let abs = e.canvas_folder(canvas).and_then(|f| canvas_file_path(&e.config.library.join(f), rel));
-        let (Some((hash, size)), Some(abs)) = (entry, abs) else {
+        let Some(abs) = e.canvas_folder(canvas).and_then(|f| canvas_file_path(&e.config.library.join(f), rel)) else {
             return Fetched::None;
+        };
+        let Some(doc) = e.docs.get(&format!("canvas:{canvas}")) else {
+            return Fetched::None;
+        };
+        let (hash, size) = {
+            let live = doc.lock().expect("doc");
+            let Some(entry) = doc_files(&live.doc).remove(rel) else {
+                // A reconnect can deliver the file node just before its hash is
+                // recorded. Let the browser retry this reference while it arrives.
+                let folder = folder_doc_from_ydoc(&live.doc, &crate::native::canvas::format::iso_now_s());
+                let arriving = crate::native::canvas::format::blocks(&folder.manifest).iter().any(|b| {
+                    b.get("file").is_some_and(|file| {
+                        file["thumbnailPath"] == rel
+                            || (b.get("content").and_then(Value::as_str) == Some(rel) && file["fileSize"].as_u64().is_none_or(|n| n <= MAX_BYTES))
+                    })
+                });
+                return if arriving { Fetched::Waiting } else { Fetched::None };
+            };
+            entry
         };
         if size > MAX_BYTES {
             return Fetched::None;

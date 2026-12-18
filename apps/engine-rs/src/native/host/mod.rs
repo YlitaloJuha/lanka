@@ -18,12 +18,76 @@ use accounts::{AccountStore, Sealer};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 use sync::HostSync;
+use tokio::sync::oneshot;
 use yrs::updates::decoder::Decode;
 use yrs::{Map as _, Transact};
 
 pub struct Host {
     pub accounts: Arc<AccountStore>,
     pub sync: Arc<HostSync>,
+}
+
+/// A canvas title also appears in the project document. Only mirror a reviewed
+/// choice after the host accepts it, outside the sync locks.
+fn review_reply(engine: Option<Arc<Engine>>, project: &str, name: &str, title: Option<(String, String)>) -> (oneshot::Sender<bool>, oneshot::Receiver<bool>) {
+    let (tx, rx) = oneshot::channel();
+    let (Some(e), Some((previous, chosen))) = (engine, title) else {
+        return (tx, rx);
+    };
+    let Some(id) = name.strip_prefix(&format!("canvas:{project}:")) else {
+        return (tx, rx);
+    };
+    let (id, project) = (id.to_owned(), project.to_owned());
+    let (reply, result) = oneshot::channel();
+    tokio::spawn(async move {
+        let accepted = rx.await.unwrap_or(false);
+        if accepted {
+            let _ = tokio::task::spawn_blocking(move || {
+                if e.project_read_only(&project) {
+                    return;
+                }
+                let Some(doc) = e.docs.get(&format!("project:{project}")) else { return };
+                let mut live = doc.lock().expect("doc");
+                let Some(mut entry) = super::projectdoc::canvas_entry(&live.doc, &id) else {
+                    return;
+                };
+                if entry.contains_key("trashedAt") || entry.get("title").and_then(Value::as_str) != Some(&previous) {
+                    return;
+                }
+                entry.insert("title".into(), json!(chosen));
+                let canvases = live.doc.get_or_insert_map("canvases");
+                canvases.insert(
+                    &mut live.doc.transact_mut_with(super::projectdoc::ORIGIN_DISK),
+                    id.as_str(),
+                    any_of(&Value::Object(entry)),
+                );
+                live.changed();
+            })
+            .await;
+        }
+        let _ = reply.send(accepted);
+    });
+    (tx, result)
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn only_a_confirmed_title_updates_a_matching_project_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let e = Arc::new(super::testing::open(dir.path()));
+    let project = e.create_project("Shared");
+    let id = super::testing::canvas_in(&e, &project, "Shared", "Plan");
+    let doc = e.project_doc(&project).unwrap();
+    let name = sync::canvas_doc(&project, &id);
+    e.set_host(&project, Some("https://team.example"), None).unwrap();
+    let title = || super::projectdoc::canvas_entry(&doc.lock().unwrap().doc, &id).unwrap()["title"].clone();
+    for (before, accepted) in [("Plan", false), ("Another title", true), ("Plan", true)] {
+        let (tx, rx) = review_reply(Some(e.clone()), &project, &name, Some((before.into(), "Chosen".into())));
+        assert_eq!(title(), "Plan");
+        tx.send(accepted).unwrap();
+        assert_eq!(rx.await.unwrap(), accepted);
+    }
+    assert_eq!(title(), "Chosen");
 }
 
 impl Engine {
@@ -137,6 +201,9 @@ impl Engine {
             .and_then(|a| a.person_at(&url))
             .map(|(id, name)| json!({ "id": id, "name": name }));
         let mut hosted = json!({ "host": url });
+        if let Some(role) = h.get("role").and_then(Value::as_str) {
+            hosted["role"] = json!(role);
+        }
         if let Some(t) = h.get("team").and_then(Value::as_str) {
             hosted["team"] = json!(t);
         }
@@ -152,9 +219,14 @@ impl Engine {
         };
         f.update_project(&folder, |p| {
             p.shift_remove("host");
-            p.shift_remove("detached");
+            let detached = p.shift_remove("detached").is_some();
             if let Some(u) = url {
-                p.insert("host".into(), json!({ "url": u, "projectId": project }));
+                let mut host = json!({ "url": u, "projectId": project });
+                // Rejoining stays read-only until this host's access doc confirms the new role.
+                if detached {
+                    host["role"] = json!("viewer");
+                }
+                p.insert("host".into(), host);
             }
         })
         .map_err(|e| e.to_string())
@@ -186,8 +258,19 @@ impl Engine {
         self.library_event();
     }
 
+    /// A local restore or delete may have overtaken the sync's list while it waited for the folder.
+    fn hosted_trash_state(&self, project: &str, id: &str) -> Option<bool> {
+        let doc = self.docs.get(&format!("project:{project}"))?;
+        let entry = super::projectdoc::canvas_entry(&doc.lock().expect("doc").doc, id)?;
+        Some(entry.get("trashedAt").is_some_and(|t| !t.is_null()))
+    }
+
     /// A hosted canvas this library hasn't got: its folder written from the host's state, which becomes its saved state.
     pub fn write_fetched(&self, project: &str, id: &str, state: &[u8]) {
+        let _turn = super::canvas::trash::FOLLOW.lock().unwrap_or_else(|p| p.into_inner());
+        if self.hosted_trash_state(project, id) != Some(false) || self.restore_from_host(project, id) {
+            return;
+        }
         let doc = new_doc();
         let Ok(u) = yrs::Update::decode_v1(state) else { return };
         if doc.transact_mut().apply_update(u).is_err() {
@@ -218,6 +301,10 @@ impl Engine {
             .docs
             .store
             .put(&format!("canvas:{id}"), state, Some(&super::canvas::format::fingerprint(&files)));
+        // The first host copy can arrive halfway through a teammate typing a new note.
+        // Compare any subsequent keystrokes to that exact copy when this link opens.
+        self.remember_base(project, &format!("canvas:{id}"), state);
+        self.canvas_restored(id);
         self.place(id, project);
         self.index_folder(entry["folder"].as_str().unwrap_or(""));
         self.library_event();
@@ -325,6 +412,10 @@ impl Engine {
 
     /// A canvas trashed on the host goes to the trash here too.
     pub fn delete_from_host(&self, id: &str, project: &str, by: Option<&Value>) {
+        let _turn = super::canvas::trash::FOLLOW.lock().unwrap_or_else(|p| p.into_inner());
+        if self.hosted_trash_state(project, id) != Some(true) || self.placement(id) != project {
+            return;
+        }
         let Ok((trashed, title)) = self.delete_canvas(id) else { return };
         let (who, name) = by.map_or((String::new(), String::new()), |b| {
             (b["id"].as_str().unwrap_or("").to_string(), b["name"].as_str().unwrap_or("").to_string())

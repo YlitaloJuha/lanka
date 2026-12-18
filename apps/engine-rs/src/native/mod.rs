@@ -270,6 +270,9 @@ impl Engine {
 
     /// A clean stop: the journal checkpointed, the running marker gone.
     pub fn close(&self) {
+        if let Some(sync) = self.host_sync() {
+            sync.checkpoint(self);
+        }
         self.save_all();
         if let Ok(db) = self.db.lock() {
             let _ = db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
