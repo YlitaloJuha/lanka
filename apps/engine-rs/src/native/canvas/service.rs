@@ -550,6 +550,16 @@ impl Engine {
         Ok(())
     }
 
+    fn canvas_title_or(&self, id: &str, fallback: impl FnOnce() -> String) -> String {
+        // Reconciliation locks folders before sessions. Release sessions before reading the folder.
+        let cached = self
+            .state()
+            .sessions
+            .get(id)
+            .and_then(|s| s.last_written.manifest.get("title").and_then(Value::as_str).map(str::to_string));
+        cached.unwrap_or_else(fallback)
+    }
+
     /// Keep a hosted canvas's shared history until purge, so an offline restore can sync with the same doc.
     pub fn delete_canvas(&self, id: &str) -> Result<(String, String), String> {
         let _turn = self.canvas_turns.lock().expect("turns");
@@ -561,20 +571,15 @@ impl Engine {
         let hosted = self.host_of(&self.placement(id)).is_some();
         let folder = self.canvas_folder(id).ok_or_else(|| not_found(id))?;
         self.close_canvas(id, "Reset Connection");
-        let title = self
-            .state()
-            .sessions
-            .get(id)
-            .and_then(|s| s.last_written.manifest.get("title").and_then(Value::as_str).map(str::to_string))
-            .or_else(|| {
-                self.folders
-                    .lock()
-                    .expect("folders")
-                    .read(&folder)
-                    .ok()
-                    .and_then(|d| d.manifest.get("title").and_then(Value::as_str).map(str::to_string))
-            })
-            .unwrap_or_else(|| folder.clone());
+        let title = self.canvas_title_or(id, || {
+            self.folders
+                .lock()
+                .expect("folders")
+                .read(&folder)
+                .ok()
+                .and_then(|d| d.manifest.get("title").and_then(Value::as_str).map(str::to_string))
+                .unwrap_or_else(|| folder.clone())
+        });
         let trashed = self.folders.lock().expect("folders").trash(&folder).map_err(|e| e.to_string())?;
         if loaded.is_some() {
             self.state().deleted.insert(id.to_string());
@@ -592,6 +597,22 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use crate::native::testing::{canvas_in, open};
+
+    #[tokio::test]
+    async fn a_closed_canvas_releases_sessions_before_looking_up_its_title_on_disk() {
+        let dir = tempfile::tempdir().expect("a dir");
+        let e = open(dir.path());
+        let project = e.create_project("Plan");
+        let id = canvas_in(&e, &project, "Plan", "Pay");
+        let title = e.canvas_title_or(&id, || {
+            // Project reconciliation takes these locks in this order. Fail instead of hanging on a reversed order.
+            let _folders = e.folders.lock().expect("folders");
+            let _sessions = e.canvases.try_lock().expect("sessions must be free during title fallback");
+            "Pay".to_string()
+        });
+        assert_eq!(title, "Pay");
+        assert_eq!(e.delete_canvas(&id).expect("trash the closed canvas").1, title);
+    }
 
     #[tokio::test]
     async fn a_failed_save_stays_due_and_a_stop_saves_it() {
