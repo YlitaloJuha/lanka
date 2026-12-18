@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Plan, spec and track engineering projects on one live canvas.</b><br>
-  Lanka keeps a team's specs, plans and tasks on canvases everyone edits at once, beside the Git repository and the AI they already use.
+  Lanka is a free, open-source Jira alternative you can self-host. Write specs together in Markdown, track the same notes on a Kanban board and link them to pull requests.
 </p>
 
 <p align="center">
@@ -57,7 +57,8 @@ It stays small on purpose: one app per person, one host per team, plain files on
 
 - **Any note or shape is an item.** Press **S** for a state, start and due dates, priority, an estimate, labels, a parent and blockers, and in a team's project an owner. A flowchart's boxes show where the work is.
 - **Overview, milestones up front.** A project's Overview leads with its milestones, their progress and days left, then every item from every canvas as a table, a **Kanban** board or a timeline.
-- **My tasks** gathers what is yours across projects. **Import issues** brings a backlog in from Jira, Linear, GitHub or a CSV.
+- **My tasks** gathers what is yours across projects.
+- **[Import issues from Jira or Linear](docs/MANUAL.md#importing-from-another-tracker)** with a CSV export, or bring in GitHub issues from your linked repository. Preview how statuses and assignees map to your project before you import.
 
 <p align="center">
   <img alt="A project's Overview: milestones with progress and days left, then its items on a Kanban board" src="docs/images/overview.png" width="100%">
