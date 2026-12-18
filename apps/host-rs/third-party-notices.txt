@@ -13327,7 +13327,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-libsqlite3-sys 0.40.0
+libsqlite3-sys 0.41.0
 Licence: MIT
 By: The rusqlite developers
 Home: https://github.com/rusqlite/rusqlite
@@ -17121,7 +17121,7 @@ Home: https://github.com/Spxg/sqlite-wasm-rs
 No licence file in the crate: the standard MIT text is at the end of this file.
 
 ------------------------------------------------------------------------------
-rusqlite 0.43.0
+rusqlite 0.44.0
 Licence: MIT
 By: The rusqlite developers
 Home: https://github.com/rusqlite/rusqlite
@@ -21418,7 +21418,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-sqlite-wasm-rs 0.6.3
+sqlite-wasm-rs 0.7.0
 Licence: MIT
 By: Spxg <noz@live.com>
 Home: https://github.com/Spxg/sqlite-wasm-rs
