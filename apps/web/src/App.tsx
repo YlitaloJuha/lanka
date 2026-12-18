@@ -26,6 +26,7 @@ import { TemplateDialog } from './projects/TemplateDialog.tsx';
 import { ProjectPage } from './projects/ProjectPage.tsx';
 import { NewProjectDialog, ProjectDialog } from './projects/ProjectDialog.tsx';
 import { JoinPage } from './hosting/JoinPage.tsx';
+import { SyncConflicts } from './hosting/SyncConflicts.tsx';
 import { TokensDialog } from './agents/TokensDialog.tsx';
 import { HelpDialog } from './shell/HelpDialog.tsx';
 import { AboutDialog } from './shell/AboutDialog.tsx';
@@ -443,6 +444,7 @@ function Workspace({ me }: { me: AppUser }) {
     <ShellProvider ctx={ctx}>
       <RepoContext.Provider value={repoContext}>
         <Shell nav={nav} overlays={overlays}>
+          <SyncConflicts />
           {joinPage ? (
             <JoinPage />
           ) : tasksPage ? (

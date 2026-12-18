@@ -323,6 +323,7 @@ async fn set_host(State(e): Shared, Path(id): Path<String>, req: Request) -> Res
 
 pub fn router() -> Router<Arc<Engine>> {
     Router::new()
+        .merge(super::sync::review::router())
         .route("/api/sync", get(sync_status))
         .route("/api/projects/{id}/host", put(set_host))
         .route("/api/projects/{id}/publish", post(publish))

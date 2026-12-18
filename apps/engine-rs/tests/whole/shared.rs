@@ -147,3 +147,113 @@ fn a_mention_tells_bea_and_her_reply_tells_ann() {
     assert!(heard[0]["data"]["canvasId"] == json!(canvas), "{heard:?}");
     assert!(notices(&p.bea, "reply").is_empty());
 }
+
+fn note_arrives(agent: &Agent, canvas: &str, note: &str) {
+    eventually("the synced note", 15, || {
+        let read = agent.get(&format!("/canvases/{canvas}"));
+        (read.status == 200 && read.json()["notes"].as_array()?.iter().any(|n| n["id"] == note)).then_some(())
+    });
+}
+
+#[test]
+fn hosted_restore_reopens_the_canvas_on_both_engines_and_edits_keep_syncing() {
+    let p = pair();
+    let canvas = p.ann.canvas("Restore", Some(&p.project));
+    let ann = p.ann.token("ann", false);
+    let bea = p.bea.token("bea", false);
+    let before = ann.note(&canvas, "Before deletion");
+    note_arrives(&bea, &canvas, &before);
+    p.ann.delete(&format!("/api/canvases/{canvas}")).ok(204);
+    eventually("Bea's copy in the trash", 15, || {
+        p.bea.get("/api/trash").ok(200)["canvases"]
+            .as_array()?
+            .iter()
+            .any(|c| c["id"] == canvas)
+            .then_some(())
+    });
+    let restore = format!("/api/trash/{canvas}/restore");
+    p.ann.post(&restore, json!({})).ok(200);
+    note_arrives(&bea, &canvas, &before);
+    note_arrives(&ann, &canvas, &bea.note(&canvas, "After restore"));
+    p.bea.post(&restore, json!({})).ok(404);
+}
+
+#[test]
+fn hosted_rejoin_a_new_invite_relinks_the_same_hosts_detached_copy() {
+    let p = pair();
+    let canvas = p.ann.canvas("Rejoin", Some(&p.project));
+    let ann = p.ann.token("ann", false);
+    let bea = p.bea.token("bea", false);
+    note_arrives(&bea, &canvas, &ann.note(&canvas, "Together"));
+    p._host.admin("projects.removeMember", json!({ "project": p.project, "person": p.bea_id }));
+    wait_for_detached_copy(&p);
+    let after = ann.note(&canvas, "While away");
+    reinvite(&p);
+    note_arrives(&bea, &canvas, &after);
+    eventually("Bea can edit again", 15, || {
+        p.bea.get("/api/sync").ok(200)["readOnly"].as_array()?.is_empty().then_some(())
+    });
+    note_arrives(&ann, &canvas, &bea.note(&canvas, "Back together"));
+}
+
+fn wait_for_detached_copy(p: &Pair) {
+    eventually("Bea's detached copy", 15, || {
+        p.bea.get("/api/sync").ok(200)["readOnly"]
+            .as_array()?
+            .iter()
+            .any(|r| r["projectId"] == p.project && r["why"] == "removed")
+            .then_some(())
+    });
+}
+
+fn reinvite(p: &Pair) {
+    let invite = p
+        .ann
+        .post(&format!("/api/projects/{}/host/invites", p.project), json!({ "role": "editor" }))
+        .ok(201);
+    p.bea
+        .post(
+            "/api/join",
+            json!({ "host": p._host.url(), "token": invite["token"], "password": invite["password"] }),
+        )
+        .ok(200);
+}
+
+#[test]
+fn hosted_rejoin_holds_a_local_edit_until_the_returning_member_confirms_it() {
+    let p = pair();
+    let canvas = p.ann.canvas("Local work", Some(&p.project));
+    let ann = p.ann.token("ann", false);
+    let bea = p.bea.token("bea", false);
+    note_arrives(&bea, &canvas, &ann.note(&canvas, "Shared"));
+    let accounts = p.bea.get("/api/accounts").ok(200);
+    let account = accounts["accounts"][0]["id"].as_str().unwrap();
+    p.bea.post(&format!("/api/accounts/{account}/sign-out"), json!({})).ok(200);
+    eventually("the engine to disconnect", 15, || {
+        (p.bea.get("/api/sync").ok(200)["hosts"][0]["state"] == "signed-out").then_some(())
+    });
+    let local = bea.note(&canvas, "Waiting for review");
+    p._host.admin("projects.removeMember", json!({ "project": p.project, "person": p.bea_id }));
+    p.bea.post(&format!("/api/accounts/{account}/sign-in"), json!({})).ok(200);
+    wait_for_detached_copy(&p);
+    reinvite(&p);
+    let review = eventually("the local edit to need review", 15, || {
+        p.bea.get("/api/sync/conflicts").ok(200)["conflicts"]
+            .as_array()?
+            .iter()
+            .find(|r| r["canvasId"] == canvas && r["reason"] == "rejoin" && r["writable"] == true)
+            .cloned()
+    });
+    let path = format!("/canvases/{canvas}");
+    assert!(ann.get(&path).ok(200)["notes"].as_array().unwrap().iter().all(|n| n["id"] != local));
+    assert!(bea.get(&path).ok(200)["notes"].as_array().unwrap().iter().any(|n| n["id"] == local));
+    p.bea
+        .post(
+            "/api/sync/conflicts/resolve",
+            json!({
+                "id": review["id"], "revision": review["revision"], "choices": [{"id":"document", "choice":"mine"}]
+            }),
+        )
+        .ok(200);
+    note_arrives(&ann, &canvas, &local);
+}

@@ -45,7 +45,8 @@ export function CanvasPage({ entry, me, onTitleChange, onDelete, onDuplicate, on
   const peers = usePeers(awareness);
   const unsaved = useUnsaved(conn?.provider);
   const hosted = useHostSync(entry.projectId);
-  const projectName = useProjects().find((p) => p.id === entry.projectId)?.name ?? '';
+  const project = useProjects().find((p) => p.id === entry.projectId);
+  const projectName = project?.name ?? '';
   const [inviting, setInviting] = useState(false);
   const focusNode = useQueryParam('node');
   const locked = useReadOnlyProject(entry.projectId);
@@ -150,6 +151,8 @@ export function CanvasPage({ entry, me, onTitleChange, onDelete, onDuplicate, on
           me={me}
           readOnly={viewer}
           canManage={entry.canManage}
+          hosted={!!project?.hosted || !!hosted}
+          canBreakLocks={(!project?.hosted && !hosted) || project?.hosted?.role === 'owner'}
           peers={peers}
           focusNode={focusNode}
           onFocusedNode={() => clearQueryParam('node')}

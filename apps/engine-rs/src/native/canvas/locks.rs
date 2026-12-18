@@ -1,308 +1,211 @@
-//! One editor per note (`canvases/locks.ts` `LockManager`), over stateless messages on canvas docs: the first claim wins;
-//! a lock ends on unlock, on its socket closing, after five idle minutes, or by take-over (asked, or after a minute
-//! unanswered) or a break. What to send comes back as `Send`s; the caller delivers them.
-
+//! Local canvas locks and the host's authoritative list. Both use the same arbitration rules.
+pub use lanka_sync::locks::{Event, Send, Who};
+use lanka_sync::locks::{HeldNotes, Locks as Manager};
+use lanka_sync::protocol::{Encoder, kind};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use tokio::sync::mpsc::UnboundedSender;
 
-pub const IDLE: Duration = Duration::from_secs(5 * 60);
-pub const TAKEOVER: Duration = Duration::from_secs(60);
-
-/// A connection on a canvas doc, as the locks know it.
-#[derive(Clone, Debug)]
-pub struct Who {
-    pub conn: u64,
-    pub socket: String,
-    pub user_id: String,
-    pub name: String,
-    pub read_only: bool,
+struct Host {
+    address: String,
+    prefix: String,
+    tx: UnboundedSender<Vec<u8>>,
+    windows: HashMap<String, Who>,
+    claiming: Vec<(String, String)>,
 }
 
-/// A message for one connection, or for every connection on the canvas.
-#[derive(Debug, PartialEq)]
-pub enum Send {
-    To(u64, String),
-    All(String),
+impl Host {
+    fn send(&self, socket: &str, request: Value) -> bool {
+        let wire = json!({ "window": socket, "request": request });
+        self.tx
+            .send(Encoder::to(&self.address).var_uint(kind::STATELESS).var_string(&wire.to_string()).done())
+            .is_ok()
+    }
+
+    fn request(&mut self, who: &Who, request: Value) -> bool {
+        self.windows.insert(who.socket.clone(), who.clone());
+        if let Some(node) = request["node"].as_str() {
+            if request["t"] == "lock" || request["t"] == "unlock" {
+                self.claiming.retain(|(w, n)| w != &who.socket || n != node);
+            }
+            if request["t"] == "lock" {
+                self.claiming.push((who.socket.clone(), node.to_string()));
+            }
+        }
+        self.send(&who.socket, request)
+    }
+
+    fn owner(&self, lock: &Value) -> Option<(String, Who, String)> {
+        let socket = lock["socketId"].as_str()?;
+        let who = if let Some(window) = socket.strip_prefix(&self.prefix) {
+            self.windows.get(window)?.clone()
+        } else {
+            Who {
+                conn: 0,
+                socket: socket.into(),
+                user_id: lock["userId"].as_str()?.into(),
+                name: lock["name"].as_str()?.into(),
+                read_only: false,
+            }
+        };
+        Some((lock["node"].as_str()?.into(), who, lock["since"].as_str()?.into()))
+    }
 }
 
-struct Pending {
-    who: Who,
-    until: Instant,
-}
-
-struct Held {
-    node: String,
-    who: Who,
-    since: String,
-    last_active: Instant,
-    pending: Option<Pending>,
-}
-
-fn public(h: &Held) -> Value {
-    json!({ "node": h.node, "userId": h.who.user_id, "name": h.who.name, "socketId": h.who.socket, "since": h.since })
-}
-
-/// A canvas's locks for the locks file: each note, its holder's name and when it started.
-pub type HeldNotes = Vec<(String, Vec<(String, String, String)>)>;
-
-/// A lock began or ended (history checkpoints the note on each).
-#[derive(Debug, Clone)]
-pub enum Event {
-    Granted {
-        canvas: String,
-        node: String,
-    },
-    Released {
-        canvas: String,
-        node: String,
-        user_id: String,
-        name: String,
-    },
-}
-
-#[derive(Default)]
 pub struct Locks {
-    canvases: HashMap<String, Vec<Held>>,
-    /// What happened since the caller last took them.
-    pub events: Vec<Event>,
+    table: Manager,
+    hosts: HashMap<String, Host>,
 }
 
-fn to(who: &Who, v: Value) -> Send {
-    Send::To(who.conn, v.to_string())
+impl Default for Locks {
+    fn default() -> Self {
+        Self {
+            table: Manager::new(crate::native::db::iso_now),
+            hosts: HashMap::new(),
+        }
+    }
 }
 
 impl Locks {
     pub fn list(&self, canvas: &str) -> Vec<Value> {
-        self.canvases.get(canvas).map(|l| l.iter().map(public).collect()).unwrap_or_default()
+        self.table.list(canvas)
     }
 
-    /// Canvases with locks, and each lock's note, holder and start.
     pub fn held(&self) -> HeldNotes {
-        let mut out: Vec<_> = self
-            .canvases
-            .iter()
-            .filter(|(_, l)| !l.is_empty())
-            .map(|(id, l)| (id.clone(), l.iter().map(|h| (h.node.clone(), h.who.name.clone(), h.since.clone())).collect()))
-            .collect();
-        out.sort_by(|a, b| a.0.cmp(&b.0));
-        out
+        self.table.held()
     }
 
-    fn broadcast(&self, canvas: &str, out: &mut Vec<Send>) {
-        out.push(Send::All(json!({ "t": "locks", "locks": self.list(canvas) }).to_string()));
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.table.events)
     }
 
-    fn grant(&mut self, canvas: &str, node: &str, who: &Who, out: &mut Vec<Send>) {
-        self.canvases.entry(canvas.to_string()).or_default().push(Held {
-            node: node.to_string(),
-            who: who.clone(),
-            since: crate::native::db::iso_now(),
-            last_active: Instant::now(),
-            pending: None,
-        });
-        self.events.push(Event::Granted {
-            canvas: canvas.to_string(),
-            node: node.to_string(),
-        });
-        self.broadcast(canvas, out);
-    }
-
-    fn release(&mut self, canvas: &str, node: &str, reason: Option<&str>, by: Option<&str>, out: &mut Vec<Send>) {
-        let Some(list) = self.canvases.get_mut(canvas) else { return };
-        let Some(i) = list.iter().position(|h| h.node == node) else { return };
-        let held = list.remove(i);
-        self.events.push(Event::Released {
-            canvas: canvas.to_string(),
-            node: node.to_string(),
-            user_id: held.who.user_id.clone(),
-            name: held.who.name.clone(),
-        });
-        let next = held.pending;
-        if let Some(reason) = reason {
-            let mut v = json!({ "t": "revoked", "node": node, "reason": reason });
-            if let Some(b) = by.map(str::to_string).or_else(|| next.as_ref().map(|n| n.who.name.clone())) {
-                v["by"] = json!(b);
-            }
-            out.push(to(&held.who, v));
-        }
-        match next {
-            Some(n) if !n.who.read_only => {
-                self.grant(canvas, node, &n.who, out);
-                out.push(to(&n.who, json!({ "t": "granted", "node": node })));
-            }
-            _ => self.broadcast(canvas, out),
-        }
-    }
-
-    /// A stateless message from a connection on a canvas.
-    pub fn handle(&mut self, canvas: &str, who: &Who, raw: &str) -> Vec<Send> {
-        let mut out = Vec::new();
-        let Ok(msg) = serde_json::from_str::<Value>(raw) else { return out };
-        let Some(t) = msg.get("t").and_then(Value::as_str) else { return out };
-        if t == "hello" {
-            out.push(to(who, json!({ "t": "welcome", "socketId": who.socket, "locks": self.list(canvas) })));
-            return out;
-        }
-        let Some(node) = msg.get("node").and_then(Value::as_str).filter(|n| !n.is_empty()) else {
-            return out;
-        };
-        let held = self.canvases.get(canvas).and_then(|l| l.iter().find(|h| h.node == node));
-        let held_name = held.map(|h| h.who.name.clone());
-        let mine = held.is_some_and(|h| h.who.socket == who.socket);
-        let pending = held.is_some_and(|h| h.pending.is_some());
-        let holder = held.map(|h| h.who.clone());
-        let touch = |s: &mut Self| {
-            if let Some(h) = s.canvases.get_mut(canvas).and_then(|l| l.iter_mut().find(|h| h.node == node)) {
-                h.last_active = Instant::now();
-            }
-        };
-        match t {
-            "lock" => {
-                if who.read_only {
-                    out.push(to(who, json!({ "t": "denied", "node": node, "by": "" })));
-                } else if held_name.is_some() && !mine {
-                    out.push(to(who, json!({ "t": "denied", "node": node, "by": held_name })));
-                } else {
-                    if mine {
-                        touch(self)
-                    } else {
-                        self.grant(canvas, node, who, &mut out)
-                    }
-                    out.push(to(who, json!({ "t": "granted", "node": node })));
-                }
-            }
-            "unlock" if mine => self.release(canvas, node, None, None, &mut out),
-            "touch" if mine => touch(self),
-            "takeover" if !who.read_only && !mine => match holder {
-                None => {
-                    self.grant(canvas, node, who, &mut out);
-                    out.push(to(who, json!({ "t": "granted", "node": node })));
-                }
-                Some(_) if pending => out.push(to(who, json!({ "t": "takeover-declined", "node": node, "by": held_name }))),
-                Some(h) => {
-                    if let Some(held) = self.canvases.get_mut(canvas).and_then(|l| l.iter_mut().find(|x| x.node == node)) {
-                        held.pending = Some(Pending {
-                            who: who.clone(),
-                            until: Instant::now() + TAKEOVER,
-                        });
-                    }
-                    out.push(to(
-                        &h,
-                        json!({ "t": "takeover-request", "node": node, "from": who.name, "ms": TAKEOVER.as_millis() as u64 }),
-                    ));
-                }
-            },
-            "answer" if mine && pending => {
-                if msg.get("release").and_then(Value::as_bool) == Some(true) {
-                    self.release(canvas, node, Some("takeover"), None, &mut out);
-                } else if let Some(held) = self.canvases.get_mut(canvas).and_then(|l| l.iter_mut().find(|x| x.node == node))
-                    && let Some(p) = held.pending.take()
-                {
-                    out.push(to(&p.who, json!({ "t": "takeover-declined", "node": node, "by": held.who.name })));
-                }
-            }
-            "break" if !who.read_only && holder.is_some() && !mine => self.release(canvas, node, Some("break"), Some(&who.name), &mut out),
-            _ => {}
-        }
-        out
-    }
-
-    /// A socket left the canvas: its requests lapse, its locks end.
-    pub fn disconnect(&mut self, canvas: &str, socket: &str) -> Vec<Send> {
-        let mut out = Vec::new();
-        let Some(list) = self.canvases.get_mut(canvas) else { return out };
-        for h in list.iter_mut() {
-            if h.pending.as_ref().is_some_and(|p| p.who.socket == socket) {
-                h.pending = None;
-            }
-        }
-        let mine: Vec<String> = list.iter().filter(|h| h.who.socket == socket).map(|h| h.node.clone()).collect();
-        for node in mine {
-            self.release(canvas, &node, None, None, &mut out);
-        }
-        out
-    }
-
-    /// The canvas unloaded: its locks go without a word. True when it had any.
-    pub fn unload(&mut self, canvas: &str) -> bool {
-        self.canvases.remove(canvas).is_some_and(|l| !l.is_empty())
-    }
-
-    /// Idle locks end, unanswered take-overs go through.
     pub fn tick(&mut self) -> Vec<(String, Vec<Send>)> {
-        let now = Instant::now();
-        let mut all = Vec::new();
-        let ids: Vec<String> = self.canvases.keys().cloned().collect();
-        for canvas in ids {
-            let mut out = Vec::new();
-            let due: Vec<(String, &'static str)> = self
-                .canvases
-                .get(&canvas)
-                .map(|l| {
-                    l.iter()
-                        .filter_map(|h| {
-                            if h.pending.as_ref().is_some_and(|p| now >= p.until) {
-                                Some((h.node.clone(), "takeover"))
-                            } else if now.duration_since(h.last_active) > IDLE {
-                                Some((h.node.clone(), "idle"))
-                            } else {
-                                None
-                            }
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            for (node, reason) in due {
-                self.release(&canvas, &node, Some(reason), None, &mut out);
-            }
-            if !out.is_empty() {
-                all.push((canvas, out));
+        self.table.tick(|id| !self.hosts.contains_key(id))
+    }
+
+    pub fn unload(&mut self, canvas: &str) -> bool {
+        if let Some(host) = self.hosts.get_mut(canvas) {
+            host.claiming.clear();
+            for window in std::mem::take(&mut host.windows).keys() {
+                host.send(window, json!({ "t": "leave" }));
             }
         }
-        all
+        self.table.unload(canvas)
+    }
+
+    pub fn handle(&mut self, canvas: &str, who: &Who, raw: &str) -> Vec<Send> {
+        if let Some(host) = self.hosts.get_mut(canvas)
+            && !who.read_only
+            && let Ok(request) = serde_json::from_str::<Value>(raw)
+            && matches!(request["t"].as_str(), Some("lock" | "unlock" | "takeover" | "break" | "touch" | "answer"))
+            && host.request(who, request)
+        {
+            return Vec::new();
+        }
+        // A window's hello always gets its local socket id and the latest list.
+        self.table.handle(canvas, who, raw)
+    }
+
+    pub fn disconnect(&mut self, canvas: &str, socket: &str) -> Vec<Send> {
+        if let Some(host) = self.hosts.get_mut(canvas)
+            && host.windows.remove(socket).is_some()
+        {
+            host.claiming.retain(|(w, _)| w != socket);
+            host.send(socket, json!({ "t": "leave" }));
+        }
+        self.table.disconnect(canvas, |who| who.socket == socket)
+    }
+
+    /// Keep local editors open through a partition, release other engines' locks.
+    pub fn offline(&mut self, canvas: &str, address: &str) -> Vec<Send> {
+        if self.hosts.get(canvas).is_none_or(|h| h.address != address) {
+            return Vec::new();
+        }
+        let host = self.hosts.remove(canvas).expect("the canvas link");
+        let mut out = self.table.disconnect(canvas, |who| who.conn == 0);
+        // The socket may have dropped between asking for a lock and getting an answer.
+        for (window, node) in host.claiming {
+            if let Some(who) = host.windows.get(&window) {
+                out.extend(self.table.handle(canvas, who, &json!({ "t":"lock", "node":node }).to_string()));
+            }
+        }
+        out
+    }
+
+    /// An older host sends no lock-server frame, so the engine keeps local arbitration.
+    pub fn receive(&mut self, canvas: &str, address: &str, tx: UnboundedSender<Vec<u8>>, message: Value) -> Vec<Send> {
+        if message["t"] == "lock-server"
+            && let Some(prefix) = message["prefix"].as_str()
+        {
+            let mut host = Host {
+                address: address.into(),
+                prefix: prefix.into(),
+                tx,
+                windows: HashMap::new(),
+                claiming: Vec::new(),
+            };
+            for (node, who, _) in self.table.owners(canvas) {
+                if who.conn != 0 {
+                    host.request(&who, json!({ "t": "lock", "node": node }));
+                }
+            }
+            self.hosts.insert(canvas.into(), host);
+        }
+        let Some(host) = self.hosts.get_mut(canvas).filter(|h| h.address == address) else {
+            return Vec::new();
+        };
+        if let Some(list) = message["locks"].as_array() {
+            return self.table.follow(canvas, list.iter().filter_map(|lock| host.owner(lock)).collect());
+        }
+        if let Some(who) = message["window"].as_str().and_then(|w| host.windows.get(w))
+            && matches!(
+                message["event"]["t"].as_str(),
+                Some("granted" | "denied" | "takeover-request" | "takeover-declined" | "revoked")
+            )
+        {
+            if matches!(message["event"]["t"].as_str(), Some("granted" | "denied")) {
+                host.claiming
+                    .retain(|(window, node)| window != &who.socket || message["event"]["node"] != *node);
+            }
+            return vec![Send::To(who.clone(), message["event"].to_string())];
+        }
+        Vec::new()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn who(conn: u64, name: &str) -> Who {
-        Who {
-            conn,
-            socket: format!("s{conn}"),
-            user_id: "u".into(),
-            name: name.into(),
-            read_only: false,
-        }
-    }
-
-    fn kinds(out: &[Send]) -> Vec<String> {
-        out.iter()
-            .map(|s| match s {
-                Send::To(c, p) => format!("{c}:{}", serde_json::from_str::<Value>(p).unwrap()["t"].as_str().unwrap()),
-                Send::All(p) => format!("all:{}", serde_json::from_str::<Value>(p).unwrap()["t"].as_str().unwrap()),
-            })
-            .collect()
-    }
+    use tokio::sync::mpsc;
 
     #[test]
-    fn the_first_claim_wins_and_a_takeover_asks_the_holder() {
-        let mut l = Locks::default();
-        let (a, b) = (who(1, "Ann"), who(2, "Bea"));
-        assert_eq!(kinds(&l.handle("C", &a, r#"{"t":"hello"}"#)), ["1:welcome"]);
-        assert_eq!(kinds(&l.handle("C", &a, r#"{"t":"lock","node":"N"}"#)), ["all:locks", "1:granted"]);
-        assert_eq!(kinds(&l.handle("C", &b, r#"{"t":"lock","node":"N"}"#)), ["2:denied"]);
-        assert_eq!(kinds(&l.handle("C", &b, r#"{"t":"takeover","node":"N"}"#)), ["1:takeover-request"]);
-        assert_eq!(kinds(&l.handle("C", &b, r#"{"t":"takeover","node":"N"}"#)), ["2:takeover-declined"]);
-        assert_eq!(
-            kinds(&l.handle("C", &a, r#"{"t":"answer","node":"N","release":true}"#)),
-            ["1:revoked", "all:locks", "2:granted"]
+    fn online_claims_wait_for_the_host_and_inflight_claims_continue_offline() {
+        let mut locks = Locks::default();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let address = "canvas:P:C";
+        locks.receive("C", address, tx, json!({"t":"lock-server", "prefix":"1:", "locks":[]}));
+        let who = Who {
+            conn: 5,
+            socket: "window".into(),
+            name: "Ann".into(),
+            user_id: "A".into(),
+            read_only: false,
+        };
+        assert!(locks.handle("C", &who, r#"{"t":"lock","node":"N"}"#).is_empty());
+        assert!(rx.try_recv().is_ok());
+        assert!(locks.list("C").is_empty());
+        let sends = locks.offline("C", address);
+        assert!(
+            sends
+                .iter()
+                .any(|s| matches!(s, Send::To(recipient, p) if recipient == &who && p.contains("granted")))
         );
-        assert_eq!(l.list("C")[0]["name"], "Bea");
-        assert_eq!(kinds(&l.disconnect("C", "s2")), ["all:locks"]);
-        assert!(l.list("C").is_empty());
-        assert!(!l.unload("C"));
+        assert_eq!(locks.list("C")[0]["socketId"], "window");
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        locks.receive("C", address, tx, json!({"t":"lock-server", "prefix":"2:", "locks":[]}));
+        assert!(rx.try_recv().is_ok(), "reclaims its lock");
+        locks.disconnect("C", "window");
+        locks.offline("C", address);
+        assert!(locks.list("C").is_empty(), "a closed window is not reclaimed");
     }
 }

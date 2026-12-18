@@ -79,7 +79,9 @@ Agents do the same: `list_templates`, `create_canvas` with a `template`, `duplic
 
 ## Notes
 
-A note is one Markdown file. Everyone on the canvas sees it change as it's typed. One person edits a note at a time; the others see a lock with that person's name. **Ask to take over** asks that person, who sees a countdown with **Hand over** and **Keep editing**; with no answer, the note passes to you after a minute.
+A note is one Markdown file. People on the canvas see it change as you type. While connected to the team host, one person at a time can type in a note. Other people see that person’s name. **Ask to take over** gives the editor a choice of **Hand over** or **Keep editing**. If they do not answer within a minute, the note passes to you. You can still update separate task fields while a teammate types.
+
+If you lose contact with the host, you can edit locally. Someone else may be editing that note too. When you reconnect, **Review conflicts** shows competing changes. Pick your version, the team’s version or, for note text, write a combined version. **Apply choices** finishes the review. You can leave a review pending and come back later. See [Working offline](GUIDE.md#working-offline) for changes to your access.
 
 **Reading a canvas.** Choose **Read** to start with the selected note or the first note on the map. The arrows walk through notes from top to bottom and left to right, finishing each frame before moving to the next. Choose **Exit reading** or press Esc to return to the same position and zoom.
 

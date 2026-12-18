@@ -34,11 +34,16 @@ pub struct Row {
 
 type Entries = std::collections::BTreeMap<String, serde_json::Map<String, Value>>;
 
-static FOLLOW: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static FOLLOW: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 impl Engine {
     /// `canvases.delete` and `trash.trashCanvas`: the folder into `.trash/`, its row, and its project's list.
     pub fn trash_canvas(&self, id: &str) -> Result<(), String> {
+        let _turn = FOLLOW.lock().unwrap_or_else(|p| p.into_inner());
+        self.trash_canvas_now(id)
+    }
+
+    fn trash_canvas_now(&self, id: &str) -> Result<(), String> {
         let project = self.placement(id);
         self.place(id, &project);
         let (trashed, title) = self.delete_canvas(id)?;
@@ -104,7 +109,7 @@ impl Engine {
             }
             (Some(o), Some(n)) if trashed(n) && !trashed(o) => {
                 if self.canvas_folder(id).is_some() {
-                    let _ = self.trash_canvas(id);
+                    let _ = self.trash_canvas_now(id);
                 }
             }
             (Some(o), Some(n)) if !trashed(n) && trashed(o) => {
@@ -113,7 +118,6 @@ impl Engine {
                     row.title = t.to_string();
                 }
                 if self.untrash(&row).is_ok() {
-                    let _ = self.db.lock().expect("db").execute("DELETE FROM canvas_trash WHERE canvas_id = ?1", [id]);
                     self.library_event();
                 }
             }
@@ -244,6 +248,7 @@ impl Engine {
             st.query_map([], |r| r.get::<_, String>(0)).map(|r| r.flatten().collect()).unwrap_or_default()
         };
         for p in projects {
+            self.forget_sync_copy(&p, &format!("canvas:{id}"));
             if let Some(d) = self.project_doc(&p) {
                 let mut live = d.lock().expect("doc");
                 let entry = crate::native::projectdoc::drop_canvas(&live.doc, id);
@@ -292,7 +297,29 @@ impl Engine {
         let _ = self.db.lock().expect("db").execute("DELETE FROM project_gone WHERE id = ?1", [id]);
         self.docs.unload(&format!("project:{id}"));
         self.docs.store.forget(&format!("project:{id}"));
+        self.forget_sync_copy(id, &format!("project:{id}"));
         self.forget_project_levels(id);
+    }
+
+    /// Reuse this computer's files and shared history on a restore from a teammate.
+    pub(crate) fn restore_from_host(&self, project: &str, id: &str) -> bool {
+        let Some(row) = self.trash_row(id) else { return false };
+        if row.project != project || self.placement(id) != project || self.canvas_folder(id).is_some() {
+            return true;
+        }
+        if !self.config.library.join(".trash").join(&row.folder).is_dir() {
+            return false;
+        }
+        match self.untrash(&row) {
+            Ok(()) => self.library_event(),
+            Err(err) => eprintln!("Lanka: restoring the hosted canvas {id} failed: {err}"),
+        }
+        true
+    }
+
+    pub(crate) fn canvas_restored(&self, id: &str) {
+        self.canvases.lock().expect("canvases").deleted.remove(id);
+        let _ = self.db.lock().expect("db").execute("DELETE FROM canvas_trash WHERE canvas_id = ?1", [id]);
     }
 
     /// A trashed canvas back into its project (a deleted project comes back, or a live one of the same name takes it).
@@ -337,7 +364,7 @@ impl Engine {
             std::fs::rename(self.config.library.join(".trash").join(&row.folder), self.config.library.join(&to)).map_err(|e| e.to_string())?;
             to
         };
-        self.canvases.lock().expect("canvases").deleted.remove(&row.id);
+        self.canvas_restored(&row.id);
         self.index_folder(&to);
         self.refresh_projects();
         Ok(())
@@ -435,11 +462,30 @@ pub async fn list(State(e): Shared) -> Response<Body> {
 
 pub async fn restore(State(e): Shared, Path(id): Path<String>) -> Response<Body> {
     tokio::task::spawn_blocking(move || {
+        let _turn = FOLLOW.lock().unwrap_or_else(|p| p.into_inner());
         let Some(row) = e.trash_row(&id) else { return error(404, "Not in the trash") };
+        if e.canvas_folder(&id).is_some() {
+            return error(404, "Not in the trash");
+        }
+        if e.project_read_only(&row.project) {
+            return error(403, "You can view this project, not edit it");
+        }
         if let Err(err) = e.untrash(&row) {
             return error(500, &err);
         }
-        let _ = e.db.lock().expect("db").execute("DELETE FROM canvas_trash WHERE canvas_id = ?1", [&id]);
+        if let Some(doc) = e.project_doc(&row.project) {
+            let mut live = doc.lock().expect("doc");
+            if let Some(mut entry) = crate::native::projectdoc::canvas_entry(&live.doc, &id)
+                && entry.remove("trashedAt").is_some()
+            {
+                entry.remove("trashedBy");
+                let canvases = live.doc.get_or_insert_map("canvases");
+                let mut txn = yrs::Transact::transact_mut_with(&live.doc, crate::native::projectdoc::ORIGIN_DISK);
+                yrs::Map::insert(&canvases, &mut txn, id.as_str(), crate::native::canvas::doc::any_of(&Value::Object(entry)));
+                drop(txn);
+                live.changed();
+            }
+        }
         e.library_event();
         reply(200, &json!({ "ok": true }))
     })
@@ -449,7 +495,8 @@ pub async fn restore(State(e): Shared, Path(id): Path<String>) -> Response<Body>
 
 pub async fn purge(State(e): Shared, Path(id): Path<String>) -> Response<Body> {
     tokio::task::spawn_blocking(move || {
-        if e.trash_row(&id).is_none() {
+        let _turn = FOLLOW.lock().unwrap_or_else(|p| p.into_inner());
+        if e.trash_row(&id).is_none() || e.canvas_folder(&id).is_some() {
             return error(404, "Not in the trash");
         }
         e.purge_canvas(&id);
@@ -595,6 +642,78 @@ mod tests {
         );
         assert_eq!(all_votes(&live.doc).iter().map(|v| v.canvas.clone()).collect::<Vec<_>>(), vec![b]);
         assert_eq!(live.doc.get_or_insert_map("agreements").len(&live.doc.transact()), 0);
+    }
+
+    #[tokio::test]
+    async fn rejoin_covers_trashed_canvases_and_purge_forgets_their_sync_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = open(dir.path());
+        let project = e.create_project("Shared");
+        let id = canvas_in(&e, &project, "Shared", "Plan");
+        let local = format!("canvas:{id}");
+        let marker = format!("sync-review:{project}:{local}");
+        let host = "https://team.example";
+        e.set_host(&project, Some(host), None).unwrap();
+        let bases = crate::native::ydocs::YdocStore::new(&e.config.data.join("sync-base").join(&project));
+        bases.put(&local, &e.open_canvas(&id).unwrap().lock().unwrap().state(), None).unwrap();
+        e.trash_canvas(&id).unwrap();
+        e.detach(&project, host, "removed");
+        e.require_rejoin_review(&project).unwrap();
+        let review = || crate::native::db::get_setting(&e.db.lock().unwrap(), &marker);
+        assert_eq!(review().as_deref(), Some("rejoin"));
+        assert!(bases.get(&local).is_some());
+        e.purge_canvas(&id);
+        assert!(bases.get(&local).is_none());
+        assert!(review().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_hosted_restore_clears_the_shared_trash_marker_and_reopens_a_fetched_copy() {
+        let dir = tempfile::tempdir().expect("a dir");
+        let e = Arc::new(open(dir.path()));
+        let project = e.create_project("Shared");
+        let id = canvas_in(&e, &project, "Shared", "Plan");
+        let doc = e.project_doc(&project).unwrap();
+        e.set_host(&project, Some("http://127.0.0.1:1"), None).unwrap();
+        let (state, generation) = {
+            let canvas = e.open_canvas(&id).unwrap();
+            let mut live = canvas.lock().unwrap();
+            let meta = live.doc.get_or_insert_map("meta");
+            yrs::Map::insert(&meta, &mut yrs::Transact::transact_mut(&live.doc), "title", "Unflushed change");
+            assert!(live.changed());
+            (live.state(), super::super::doc::generation(&live.doc))
+        };
+        e.trash_canvas(&id).unwrap();
+        role(&e, &project, "viewer");
+        let restore_here = || restore(State(e.clone()), Path(id.clone()));
+        assert_eq!(restore_here().await.status(), 403);
+        role(&e, &project, "editor");
+        assert_eq!(restore_here().await.status(), 200);
+        let entry = crate::native::projectdoc::canvas_entry(&doc.lock().unwrap().doc, &id).unwrap();
+        assert!(!entry.contains_key("trashedAt") && !entry.contains_key("trashedBy"));
+
+        assert_eq!(title_of(&e, &id).as_deref(), Some("Unflushed change"));
+        assert_eq!(super::super::doc::generation(&e.open_canvas(&id).unwrap().lock().unwrap().doc), generation);
+        crate::native::projectdoc::mark_trashed(&doc.lock().unwrap().doc, &id, "Plan", "Plan", None, "ann");
+        e.delete_from_host(&id, &project, None);
+        assert!(e.trash_row(&id).is_some());
+        e.write_fetched(&project, &id, &state);
+        assert!(e.canvas_folder(&id).is_none());
+        {
+            let d = doc.lock().unwrap();
+            let canvases = d.doc.get_or_insert_map("canvases");
+            yrs::Map::insert(
+                &canvases,
+                &mut yrs::Transact::transact_mut(&d.doc),
+                id.as_str(),
+                super::super::doc::any_of(&Value::Object(entry)),
+            );
+        }
+        e.write_fetched(&project, &id, &state);
+        e.delete_from_host(&id, &project, None);
+        assert!(e.open_canvas(&id).is_ok());
+        assert!(e.trash_row(&id).is_none());
+        assert_eq!(restore_here().await.status(), 404);
     }
 
     #[tokio::test]

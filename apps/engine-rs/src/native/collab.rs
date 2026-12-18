@@ -83,7 +83,9 @@ async fn run(socket: WebSocket, engine: Arc<Engine>, own: bool) {
                     }
                 }
                 Some(Out::Closed(address)) => {
-                    joined.remove(&address);
+                    if let Some(j) = joined.remove(&address) {
+                        leave(&engine, &j, &socket);
+                    }
                 }
                 None => break,
             },
@@ -200,7 +202,7 @@ fn frame(
         pending.entry(address).or_default().push(data);
         return true;
     }
-    let (Ok(_), Ok(_token)) = (d.var_uint(), d.var_string()) else { return false };
+    let (Ok(_), Ok(token)) = (d.var_uint(), d.var_string()) else { return false };
     let queued = pending.remove(&address).unwrap_or_default();
     // Opened and joined in one turn: an idle canvas isn't unloaded in between
     let turn = engine.canvas_turns.lock().expect("turns");
@@ -208,6 +210,12 @@ fn frame(
         let _ = out.send(Out::Frame(protocol::permission_denied(&address, "permission-denied")));
         return true;
     };
+    if let Some(epoch) = engine.cache_epoch(&doc_name)
+        && token != format!("epoch:{epoch}")
+    {
+        let _ = out.send(Out::Frame(protocol::permission_denied(&address, "sync-replaced")));
+        return true;
+    }
     let read_only = doc_name
         .strip_prefix("project:")
         .map(str::to_string)
