@@ -73,7 +73,7 @@ test('the panel comes in and plays out; menus and dialogs fade in; a canvas open
   await expect(panel).toHaveClass(/is-leaving/);
   await expect(panel).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'About Lanka…' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   const seen: string[] = [];
@@ -105,7 +105,7 @@ test.describe('with reduced motion', () => {
     await expect(panel).toHaveClass(/is-leaving/);
     await expect(panel).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Lanka menu' }).click();
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     await expect.poll(() => fades('menu')).toEqual([['opacity']]);

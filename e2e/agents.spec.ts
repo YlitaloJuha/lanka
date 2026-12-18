@@ -1,8 +1,8 @@
 // Chat with an agent from Agents in the panel (wide: the list beside the chat): the selection bar opens the chat with a focus, Pick area drags a box on
 // the canvas, the chat lists under the agent without a canvas label, an agent's answer through the HTTP API arrives
 // without a reload, switching canvas shows a quiet line and reaches the agent as `moved`, an answer that asks back shows
-// its choices as buttons (a pick is the next message), nothing pops up over an answer, a step to approve gets Allow and
-// Deny (then folds into one line), and archiving a chat's row folds it away. An earlier ask still answers and resolves.
+// its choices as buttons (a pick is the next message), nothing pops up over an answer, a step to approve gets Approve once and
+// Decline (then folds into one line), and archiving a chat's row folds it away. An earlier ask still answers and resolves.
 // The chat list and a turn's folded steps: chat-list.spec.ts.
 
 import { randomBytes } from 'node:crypto';
@@ -59,7 +59,7 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await expect(row).toContainText('Queued');
   // No canvas label on the chat
   await expect(row).not.toContainText('E2E Agents');
-  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Waiting for agent' })).toBeVisible();
   // Not listening yet: the chat says what to tell Claude Code, with a copy button
   await expect(chat.getByText(/Not listening\. In Claude Code, say lanka listen/)).toBeVisible();
   await expect(chat.getByRole('button', { name: 'Copy lanka listen' })).toBeVisible();
@@ -100,13 +100,16 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await expect(chat.getByRole('button', { name: 'Add as comment' })).toHaveCount(0);
   await expect(chat.locator('.chat-group [title]')).toHaveCount(0);
 
-  // A step that needs approval: Allow or Deny in the chat, and the agent hears the answer
+  // A step that needs approval: Approve once or Decline in the chat, and the agent hears the answer
   await request.get('/api/v1/requests/wait?timeout=0', { headers: auth });
   const asked = (await (await request.post('/api/v1/approvals', { headers: auth, data: { tool_name: 'mcp__plugin_lanka_lanka__create_canvas', tool_input: { title: 'Payments' } } })).json()) as { id: string };
   const card = chat.getByRole('group', { name: `${AGENT} asks to use Lanka: create_canvas` });
   await expect(card).toContainText('{"title":"Payments"}');
-  await expect(chat.getByText(`${AGENT} waits for your OK above`)).toBeVisible();
-  await card.getByRole('button', { name: 'Allow' }).click();
+  await expect(card).toContainText('Canvas approval');
+  await expect(card.getByRole('button', { name: 'Decline' })).toBeVisible();
+  await expect(card).toBeInViewport();
+  await message.fill('Save this draft');
+  await card.getByRole('button', { name: 'Approve once' }).click();
   // Answered, it's one line saying so, which opens to what it asked
   await expect(card).toHaveCount(0);
   const allowed = chat.getByRole('button', { name: /^Allowed Lanka: create_canvas/ });
@@ -114,6 +117,16 @@ test('a chat follows you across canvases and gets its answers live', async ({ pa
   await allowed.click();
   await expect(chat.locator('.chat-approval-row pre')).toHaveText('{"title":"Payments"}');
   expect(await (await request.get(`/api/v1/approvals/${asked.id}?wait=0`, { headers: auth })).json()).toEqual({ state: 'allowed' });
+
+  await expect(message).toHaveValue('Save this draft');
+  const second = await (await request.post('/api/v1/approvals', { headers: auth, data: { tool_name: 'Bash', tool_input: { command: 'echo hello\u202e' } } })).json();
+  const next = chat.getByRole('group', { name: `${AGENT} asks to use Bash` });
+  await expect(next).toContainText('Command approval');
+  await expect(next).toContainText('U+202E');
+  await next.getByRole('button', { name: 'Decline' }).click();
+  await expect(chat.getByRole('button', { name: /^Denied Bash/ })).toBeVisible();
+  expect(await (await request.get(`/api/v1/approvals/${second.id}?wait=0`, { headers: auth })).json()).toEqual({ state: 'denied' });
+  await expect(message).toHaveValue('Save this draft');
 
   // New chat: a row of its own; the old chat keeps its row
   const budgetRow = list.locator('.msg-li').filter({ hasText: AGENT }).filter({ hasText: 'Double the budget' });
@@ -185,7 +198,7 @@ test('archiving a waiting chat takes it off the agent queue', async ({ page, req
   const chat = page.getByRole('region', { name: `Chat with ${ARCHIVE}` });
   await chat.getByLabel(`Message to ${ARCHIVE}`).fill('Anyone there?');
   await chat.getByLabel(`Message to ${ARCHIVE}`).press('Enter');
-  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Waiting for agent' })).toBeVisible();
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toHaveLength(1);
   await win.locator('.msg-li').filter({ hasText: ARCHIVE }).getByRole('button', { name: 'Archive Anyone there?' }).click();
   const archived = win.locator('.ask-archived');
@@ -196,7 +209,7 @@ test('archiving a waiting chat takes it off the agent queue', async ({ page, req
   await archived.locator('summary').click();
   await archived.getByRole('button', { name: new RegExp(ARCHIVE) }).click();
   await chat.getByRole('button', { name: 'Unarchive' }).click();
-  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Waiting for agent' })).toBeVisible();
   await expect(chat.getByLabel(`Message to ${ARCHIVE}`)).toBeVisible();
   await expect(archived.getByRole('button', { name: new RegExp(ARCHIVE), includeHidden: true })).toHaveCount(0);
   expect(((await (await request.get('/api/v1/requests', { headers: auth })).json()) as { requests: unknown[] }).requests).toHaveLength(1);

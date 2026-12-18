@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { EngineSettings, SettingKey, SettingsPatch } from '@lanka/core';
 import { apiBase, mcpUrl, TokensPanel } from '../agents/TokensDialog.tsx';
+import { navigate } from '../router.ts';
 import { CopyButton } from '../ui/CopyButton.tsx';
 
 const ENV: Record<SettingKey, string> = {
@@ -70,17 +71,17 @@ export function StorageSection(props: SectionProps) {
       intro="Canvases are plain folders of JSON and Markdown. People, editors and AI agents can work on them directly."
       patch={() => ({ ...(mbLocked ? {} : { maxUploadMb: Math.max(1, Math.round(Number(mb) || 1)) }), ...(pollLocked ? {} : { watchPoll: poll }) })}
     >
-      <label>
-        Largest upload (MB)
+      <label className="hp-setting">
+        <span>Largest upload (MB) <Locked k="maxUploadMb" settings={settings} /></span>
         <input type="number" min={1} max={10000} value={mb} onChange={(e) => setMb(e.target.value)} disabled={mbLocked} className="h-narrow" />
-        <Locked k="maxUploadMb" settings={settings} />
       </label>
-      <label className="check">
-        <input type="checkbox" checked={poll} onChange={(e) => setPoll(e.target.checked)} disabled={pollLocked} />
-        Check the folder for outside edits by polling
-        <Locked k="watchPoll" settings={settings} />
+      <label className="hp-setting">
+        <span>
+          Check the folder for outside edits by polling <Locked k="watchPoll" settings={settings} />
+          <span className="h-hint">Useful on network shares that miss file events. Uses a little more CPU.</span>
+        </span>
+        <input type="checkbox" className="switch" checked={poll} onChange={(e) => setPoll(e.target.checked)} disabled={pollLocked} />
       </label>
-      <span className="h-hint">For a folder on a network share, where file events don't arrive. Uses a little more CPU.</span>
     </Card>
   );
 }
@@ -92,34 +93,34 @@ export function AiAccessSection() {
   return (
     <section className="h-card">
       <header>
-        <h2>AI</h2>
-        <p className="muted">Connect Claude Code or Codex CLI from the Lanka menu → Connect AI…. Agents work on canvases live through the API, or on the files in the project folder.</p>
+        <h2>Other clients</h2>
+        <p className="muted">Create a token in <button className="link" type="button" onClick={() => navigate('/settings/advanced')}>Advanced</button> to connect an MCP client or a script.</p>
       </header>
       <div className="h-body">
         <div className="h-field">
           MCP server (Streamable HTTP)
           <div className="h-row">
             <code className="h-path">{mcp}</code>
-            <CopyButton text={mcp} />
+            <CopyButton text={mcp} name="Copy MCP server address" />
           </div>
         </div>
         <div className="h-field">
           HTTP API
           <div className="h-row">
             <code className="h-path">{base}</code>
-            <CopyButton text={base} />
+            <CopyButton text={base} name="Copy HTTP API address" />
           </div>
         </div>
-        <ol className="h-steps">
-          <li>Make a token: Settings → Advanced. The agent acts as you.</li>
-          <li>Claude Code and Codex CLI: Lanka menu → Connect AI…. Other MCP clients: the address above, with a token in the same header.</li>
-          <li>
-            Scripts and other agents use the HTTP API. It starts with the guide: <code>{curl}</code>
-          </li>
-          <li>
-            Agents editing files read <code>AGENTS.md</code> and <code>README.md</code> in the project folder. Notes being edited are listed in <code>.lanka/locks.json</code>.
-          </li>
-        </ol>
+        <details className="h-steps">
+          <summary>Connection instructions</summary>
+          <p>For MCP, send the token as <code>Authorization: Bearer $LANKA_TOKEN</code>. The client acts as you.</p>
+          <p>For HTTP, set <code>LANKA_TOKEN</code> and fetch the API guide.</p>
+          <div className="h-row">
+            <code className="h-path" title={curl}>{curl}</code>
+            <CopyButton text={curl} name="Copy API guide command" />
+          </div>
+          <p>Agents editing files should read <code>AGENTS.md</code> and <code>README.md</code> in the project folder. Check <code>.lanka/locks.json</code> for notes being edited.</p>
+        </details>
       </div>
     </section>
   );
@@ -130,7 +131,7 @@ export function AdvancedSection() {
     <section className="h-card">
       <header>
         <h2>API tokens</h2>
-        <p className="muted">For scripts and other AI clients. Connect AI in the Lanka menu sets up both AI CLIs without one.</p>
+        <p className="muted">Create tokens here for scripts and other clients. For Claude Code or Codex CLI, choose Connect AI in the sidebar.</p>
       </header>
       <div className="h-body">
         <TokensPanel />

@@ -42,7 +42,7 @@ test('icons on shapes, a team pack, and Show from a comment', async ({ page, req
   const light = await tileFill();
   expect(light).toBe('rgb(243, 244, 246)');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   await page.getByRole('radio', { name: 'Match theme' }).click();
   await expect.poll(tileFill).not.toBe(light);

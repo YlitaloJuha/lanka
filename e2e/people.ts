@@ -223,8 +223,13 @@ export async function freshEngine(): Promise<{ url: string; stop(): Promise<void
   });
   const own = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('LANKA_')));
   const web = process.env.E2E_WEB_DIST ? { LANKA_WEB_DIST: path.resolve(process.env.E2E_WEB_DIST) } : {};
+  const providers = { CLAUDE_CONFIG_DIR: path.join(dir, 'claude-home'), CODEX_HOME: path.join(dir, 'codex-home') };
   const child = spawn(ENGINE_BIN, [], {
-    env: { ...own, ...web, LANKA_DB: path.join(dir, 'journal.sqlite'), LANKA_LIBRARY: path.join(dir, 'library'), LANKA_DATA_DIR: dir, LANKA_GITHUB_API: FAKE_GITHUB, LANKA_PORT: String(port), LANKA_HOST_BIND: '127.0.0.1', LANKA_ENGINE_KEY: ENGINE_KEY },
+    env: {
+      ...own, ...web, ...providers, HOME: dir, USERPROFILE: dir,
+      LANKA_DB: path.join(dir, 'journal.sqlite'), LANKA_LIBRARY: path.join(dir, 'library'), LANKA_DATA_DIR: dir, LANKA_GITHUB_API: FAKE_GITHUB,
+      LANKA_PORT: String(port), LANKA_HOST_BIND: '127.0.0.1', LANKA_ENGINE_KEY: ENGINE_KEY,
+    },
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });
   await new Promise<void>((resolve, reject) => {
@@ -243,12 +248,20 @@ export async function freshEngine(): Promise<{ url: string; stop(): Promise<void
   };
 }
 
+/** On computers without either CLI, skip the optional setup and continue to New canvas. */
+export async function skipAgentSetup(page: Page) {
+  const skip = page.getByRole('button', { name: 'Start without an agent' });
+  await skip.or(page.getByRole('dialog', { name: 'New canvas' })).waitFor();
+  if (await skip.isVisible()) await skip.click();
+}
+
 /** A person's first start on an engine: their name; the New canvas prompt follows. */
-export async function firstStart(page: Page, name: string) {
-  await page.goto('/');
+export async function firstStart(page: Page, name: string, url = '/') {
+  await page.goto(url);
   await page.getByLabel('What should Lanka call you?').fill(name);
   await page.getByRole('button', { name: 'Trackpad', exact: true }).click();
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await skipAgentSetup(page);
 }
 
 /** The Assistant list's New chat button (its top; the empty pane may offer another of the same name). */

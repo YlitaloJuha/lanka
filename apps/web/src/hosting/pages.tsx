@@ -1,49 +1,93 @@
-// The Settings pages, in the order of the left list, each at `/settings/<id>`. To add one, add an entry here: its group
-// decides where it lists; `render` gets this engine's settings.
+// The Settings pages in navigation order. Search includes the controls on each page.
 
 import type { ReactNode } from 'react';
-import { Bot, CircleUserRound, GitBranch, HardDriveDownload, Wrench, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesColumn, CircleUserRound, Palette, SlidersHorizontal, GitBranch, HardDriveDownload, Plug, Wrench, type LucideIcon } from 'lucide-react';
 import type { EngineSettings, SettingsPatch } from '@lanka/core';
 import type { Crumb } from '../ui/PageHeader.tsx';
+import { ConnectAi } from '../agents/ConnectAi.tsx';
 import { AccountsSection } from './AccountsSection.tsx';
 import { BackupsSection } from './BackupsSection.tsx';
 import { GitSection } from './GitSection.tsx';
 import { RebuildIndexesSection } from './IndexesSection.tsx';
+import { GeneralSection } from './GeneralSection.tsx';
+import { AppearanceSettings } from '../shell/LookDialog.tsx';
 import { AdvancedSection, AiAccessSection, StorageSection } from './sections.tsx';
 
 export interface SettingsPageProps {
   settings: EngineSettings;
   save(patch: SettingsPatch): Promise<void>;
-  /** For pages that draw their own header. */
   crumbs: Crumb[];
+  onClose(): void;
 }
 
 export interface SettingsPageSpec {
   id: string;
   title: string;
-  group: 'You' | 'This computer';
+  group: '' | 'Workspace' | 'Assistant' | 'This computer';
   icon: LucideIcon;
-  /** Under the title. */
+  keywords: string;
   intro?: string;
-  /** The page draws its own `PageHeader` (to put actions or tabs in it). */
-  ownHeader?: true;
+  wide?: true;
   render(p: SettingsPageProps): ReactNode;
 }
 
 export const SETTINGS_PAGES: SettingsPageSpec[] = [
   {
+    id: 'general',
+    title: 'General',
+    group: '',
+    icon: SlidersHorizontal,
+    keywords: 'notifications digest system sounds sidebar canvas order dates wheel',
+    render: () => <GeneralSection />,
+  },
+  {
+    id: 'appearance',
+    title: 'Appearance',
+    group: '',
+    icon: Palette,
+    keywords: 'personalize theme light dark accent colours patterns surfaces diagrams icons',
+    render: (p) => <AppearanceSettings onClose={p.onClose} />,
+  },
+  {
     id: 'accounts',
     title: 'Accounts',
-    group: 'You',
+    group: 'Workspace',
     icon: CircleUserRound,
-    intro: 'The team hosts you sign in to. Publish a project to one from its settings, or join one through an invite link.',
+    keywords: 'team host invite devices sign in out',
+    intro: 'Manage your sign-ins and devices on team hosts. Open an invite link to join a team.',
     render: () => <AccountsSection />,
+  },
+  {
+    id: 'git',
+    title: 'Git',
+    group: 'Workspace',
+    icon: GitBranch,
+    keywords: 'repositories links hosts github gitlab gitea forgejo certificates',
+    wide: true,
+    render: (p) => <GitSection crumbs={p.crumbs} />,
+  },
+  {
+    id: 'ai',
+    title: 'Providers',
+    group: 'Assistant',
+    icon: Plug,
+    keywords: 'ai connect install sign in claude code codex openai cli model effort mcp server http api',
+    render: (p) => <><ConnectAi onChat={p.onClose} /><AiAccessSection /></>,
+  },
+  {
+    id: 'usage',
+    title: 'Usage',
+    group: 'Assistant',
+    icon: ChartNoAxesColumn,
+    keywords: 'ai tokens cost activity runs claude codex input output',
+    render: () => null,
   },
   {
     id: 'backups',
     title: 'Backups',
     group: 'This computer',
     icon: HardDriveDownload,
+    keywords: 'storage snapshots upload files folder polling indexes rebuild',
     render: (p) => (
       <>
         <BackupsSection settings={p.settings} save={p.save} />
@@ -53,17 +97,15 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
     ),
   },
   {
-    id: 'ai',
-    title: 'AI',
+    id: 'advanced',
+    title: 'Advanced',
     group: 'This computer',
-    icon: Bot,
-    render: () => <AiAccessSection />,
+    icon: Wrench,
+    keywords: 'api tokens scripts agents access',
+    render: () => <AdvancedSection />,
   },
-  { id: 'git', title: 'Git', group: 'This computer', icon: GitBranch, ownHeader: true, render: (p) => <GitSection crumbs={p.crumbs} /> },
-  { id: 'advanced', title: 'Advanced', group: 'This computer', icon: Wrench, render: () => <AdvancedSection /> },
 ];
 
-/** Pages that moved or went: the old address lands on Settings' first page or the one that took it over. */
-const MOVED_PAGES: Record<string, string> = { github: 'git', health: 'backups', storage: 'backups' };
+const MOVED_PAGES: Record<string, string> = { github: 'git', health: 'backups', storage: 'backups', providers: 'ai' };
 
 export const settingsPage = (id: string | undefined) => SETTINGS_PAGES.find((p) => p.id === (MOVED_PAGES[id ?? ''] ?? id)) ?? (id ? undefined : SETTINGS_PAGES[0]);

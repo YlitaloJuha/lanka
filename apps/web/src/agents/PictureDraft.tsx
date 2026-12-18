@@ -4,18 +4,22 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, FileText, ImagePlus, Monitor, Paperclip, ScanSearch, X } from 'lucide-react';
+import { ChevronDown, FileText, ImagePlus, Monitor, Paperclip, Pencil, ScanSearch, X } from 'lucide-react';
 import { PDF_MIME, PICTURES, isPdf, type CanvasArea, type CommentFile, type DocFile } from '@lanka/core';
 import { api } from '../api.ts';
 import { announce } from '../ui/announce.ts';
 import { usePopover } from '../ui/usePopover.ts';
 import { areaInView, canvasShown, drawArea } from './asks.ts';
+import { PictureMarkup } from './PictureMarkup.tsx';
+import type { Mark } from './markup.ts';
 
 export interface DraftPicture {
   key: string;
   name: string;
   /** A local copy to show while it uploads (none for a PDF). */
   preview: string;
+  /** Retain the original for further edits until send or removal. */
+  markup?: { source: string; marks: Mark[] };
   pdf?: boolean;
   file?: DocFile;
   error?: string;
@@ -35,6 +39,11 @@ export const pdfFacts = (f: CommentFile) => [f.pages && `${f.pages} ${f.pages ==
 
 /** Picture drafts kept by key while their composer is away (its window moved to another side, or closed). */
 const kept = new Map<string, DraftPicture[]>();
+
+function releasePicture(d: DraftPicture) {
+  if (d.preview) URL.revokeObjectURL(d.preview);
+  if (d.markup) URL.revokeObjectURL(d.markup.source);
+}
 
 /** The pictures waiting to go with the next message; `inThread` counts the ones the thread already has; `keep`
  *  keeps them (uploads finishing meanwhile too) for the next composer with the same key; `pdf`: PDFs too (comments). */
@@ -59,7 +68,7 @@ export function usePictureDraft(canvasId: string | undefined, inThread: number, 
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (!keep) for (const d of live.current) if (d.preview) URL.revokeObjectURL(d.preview);
+      if (!keep) live.current.forEach(releasePicture);
     };
   }, [keep]);
 
@@ -111,10 +120,27 @@ export function usePictureDraft(canvasId: string | undefined, inThread: number, 
     if (no.length) announce(no.join('. '));
   };
 
+  const replace = async (draft: DraftPicture, blob: Blob, marks: Mark[]) => {
+    const { canvas, file: old } = draft;
+    if (!canvas || !old || draft.pdf) throw new Error('The picture is not ready.');
+    const name = draft.name.replace(/\.[^.]*$/, '') + (blob.type === 'image/webp' ? '.webp' : '.png');
+    const file = await api.uploadCommentFile(canvas, blob, name);
+    if (!mounted.current || !live.current.some((d) => d.key === draft.key && d.file?.id === old.id)) {
+      void api.deleteCommentFile(canvas, file.id).catch(() => {});
+      throw new Error('The draft changed. Open the picture again.');
+    }
+    const markup = { source: draft.markup?.source ?? draft.preview, marks };
+    const preview = URL.createObjectURL(blob);
+    setList((l) => l.map((d) => d.key === draft.key ? { ...d, preview, markup, file } : d));
+    if (draft.markup) URL.revokeObjectURL(draft.preview);
+    void api.deleteCommentFile(canvas, old.id).catch(() => {});
+    announce('Picture updated');
+  };
+
   const remove = (key: string) => {
     const d = live.current.find((x) => x.key === key);
     if (!d) return;
-    if (d.preview) URL.revokeObjectURL(d.preview);
+    releasePicture(d);
     setList((l) => l.filter((x) => x.key !== key));
     // Unsent: Lanka would sweep it after a day anyway
     if (d.file && (d.canvas ?? canvasId)) void api.deleteCommentFile((d.canvas ?? canvasId)!, d.file.id).catch(() => {});
@@ -125,7 +151,7 @@ export function usePictureDraft(canvasId: string | undefined, inThread: number, 
   /** After sending: the pictures belong to the message now. Ones added meanwhile stay for the next. */
   const sent = (ids?: string[]) => {
     const gone = live.current.filter((d) => !ids || (d.file && ids.includes(d.file.id)));
-    for (const d of gone) if (d.preview) URL.revokeObjectURL(d.preview);
+    gone.forEach(releasePicture);
     setList((l) => l.filter((d) => !gone.includes(d)));
     setRefused(undefined);
   };
@@ -141,6 +167,7 @@ export function usePictureDraft(canvasId: string | undefined, inThread: number, 
     /** The same, whole, for a comment written straight into its doc. */
     docFiles: ready.map((d) => ({ ...d.file!, ...(d.alt.trim() ? { alt: d.alt.trim() } : {}) })),
     add,
+    replace,
     remove,
     sent,
     describe: (key: string, alt: string) => setList((l) => l.map((d) => (d.key === key ? { ...d, alt } : d))),
@@ -279,7 +306,9 @@ export function AttachButton({ draft }: { draft: PictureDraft }) {
 }
 
 /** The waiting pictures and PDFs: a thumbnail (or a PDF icon), an optional description and × for each. */
-export function PictureChips({ draft, note = 'Pictures go to your agent with your message' }: { draft: PictureDraft; note?: string }) {
+export function PictureChips({ draft, note = 'Pictures go to your agent with your message', markup }: { draft: PictureDraft; note?: string; markup?: boolean }) {
+  const [editing, setEditing] = useState<string>();
+  const picture = editing && draft.list.find((d) => d.key === editing);
   if (!draft.list.length && !draft.refused) return null;
   return (
     <div className="pic-drafts">
@@ -297,6 +326,15 @@ export function PictureChips({ draft, note = 'Pictures go to your agent with you
                   <span className="pic-draft-icon" aria-hidden>
                     <FileText size={22} />
                   </span>
+                ) : markup !== undefined ? (
+                  <button type="button" className="pic-markup-open" aria-label={`Mark up picture ${i + 1}`} title="Mark up picture" aria-haspopup="dialog"
+                    disabled={!markup || !!d.error} onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      setEditing(d.key);
+                    }}>
+                    <img src={d.preview} alt="" />
+                    <span><Pencil size={12} aria-hidden /></span>
+                  </button>
                 ) : (
                   <img src={d.preview} alt="" />
                 )}
@@ -318,6 +356,13 @@ export function PictureChips({ draft, note = 'Pictures go to your agent with you
               </li>
             ))}
           </ul>
+          {picture && createPortal(
+            <PictureMarkup key={picture.key} picture={picture} onCancel={() => setEditing(undefined)} onSave={async (blob, marks) => {
+              await draft.replace(picture, blob, marks);
+              setEditing(undefined);
+            }} />,
+            document.body,
+          )}
           <p className="pic-drafts-note">
             {note} · {draft.list.length} of {PICTURES.perMessage}
           </p>

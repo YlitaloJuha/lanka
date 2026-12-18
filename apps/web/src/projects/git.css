@@ -196,7 +196,7 @@
 }
 
 .git-list button:hover {
-  background: var(--hover);
+  background: var(--button-hover);
 }
 
 .git-list li.is-on button {
@@ -279,12 +279,6 @@
   gap: 10px;
   margin: 0;
   padding-left: 20px;
-}
-
-.git-steps .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 
 .git-notice {

@@ -1,5 +1,11 @@
 -- The journal's schema as the engine creates it.
--- user_version 55
+-- user_version 56
+
+CREATE TABLE agent_usage (
+  day TEXT NOT NULL, cli TEXT NOT NULL, runs INTEGER NOT NULL,
+  input INTEGER NOT NULL, cached INTEGER NOT NULL, output INTEGER NOT NULL,
+  cost_usd REAL, priced INTEGER NOT NULL, PRIMARY KEY (day, cli)
+);
 
 CREATE TABLE agent_edit (
   id TEXT PRIMARY KEY, canvas_id TEXT NOT NULL, node_id TEXT NOT NULL, token_id TEXT NOT NULL,

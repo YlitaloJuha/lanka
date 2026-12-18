@@ -11,12 +11,8 @@
   margin: var(--space-4) 0;
 }
 
-.proposal-in-chat .btn {
-  max-width: 100%;
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
-}
+.proposal-in-chat .btn { max-width: 100%; }
+.proposal-in-chat .btn svg { color: var(--accent-strong); }
 
 .proposal-in-chat .btn span {
   color: var(--fg-2);
@@ -25,6 +21,20 @@
   white-space: nowrap;
   margin-left: var(--space-2);
 }
+
+.proposal-in-chat .btn small, .proposal-switch span {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--muted);
+}
+.proposal-in-chat .btn small { flex: none; }
+@container msgs (max-width: 340px) {
+  .proposal-in-chat .btn small { display: none; }
+}
+
+body:has(> dialog.proposal-dialog[open]) .app.shell { filter: blur(5px); }
+dialog.modal.proposal-dialog::backdrop { background: color-mix(in srgb, var(--island) 54%, transparent); }
 
 dialog.proposal-dialog {
   display: flex;
@@ -73,30 +83,14 @@ dialog.proposal-dialog {
   font-size: var(--text-small);
 }
 
-.proposal-switch {
+.proposal-switch.segmented {
   gap: 0;
-  padding: var(--space-1);
-  border: 1px solid var(--line);
-  background: var(--bg);
-  border-radius: var(--radius);
+  max-width: 100%;
 }
 
-.proposal-switch button {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-small);
-  cursor: pointer;
-  height: var(--control-sm);
-  padding-inline: var(--space-5);
-  border-radius: var(--radius-sm);
-}
-
-.proposal-switch button[aria-pressed='true'] {
-  background: var(--elevated);
-  color: var(--fg);
-  box-shadow: var(--shadow);
+.proposal-switch.segmented button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-4);
 }
 
 .proposal-stage {
@@ -208,4 +202,109 @@ dialog.proposal-dialog {
   .proposal-footer { justify-content: space-between; }
   .proposal-head h2 { order: 1; flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; max-height: 20vh; overflow-y: auto; }
   .proposal-head .icon { margin-left: auto; }
+}
+
+/* Changes offers a readable diff even when the canvas has been zoomed out. */
+.proposal-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(8px, 2vw, 24px);
+  background: var(--bg);
+  border-block: 1px solid var(--line);
+}
+
+.proposal-group {
+  max-width: 960px;
+  margin-inline: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.proposal-group + .proposal-group { margin-top: var(--space-5); }
+
+.proposal-group > header, .proposal-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.proposal-group > header {
+  position: sticky;
+  top: -1px;
+  z-index: 1;
+  background: var(--elevated);
+  border-radius: inherit;
+  padding: var(--space-2) var(--space-5);
+}
+
+.proposal-group input { margin: 0; accent-color: var(--accent-fill); }
+
+.proposal-fold {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-lg);
+  cursor: pointer;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font-weight: 550;
+}
+
+.proposal-fold svg, .proposal-fold small { color: var(--muted); flex: none; }
+.proposal-fold span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: auto;
+}
+
+.proposal-fold b { font: 550 var(--text-small) var(--mono); }
+.proposal-group .is-add { --change: var(--success); }
+.proposal-group .is-del { --change: var(--danger); }
+.proposal-fold b:is(.is-add, .is-del) { color: color-mix(in srgb, var(--change) 66%, var(--fg)); }
+
+.proposal-diff {
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.proposal-diff p { margin: var(--space-2) var(--space-5); color: var(--fg-2); }
+.proposal-diff textarea { width: 100%; font-family: var(--mono); resize: vertical; }
+.proposal-lines {
+  position: relative;
+  padding: 1px var(--space-5) 1px 3em;
+  white-space: pre-wrap;
+  tab-size: 2;
+  min-height: 1lh;
+  font: var(--text-small)/1.7 var(--mono);
+  color: var(--fg-2);
+}
+.proposal-lines:is(.is-add, .is-del) {
+  background: color-mix(in srgb, var(--change) 11%, transparent);
+  box-shadow: inset 2px 0 var(--change);
+  color: var(--fg);
+}
+.proposal-lines span { position: absolute; left: 1em; color: var(--change); user-select: none; }
+.proposal-context {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--text-small);
+  height: var(--control);
+  cursor: pointer;
+}
+.proposal-context:hover, .proposal-fold:hover { color: var(--accent-strong); }
+
+@media (max-width: 480px) {
+  .proposal-head .proposal-switch { order: 2; width: 100%; }
+  .proposal-switch.segmented button { padding-inline: var(--space-2); }
+  .proposal-group > header { padding-inline: var(--space-3); }
 }

@@ -13,6 +13,9 @@ pub mod attention;
 pub mod chat_routes;
 pub mod chats;
 pub mod claude;
+mod cli_install;
+mod cli_login;
+mod cli_setup;
 pub mod code_folders;
 pub mod comments;
 pub mod diagrams;
@@ -23,6 +26,7 @@ pub mod layout;
 pub mod mcp;
 pub mod mcp_views;
 pub mod plugin;
+mod progress;
 pub mod read;
 pub mod repo;
 pub mod review;
@@ -31,6 +35,7 @@ pub mod routes;
 pub mod runner;
 pub mod schema;
 mod suggestions;
+mod usage;
 pub mod watch_routes;
 pub mod watching;
 pub mod write;
@@ -110,6 +115,7 @@ pub struct Around {
     /// Ring polls per token.
     pub ring_seen: Mutex<HashMap<String, Wait>>,
     pub runner: runner::Runner,
+    pub(crate) setups: cli_setup::Setups,
     suggestions: Mutex<()>,
     /// Calls per token in the current minute (`AgentApi.spent`).
     spent: Mutex<HashMap<String, (i64, u32)>>,
@@ -127,6 +133,7 @@ impl Default for Around {
             watch_waits: Mutex::default(),
             ring_seen: Mutex::default(),
             runner: Default::default(),
+            setups: Default::default(),
             suggestions: Default::default(),
             spent: Mutex::default(),
         }
@@ -189,6 +196,7 @@ pub fn now_ms() -> i64 {
 
 /// The native routes of this step, added to the router.
 pub fn routes(router: axum::Router<std::sync::Arc<crate::native::Engine>>) -> axum::Router<std::sync::Arc<crate::native::Engine>> {
+    let router = router.route("/api/ai/usage", axum::routing::get(usage::list));
     ai_clis::routes(claude::routes(watch_routes::routes(chat_routes::routes(router))))
 }
 

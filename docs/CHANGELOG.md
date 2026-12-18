@@ -7,19 +7,34 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Lanka 1.0
 - **1.0.0 everywhere:** the app, the engine, the host and their packages carry 1.0.0, and the README no longer calls Lanka a pre-release. There is no 1.0 download yet: build it from source (INSTALL.md).
 
+### Providers, usage and chat controls
+- The desktop startup screen uses the same KA tile and lowercase wordmark as the Mac title bar. The loading indicator follows your reduced motion setting. If Lanka can't open, long errors wrap above **Try again**.
+- Fixed a freeze when a canvas was moved to the trash while Lanka checked project folders for changes.
+- Replacing the desktop app while it is running keeps Settings and other pages available until you restart to use the new build.
+- The sidebar keeps **Settings**, **Usage**, **Connect AI**, **Help** and **Profile** visible at the bottom. Select your initials for Accounts, Personalize, Theme and About Lanka.
+- **Settings** and **Usage** open over your workspace. **General** brings together notifications, sidebar choices and the scroll wheel. **Appearance** shows a live preview.
+- Set up Claude Code, Codex CLI or both on first launch or in **Settings → Providers**. Lanka installs missing CLIs, guides you through browser sign-in and connects your tools. You can leave Settings and return to check progress, cancel or retry.
+- **Usage** charts background runs on this computer by day and provider. Alongside tokens and reported costs, **Limits** shows remaining allowances and reset times when the CLI reports them.
+- Collapse the sessions list to give your chat more room. Hover over the sessions button or focus it with Tab to see other chats working, waiting for approval or ready to read. Lanka remembers your choice on this device.
+- Click a picture in the composer to draw, highlight or add labels before sending it. You can reopen the preview to change the marks.
+- Hover over a mark in the left margin of chat to preview a question and reply. Click to jump there without losing your place when a new answer arrives.
+- See elapsed time and live tool activity from local CLI runs. Expand **Worked for…** to review the steps.
+- Tool requests stay above your draft with **Approve once** and **Decline**. Choose **Changes** to compare proposed edits line by line before applying selected notes.
+- Search models, save favorites and pick a reasoning effort for each provider in chat. **Read only** lets you ask about the canvas without drafting or publishing edits.
+
 ### Project access and settings
 - Comments keep syncing when a teammate becomes a viewer or regains edit access. An unfinished comment stays in the open panel until editing is available again.
 - Saving a project name preserves changes to agent watching, estimate units and automatic completion made in another window. If two people rename the project at once, the dialog lets you choose which name to keep.
 
 ### Visual notes and the floating Assistant
 - Choose **Cancel reply** to stop a pending or running answer. Your conversation and any draft stay in place.
-- Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works with either edit mode.
+- Use **Web search** in AI chat to ask Claude Code or Codex CLI to look up public information and link sources. It applies to one message and works with all three access modes.
 - Codex and Claude now **Suggest edits** in private chat by default. Review note changes and new canvases privately. Choose **Direct edit** with Shift+Tab for a single message. This replaces Plan first.
 - **AI chat** shows attached and embedded images as clickable thumbnails. Open one to see it at full size or download an attachment from the viewer. Thinking shows a single spinner in the chat list.
 - **New project** opens with the cursor in the name field. Press Enter to create the project or use **Import ZIP…** to bring one back.
-- **AI chat** shows short progress phrases and keeps approvals and failures visible. Codex CLI now answers in the background. Choose **Retry** to pick up a saved message without posting it twice.
+- **AI chat** keeps approvals and failures visible. Codex CLI now answers in the background. Choose **Retry** to pick up a saved message without posting it twice.
 - Open **AI chat** from the canvas toolbar. Collapse the conversation to keep your draft, watch for answers and restore the same session.
-- **Dark** now uses the black palette. The frame defaults to 100% opacity and 50% grain. Personalize previews connector styles, icon tiles and the selected background.
+- **Dark** now uses the black palette. The frame defaults to 100% opacity. The frame and canvas no longer have grain, even with an older saved appearance. Personalize previews connector styles, icon tiles and the selected background.
 - Markdown notes show checklist progress, copyable colour swatches and an optional cover. Try the **Welcome to Lanka** template or the updated tour.
 - Move and resize chat over the canvas. Switch sessions on the left, check the provider logo by the model and ask for an inline diagram.
 - **Personalize** has a **Background texture** dropdown and **Revert to defaults**.
@@ -28,7 +43,7 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ### Reviewing agent edits
 - **Review changes** groups local agent edits by session and compares note text, diagrams and task details. MCP Apps can show the same comparison and refresh a canvas preview. Undo stops if the note has changed again.
 - Shared canvases credit an agent edit to the agent and the teammate it worked for.
-- The journal upgrades to schema 55 on first launch. Back up your data before upgrading if you need to return to a previous build.
+- The journal upgrades to schema 56 on first launch. Back up your data before upgrading if you need to return to a previous build.
 
 ### Reading and navigating a canvas
 - Flowchart arrows meet the icon tile even when its caption is wider than the icon.
@@ -73,7 +88,7 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 - **Trusting your own certificate authority:** Settings → Git, the admin guide and the guide now say to add the authority's certificate to the computer's trust store (Keychain Access on a Mac, the Windows certificate store) and restart Lanka. The engine never read `NODE_EXTRA_CA_CERTS`.
 - **Note locks are gone for good:** an old `"style": { "isLocked": true }` in a canvas.json no longer pins its note (nothing could clear it). It still loads, and the library guides no longer mention it.
 - **From source:** the engine needs `LANKA_ENGINE_KEY` (16 characters or more) and the browser the same key as its `lanka-engine` cookie; INSTALL, CONTRIBUTING and the settings table say so. Claude Code's plugin from an engine without a public address points at `http://127.0.0.1:<port>`, not `https://localhost`.
-- **Docs match the code:** ARCHITECTURE and the code map name the Rust files instead of the TypeScript server's classes; Settings is Accounts, Backups, AI, Git and Advanced; deleted canvases are under **Deleted** in the sidebar and deleted notes under **Changes** → ⋯ → **Recently deleted**; headless runs ask in the chat before an ask-first step; no Flow motion on arrows; HARDENING drops pdf.js, team icon packs and an in-app restore the engine doesn't have. The issue forms no longer name Hosting → Updates, Download diagnostics or interface contracts.
+- **Docs match the code:** ARCHITECTURE and the code map name the Rust files instead of the TypeScript server's classes; Settings includes Accounts, Git, Providers, Usage, Backups and Advanced; deleted canvases are under **Deleted** in the sidebar and deleted notes under **Changes** → ⋯ → **Recently deleted**; headless runs ask in the chat before an ask-first step; no Flow motion on arrows; HARDENING drops pdf.js, team icon packs and an in-app restore the engine doesn't have. The issue forms no longer name Hosting → Updates, Download diagnostics or interface contracts.
 - **Dead code out:** the Caddy root certificate (`LANKA_CADDY_ROOT_FILE`, `lanka-root.crt` in the plugin, `NODE_EXTRA_CA_CERTS` in Claude Code's settings and headless runs); the routes nothing called (`/api/claude/local/session`, `/api/icons/packs`, `/api/milestones/current`, `/api/canvases/:id/stats`) and eight unused web API methods; a fresh journal no longer makes the tables only the one-time moves or the cut team icon packs read (older journals keep them); config entries for files and paths that are gone (the WebKit smoke list, a lint override, the Vite `/claude` proxy, the docs test's Electron and Caddy leftovers).
 
 ### Saves, backups and sync hold up (audit fixes)

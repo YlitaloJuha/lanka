@@ -28,6 +28,12 @@ Specs import `test` and `expect` from `e2e/test.ts` (it gives every context the 
 
 `pnpm test:webkit` runs a smoke set in WebKit (`E2E_WEBKIT`), for people on Safari.
 
+### Offline provider setup
+
+Run `pnpm test:providers` with Playwright Chromium installed. It builds the web app and Rust examples, then drives the browser against a real local engine. The tests cover first launch, setting up both providers, cancelling, retrying after failure, returning to sign-in after reload and receiving a first chat reply through each provider’s MCP bridge.
+
+Each test gets a temporary home, provider configuration and engine data folder. `e2e/providers/fixture.ts` supplies shell or PowerShell scripts that install a stand-in CLI in each vendor’s usual location under that home. The test-only Cargo feature `setup-testing` reads installers from `LANKA_TEST_SETUP_DIR` and suppresses external browser launches. The stand-ins simulate Claude’s code prompt and the Codex browser callback. No provider downloads, accounts or credentials are needed.
+
 ### The monkey
 
 `MONKEY_MS=150000 MONKEY_SEED=1,2,3 pnpm test:e2e e2e/monkey.spec.ts`: random clicks, keys, drags and typing on a seeded canvas; fails on an uncaught error, a crash screen or a 5xx (skipped unless `MONKEY_MS` is set). Seeds don't replay exactly: the app answers at its own pace. The `NaN` console lines it ignores come from camera moves while a filled window hides the page.
@@ -85,7 +91,7 @@ Installed apps with the updater enabled read the published release’s `latest.j
 
 ## Claude Code
 
-The desktop app's Connect (Lanka menu → Connect AI…) writes the plugin folder with `.mcp.json` starting the app as `Lanka --mcp` (stdio), and its hooks and ring monitor as `Lanka --hook <kind>` and `Lanka --ring` (`apps/desktop-rs/src/cli.rs` execs the engine's `bridge.rs`; exec-form hooks, no `sh`, so Windows needs no Git for Windows for them). `claude plugin validate <folder>` checks it. [CLAUDE-CODE.md](CLAUDE-CODE.md) is the user's side.
+Connecting Claude Code in **Settings → Providers** writes the plugin folder with `.mcp.json` starting the app as `Lanka --mcp` (stdio), and its hooks and ring monitor as `Lanka --hook <kind>` and `Lanka --ring` (`apps/desktop-rs/src/cli.rs` execs the engine's `bridge.rs`; exec-form hooks, no `sh`, so Windows needs no Git for Windows for them). `claude plugin validate <folder>` checks it. [CLAUDE-CODE.md](CLAUDE-CODE.md) is the user's side.
 
 ## The host's admin page
 
@@ -93,7 +99,7 @@ The desktop app's Connect (Lanka menu → Connect AI…) writes the plugin folde
 
 ## Checking private edit suggestions
 
-Run `pnpm test:e2e chat-list.spec.ts two-people.spec.ts tour.spec.ts` with the stub providers. Check both edit modes, publishing a new canvas, a teammate’s view before and after applying a selection, and what happens if a selected note changes during review. The Rust MCP tests cover stale requests, cancellation, revoked access and conflicting updates. After changing library or plugin instructions, run `node scripts/engine-assets.ts` and check the generated Markdown alongside the [agent guide](CLAUDE-CODE.md#private-chat-edit-modes).
+Run `pnpm test:e2e chat-list.spec.ts two-people.spec.ts tour.spec.ts` with the stub providers. Check all three canvas access modes, publishing a new canvas, a teammate’s view before and after applying a selection, and what happens if a selected note changes during review. The Rust MCP tests cover stale requests, cancellation, revoked access and conflicting updates. After changing library or plugin instructions, run `node scripts/engine-assets.ts` and check the generated Markdown alongside the [agent guide](CLAUDE-CODE.md#private-chat-edit-modes).
 
 ## MCP App views in real hosts
 

@@ -20,6 +20,7 @@ export interface Frame {
   tab: PanelTab;
   /** Keep existing open/closed preferences and remember a minimized chat. */
   assistant: boolean | 'collapsed';
+  sessionsCollapsed?: boolean;
   /** `list`: the Assistant's chat list beside an open chat; `assistant`: the floating window’s height. */
   size: { sidebar: number; panel: number; list: number; assistant: number; assistantWidth: number };
 }
@@ -32,8 +33,8 @@ export const SIZES = {
   sidebar: { initial: 248, min: 200, max: 400 },
   panel: { initial: 376, min: 300, max: 640 },
   list: { initial: 232, min: 168, max: 420 },
-  assistant: { initial: 376, min: 248, max: 960 },
-  assistantWidth: { initial: 830, min: 340, max: 1440 },
+  assistant: { initial: 560, min: 248, max: 960 },
+  assistantWidth: { initial: 934, min: 340, max: 1440 },
 } as const;
 
 const DEFAULT: Frame = { panel: false, tab: 'tasks', assistant: false, size: { sidebar: SIZES.sidebar.initial, panel: SIZES.panel.initial, list: SIZES.list.initial, assistant: SIZES.assistant.initial, assistantWidth: SIZES.assistantWidth.initial } };
@@ -71,6 +72,7 @@ export function readFrame(): Frame {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Frame> | null;
     if (saved) return {
       ...(saved.collapsed === true ? { collapsed: true } : {}),
+      ...(saved.sessionsCollapsed === true ? { sessionsCollapsed: true } : {}),
       panel: !!saved.panel,
       tab: isTab(saved.tab) ? saved.tab : DEFAULT.tab,
       assistant: saved.assistant === 'collapsed' ? 'collapsed' : saved.assistant === true,

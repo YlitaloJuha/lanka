@@ -28,6 +28,8 @@ The mark and wordmark are Inter ExtraBold letters turned into outlines (filled p
 - Keep clear space around the mark of at least a quarter of its size.
 - Don't recolour the letters, stretch the tile, or set "lanka" in another font in place of the wordmark.
 
+The desktop startup screen loads `apps/desktop-rs/ui/lanka.svg` before the engine starts. Regenerate it with `node scripts/brand-assets.ts`. It uses the Mac title bar’s proportions and the same outlines in both themes.
+
 ## Colour
 
 | Token | Light | Dark | Use |
@@ -61,7 +63,7 @@ Controls come in three heights: `--control-sm` 24 px, `--control` 28 px (the def
 
 ## The frame
 
-Lanka's frame is calm, like Linear: a sidebar on the frame, with the page, the right panel and the Assistant as solid islands on it. The frame is frosted glass with a glow of the accent. In the desktop app the window blurs what is behind it (vibrancy on a Mac, Mica on Windows 11) and the frame lets it through at the person's window opacity; on Windows 10, in a plain browser or when the system asks for less transparency it is a solid gradient. A person can make the glow four corners, each with its own colour and strength, and add a fine grain; text on the frame stays readable against every corner.
+Lanka's frame is calm, like Linear: a sidebar on the frame, with separate surfaces for the page, the right panel and the Assistant. The frame is frosted glass with a glow of the accent. In the desktop app the window blurs what is behind it (vibrancy on a Mac, Mica on Windows 11) and the frame and canvas let it through at the person's window opacity. On Windows 10, in a plain browser or when the system asks for less transparency both stay solid. A person can make the glow four corners, each with its own colour and strength. Text on the frame stays readable against every corner.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -73,16 +75,22 @@ Lanka's frame is calm, like Linear: a sidebar on the frame, with the page, the r
 
 - **Sizes:** the page's and the panel's headers are 44 px (`--header-h`). Islands have 10 px corners (`--island-radius`) and sit 4 px apart (`--island-gap`).
 - **Corners:** menus, popovers and dialogs 12 px (`--radius-lg`); floating bars and tooltips 8 px (`--radius`); controls 6 px (`--radius-sm`).
-- **Only the frame is see-through:** islands, floating bars, menus, popovers and dialogs stay solid `--elevated` with `--line` and a shadow; nothing uses `backdrop-filter`. Dialogs dim the page with `--scrim`.
+- **The frame and canvas share window opacity.** Notes, headers, panels, floating bars, menus, popovers and dialogs stay solid `--elevated` with `--line` and a shadow; nothing uses `backdrop-filter`. Dialogs dim the page with `--scrim`.
 - **Content hues:** `--syntax` (code keywords, math chips), `--info`, `--success`, `--warning`, `--danger`. Pills pair a hue with a shape, so state never rests on colour alone.
 
 Every colour is a token with a light and a dark value (`light-dark()`), so dark mode needs no extra rules.
 
 ## Screenshots
 
-The README pictures live in `docs/images` (`canvas-light`, `canvas-dark`, `overview`, `assistant`) and use made-up demo content only: the "Weather station" project of a team that makes solar weather stations, as in the built-in templates. The frost alert plan shows the weather station cover, palette, live checklist and flowcharts. The Assistant screenshot uses a scripted Codex reply with a snooze decision drawn in chat. The pictures are taken at 1440 px wide in a plain browser, so the frame is its solid gradient. To take one from the dev app: run `node scripts/capture-server.ts` while `pnpm dev` runs, then `await lankaCapture('name')` in the console (`apps/web/src/dev/capture.ts`); it saves the picture, compressed, in `docs/images`.
+The README and landing page use the fictional Weather station project in `docs/images`. Keep the example consistent with **New canvas → Welcome to Lanka**. The forecast calls for frost at 05:00, the station sends its first warning at 02:00 and snooze lasts until 06:00.
 
-The README's feature panels (`feature-live`, `feature-diagrams`, `feature-plan`, `feature-git`, `feature-ai`, each with a `-dark` twin) show one feature each in one set layout: its pill, a headline and one line at the top, and a scene of the real app on a frosted glass card below, over a grainy glow of Lanka blue and the syntax violet (film grain like the frame's own). The scenes are not screenshots cut to fit: a dev-only page (`apps/web/scenes.html`, never in the build) composes each one from the app's own components and CSS, sized for the card, on the made-up "Weather station" team (Maya Lind and Bea Costa), so nothing is sliced at an edge. `node scripts/feature-panels.ts` renders them all, light and dark (`--theme` for one, `--out <dir>` to try them elsewhere); run it again after a UI change. To change a scene, edit `apps/web/src/dev/scenes/scenes.tsx` and its data in `demo.ts`. Each panel's words follow the Voice below: a claim goes in only when the scene shows it.
+- `canvas-light.png` and `canvas-dark.png` show the same field test, forecast table, checklist and diagrams in the two themes. Use the Mac layout with the KA tile, wordmark and history arrows visible.
+- `overview.png` shows the milestones and the **Push alert** card linked to pull request #42.
+- `assistant.png` shows a scripted private review of the revised snooze rule and a new field test. Use fictional data and no real provider credentials.
+
+To capture an app view, run `node scripts/capture-server.ts` alongside `pnpm dev`, then call `await lankaCapture('name')` in the browser console. The helper in `apps/web/src/dev/capture.ts` saves the picture in `docs/images`.
+
+The five feature panels pair a short caption with a scene built from the app’s components. Run `node scripts/feature-panels.ts` to render all five in both themes. Pass a name (`live`, `diagrams`, `plan`, `git` or `ai`) to render one pair, `--theme` to select a theme or `--out <dir>` to preview changes elsewhere. Edit the captions in `apps/web/src/dev/scenes/Panel.tsx`, scenes in `scenes.tsx` and sample data in `demo.ts`. Check that each caption describes something visible in its scene.
 
 ## Voice
 

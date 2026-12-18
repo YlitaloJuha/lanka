@@ -48,6 +48,13 @@ test('a watching agent reports a flagged change, and its person posts it', async
   await ann.reload();
   await expect(ann.getByRole('img', { name: 'Watched by Watcher for Ann Admin' })).toBeVisible();
 
+  // The watch loads separately. The bell enables preferences once Ann's own doc has synced,
+  // so the report will arrive as a new notification after the bell's initial snapshot.
+  const bell = ann.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: /^Notifications/ });
+  await bell.click();
+  await expect(ann.getByRole('combobox', { name: 'Notifications from Personal', exact: true })).toBeEnabled();
+  await bell.click();
+
   // The watcher reports
   const agent = { authorization: `Bearer ${watcher.token}` };
   const report = await request.post('/api/v1/reports', {

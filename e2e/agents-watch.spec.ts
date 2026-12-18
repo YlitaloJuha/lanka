@@ -94,7 +94,7 @@ test('a chat stays in the Agents window after its agent’s token is disconnecte
   const { requests } = (await (await request.get('/api/v1/requests/wait?timeout=0', { headers: auth })).json()) as { requests: { id: string }[] };
   expect((await request.post(`/api/v1/requests/${requests[0]!.id}/reply`, { headers: auth, data: { text: 'It says 12.' } })).status()).toBe(201);
 
-  // Disconnect (Lanka menu → Connect AI… → Disconnect, or Settings → Advanced): the token goes
+  // Disconnect (Connect AI → Disconnect, or Settings → Advanced): the token goes
   expect(await page.evaluate(async (id) => (await fetch(`/api/tokens/${id}`, { method: 'DELETE' })).status, made.tokenId)).toBeLessThan(300);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Sidebar' })).toBeVisible();

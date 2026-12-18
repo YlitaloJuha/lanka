@@ -1,0 +1,181 @@
+.pic-markup-open {
+  display: grid;
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.pic-markup-open span {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--button-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--button-shadow);
+}
+
+.pic-markup-open:is(:hover, :focus-visible) span {
+  background: var(--accent-fill);
+  border-color: transparent;
+  color: var(--accent-fg);
+}
+
+body:has(> dialog.markup-dialog[open]) .app.shell { filter: blur(5px); }
+dialog.modal.markup-dialog::backdrop { background: color-mix(in srgb, var(--island) 54%, transparent); }
+
+dialog.markup-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 1280px);
+  height: 90dvh;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  border-radius: var(--radius-xl);
+}
+
+.markup-header, .markup-bar, .markup-footer, .markup-dialog [role=group] {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.markup-header {
+  padding: var(--space-5) var(--space-6);
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.markup-header h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-note);
+  font-weight: 600;
+}
+
+.markup-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.markup-bar {
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: var(--space-4);
+  gap: var(--space-3) var(--space-6);
+}
+
+.markup-bar > [role=group] {
+  position: relative;
+  gap: var(--space-1);
+}
+
+.markup-bar > [role=group] + [role=group]::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  height: 20px;
+  border-left: 1px solid var(--line);
+}
+
+.markup-bar .icon {
+  width: var(--control-lg);
+  height: var(--control-lg);
+}
+
+.markup-color span {
+  width: 17px;
+  height: 17px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 50%;
+}
+
+.markup-color[aria-pressed=true] span {
+  outline: 1.5px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.markup-width {
+  width: 17px;
+  border-radius: var(--radius-sm);
+  background: currentColor;
+}
+
+/* The sheet fits the available space, while its bitmap stays at upload resolution. */
+.markup-stage {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-7);
+  border-block: 1px solid var(--line);
+  background: radial-gradient(circle, var(--line-strong) 0.7px, transparent 0.9px) center / 16px 16px, var(--bg);
+}
+
+.markup-sheet {
+  position: relative;
+  flex: none;
+  margin: auto;
+  box-shadow: var(--shadow);
+}
+
+.markup-sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--panel);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.markup-sheet canvas[data-tool=text] { cursor: text; }
+.markup-sheet canvas[data-tool=eraser] { cursor: cell; }
+.markup-stage > .lk-loading { margin: auto; }
+
+.markup-label {
+  position: absolute;
+  width: min(190px, 100%);
+  box-shadow: var(--shadow);
+}
+
+.markup-footer {
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  gap: var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.markup-footer .form-error { margin: 0; }
+
+.markup-footer .markup-fit {
+  min-width: 44px;
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 770px) {
+  .markup-bar > [role=group] + [role=group]::before { display: none; }
+  .markup-bar { column-gap: var(--space-3); }
+  .markup-bar .icon { width: var(--control); height: var(--control); }
+  .markup-stage { padding: var(--space-5); }
+  .markup-header, .markup-footer { padding: var(--space-4); gap: var(--space-2); }
+  .markup-file { visibility: hidden; }
+}

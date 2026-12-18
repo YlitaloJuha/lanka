@@ -515,6 +515,27 @@ export interface AgentAttention {
 /** The subscription CLIs the Assistant works with. */
 export type AiCliId = 'claude' | 'codex';
 
+/** Local calendar day and CLI. Cached input is part of input, and only priced runs contribute to costUsd. */
+export interface AiUsageDay {
+  day: string;
+  cli: AiCliId;
+  runs: number;
+  input: number;
+  cached: number;
+  output: number;
+  priced: number;
+  costUsd: number | null;
+}
+
+/** Last allowance explicitly reported by a local CLI. Times are Unix milliseconds. */
+export interface AiUsageLimit {
+  cli: AiCliId;
+  window: 'session' | 'weekly' | 'monthly' | 'credit';
+  recordedAt: number;
+  resetsAt: number | null;
+  remainingPercent: number;
+}
+
 /** Models each CLI offers, as it knows them (`--model`); any other id works too ("Other model…"). A blank id is the CLI's own default. */
 export const AI_MODELS: Record<AiCliId, readonly { id: string; name: string; blurb: string }[]> = {
   claude: [
@@ -536,22 +557,25 @@ export const AI_MODELS: Record<AiCliId, readonly { id: string; name: string; blu
 /** Any model id a person types: letters, digits and . _ : / @ -. */
 export const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$/;
 
-/** How hard Claude Code thinks (`--effort`); blank is its own default. The other CLIs have no such flag. */
+/** Claude's --effort and Codex's model_reasoning_effort. Blank keeps the CLI default. */
 export const AGENT_EFFORTS = [
-  { id: '', name: 'Default', blurb: 'Claude Code’s own choice' },
-  { id: 'low', name: 'Low', blurb: 'Quick answers, small edits, lookups' },
-  { id: 'medium', name: 'Medium', blurb: 'Most work' },
-  { id: 'high', name: 'High', blurb: 'Unfamiliar code, tricky changes' },
-  { id: 'xhigh', name: 'Extra high', blurb: 'Hard design problems and long changes; more tokens' },
-  { id: 'max', name: 'Max', blurb: 'The hardest problems; slow, and can overthink' },
+  { id: '', name: 'Default', blurb: 'Use the CLI’s own setting' },
+  { id: 'low', name: 'Low', blurb: 'Quick answers and small edits' },
+  { id: 'medium', name: 'Medium', blurb: 'Everyday tasks' },
+  { id: 'high', name: 'High', blurb: 'Tricky changes and analysis' },
+  { id: 'xhigh', name: 'Extra high', blurb: 'Complex design and planning' },
+  { id: 'max', name: 'Max', blurb: 'Deepest reasoning, most tokens' },
 ] as const;
 export type AgentEffort = (typeof AGENT_EFFORTS)[number]['id'];
+export const CODEX_EFFORTS = AGENT_EFFORTS.filter((e) => e.id !== 'max');
+export type CodexEffort = (typeof CODEX_EFFORTS)[number]['id'];
 
-/** The model and effort of Lanka's own runs (blank: the CLI's own default, nothing passed). `models`: the Codex override. */
+/** The model and effort of Lanka's own runs. Claude uses the original fields, Codex its own overrides. */
 export interface AgentThinking {
   model: string;
   effort: AgentEffort;
   models?: { codex?: string };
+  efforts?: { codex?: CodexEffort };
 }
 export const DEFAULT_THINKING: AgentThinking = { model: '', effort: '' };
 /** The old Normal and Demanding choices, read as a model and an effort. */
@@ -569,7 +593,9 @@ export function readThinking(v: unknown): AgentThinking | undefined {
   if (model === undefined || effort === undefined) return undefined;
   const m = r.models && typeof r.models === 'object' ? (r.models as Record<string, unknown>) : {};
   const codex = readModel(m.codex);
-  return { model, effort, ...(codex ? { models: { codex } } : {}) };
+  const efforts = r.efforts && typeof r.efforts === 'object' ? (r.efforts as Record<string, unknown>) : {};
+  const reasoning = CODEX_EFFORTS.find((e) => e.id === efforts.codex)?.id;
+  return { model, effort, ...(codex ? { models: { codex } } : {}), ...(reasoning ? { efforts: { codex: reasoning } } : {}) };
 }
 
 export const modelName = (id: string) =>
@@ -591,6 +617,13 @@ export interface ClaudeLocalInfo {
   elsewhere?: string;
 }
 
+/** Transient setup in the local engine. Only the active sign-in can provide a browser link. */
+export interface AiSetup {
+  phase: 'downloading' | 'installing' | 'verifying' | 'checking' | 'queued' | 'signing-in' | 'awaiting-code' | 'connecting' | 'ready' | 'failed' | 'cancelled';
+  url?: string;
+  error?: string;
+}
+
 /** `GET /api/ai/clis`: one of the subscription CLIs Connect AI offers. */
 export interface AiCli {
   id: AiCliId;
@@ -601,6 +634,13 @@ export interface AiCli {
   what: string;
   /** Its program is on this computer. */
   found: boolean;
+  /** The app can open npm in a terminal to install this missing CLI. */
+  canInstall?: boolean;
+  canSetup?: boolean;
+  installCommand?: string;
+  setup?: AiSetup;
+  /** The detected executable on this computer. */
+  path?: string;
   connected: boolean;
   /** Hooks and the ring that wakes a session: Claude Code only. */
   hooks: boolean;
@@ -1672,6 +1712,8 @@ export interface AgentChatMessage {
   options?: string[];
   /** Only the person can authorize live edits, for one message. */
   direct?: true;
+  /** The agent can read and reply but cannot stage or publish canvas edits. */
+  readOnly?: true;
   suggestions?: CanvasSuggestion[];
   /** The person requested web search for this message only. */
   webSearch?: true;
@@ -1679,7 +1721,7 @@ export interface AgentChatMessage {
   cancelled?: true;
 }
 
-/** What Claude Code reported about one run. All but the time may be missing. */
+/** What a local provider reported about one run. All but the time may be missing. */
 export interface AgentRunFacts {
   ms: number;
   /** Everything read and written in the run, all its turns together. */
@@ -1694,6 +1736,14 @@ export interface AgentRunFacts {
   steps?: AgentRunStep[];
   /** What it changed: notes on canvases and files, with lines added and removed. */
   changes?: AgentRunChange[];
+}
+
+/** Transient tool activity for the pending private message. Labels come from the engine. */
+export interface AgentRunProgress {
+  messageId: string;
+  startedAt: string;
+  activity?: string;
+  steps: AgentRunStep[];
 }
 
 export interface AgentRunStep {
@@ -1759,6 +1809,7 @@ export interface AgentChat {
   waiting?: true;
   /** The agent has picked the newest message up. */
   picked?: true;
+  progress?: AgentRunProgress;
 }
 
 /** A step an agent's Claude Code asks its person to allow (a permission prompt), in their chat instead of its terminal. */
@@ -1774,7 +1825,10 @@ export interface AgentApproval {
 }
 
 /** A chat in the Agents panel's list: no messages, the newest line. */
-export interface AgentChatSummary extends Omit<AgentChat, 'messages' | 'approvals'> {
+export interface AgentChatSummary extends Omit<AgentChat, 'messages' | 'approvals' | 'progress'> {
+  /** Only the live label and start time. Steps and approval details stay in the individual chat. */
+  progress?: Pick<AgentRunProgress, 'startedAt' | 'activity'>;
+  pendingApproval?: true;
   last?: { text: string; byAgent?: true; at: string };
   count: number;
 }
@@ -1786,8 +1840,8 @@ export interface AgentChatRequest {
   from: string;
   /** The person's newest message. */
   message: string;
-  /** Chat writes become private suggestions unless the person explicitly chose direct edits. */
-  editMode?: 'suggest' | 'direct';
+  /** Canvas access for this message. Defaults to private suggestions. */
+  editMode?: 'read-only' | 'suggest' | 'direct';
   messageId?: string;
   /** Search the public web and link sources for this request only. */
   webSearch?: true;

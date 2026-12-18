@@ -5,21 +5,28 @@ import { useId, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, CircleCheck, CircleMinus, FileText, Hand, StickyNote, X } from 'lucide-react';
 import { costText, durationText, modelName, runFactsText, stepsLine, tokensText, type AgentApproval, type AgentRunFacts } from '@lanka/core';
 import { Detail, DetailCard, WhenCard } from '../ui/Detail.tsx';
+import { visibleRequest } from './ApprovalCard.tsx';
 import { formatClock } from '../ui/dates.ts';
 
-/** "2 steps · 1 note · 2 min 45 s ›": opens to each step, its tool and what it worked on. */
+export function elapsed(ms: number) {
+  const secs = Math.max(0, Math.round(ms / 1000));
+  return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`;
+}
+
+/** Keep the duration even when the CLI reports no tool calls. */
 export function StepsLine({ run }: { run: AgentRunFacts }) {
   const [open, setOpen] = useState(false);
   const list = useId();
   const steps = run.steps ?? [];
-  if (!steps.length) return null;
+  const duration = `Worked for ${elapsed(run.ms)}`;
+  if (!steps.length) return run.ms > 0 ? <div className="chat-steps">{duration}</div> : null;
   const failed = steps.some((s) => s.failed);
   const line = stepsLine(run);
   return (
     <div className={`chat-steps ${open ? 'is-open' : ''}`}>
-      <button type="button" className="chat-steps-line" aria-expanded={open} aria-controls={list} onClick={() => setOpen((o) => !o)}>
-        {failed ? <X size={13} className="chat-mark is-failed" aria-hidden /> : <Check size={13} className="chat-mark is-done" aria-hidden />}
-        <span>{line}</span>
+      <button type="button" className="chat-steps-line" title={line} aria-expanded={open} aria-controls={list} onClick={() => setOpen((o) => !o)}>
+        {failed ? <X size={13} className="chat-mark is-failed" aria-hidden /> : null}
+        <span>{run.ms ? duration : line}{failed && run.ms ? ' · Step failed' : ''}</span>
         {open ? <ChevronDown size={13} aria-hidden className="chat-steps-chevron" /> : <ChevronRight size={13} aria-hidden className="chat-steps-chevron" />}
       </button>
       {open && (
@@ -44,14 +51,14 @@ export function ApprovalRow({ approval: a }: { approval: AgentApproval }) {
   const [open, setOpen] = useState(false);
   if (a.state === 'waiting') return null;
   const words = APPROVAL_WORDS[a.state];
-  const detail = a.detail && a.detail !== '{}' ? a.detail : undefined;
+  const detail = a.detail && a.detail !== '{}' ? visibleRequest(a.detail) : undefined;
   const Icon = a.state === 'allowed' ? CircleCheck : a.state === 'denied' ? Hand : CircleMinus;
   return (
     <div className={`chat-approval-row is-${a.state}`}>
       <button type="button" className="chat-approval-line" aria-expanded={detail ? open : undefined} disabled={!detail} onClick={() => setOpen((o) => !o)}>
         <Icon size={13} className="chat-mark" aria-hidden />
         <span>
-          {words} <b>{a.tool}</b>
+          {words} <b>{visibleRequest(a.tool)}</b>
           {detail && <span className="chat-step-target"> · {detail.split('\n')[0]}</span>}
         </span>
         {detail && (open ? <ChevronDown size={13} aria-hidden className="chat-steps-chevron" /> : <ChevronRight size={13} aria-hidden className="chat-steps-chevron" />)}
@@ -72,7 +79,7 @@ export function TurnFooter({ at, run, extra }: { at: string; run?: AgentRunFacts
       ]
     : [];
   return (
-    <span className="chat-time">
+    <span className={extra?.length ? 'chat-time has-flags' : 'chat-time'}>
       <Detail tip={run ? <DetailCard title="This answer" aside={formatClock(at)} rows={rows} /> : <WhenCard at={at} />} tabbable>
         {parts.join(' · ')}
       </Detail>

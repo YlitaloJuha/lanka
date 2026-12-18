@@ -1,5 +1,5 @@
 // The Assistant, floating over the open page: my chats, my watching agents' reports and earlier asks in a narrow list (its top:
-// Filter, New chat, Close); the open one beside it (or in its place, when the panel is narrow). The list is the only switcher; the
+// Filter, New chat); the open one beside it (or in its place, when the panel is narrow). The list is the only switcher; the
 // chat in front is remembered in my own doc (front-chat.ts). It stays mounted while closed, so the selection bar's Ask can open
 // it and the sidebar counts new answers.
 
@@ -20,6 +20,7 @@ import { cliOf } from './RunPickers.tsx';
 import { frontChat, setFrontChat } from './front-chat.ts';
 import { announce } from '../ui/announce.ts';
 import { AskList } from './AskList.tsx';
+import { SessionsToggle } from './SessionsToggle.tsx';
 import { asking, useAsking } from './asks.ts';
 import { Listening, AskThread } from './AskThread.tsx';
 import { useConnecting } from './connecting.ts';
@@ -27,14 +28,16 @@ import { StartSession } from './StartSession.tsx';
 import { askState, useAsks } from './useAsks.ts';
 import { unseen, useAgentChats } from './useAgentChats.ts';
 import { api } from '../api.ts';
+import { navigate } from '../router.ts';
 import { isExpired, useAgents } from '../account/tokens.ts';
 import { ReportView } from './ReportView.tsx';
 import { useWatchAsk, takeReport, useReportRequest, useWatching } from './useReports.ts';
 import { WatchDialog } from './WatchDialog.tsx';
-import { ClaudeSetupDialog } from './ClaudeSetup.tsx';
 import './conversation.css';
 import './agents.css';
 import { showTip } from '../onboarding/Tips.tsx';
+
+const openProviders = () => navigate('/settings/ai');
 
 interface Props {
   me: AppUser;
@@ -71,7 +74,6 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
     shell.openAssistant();
     setWatchDialog(true);
   }, [watchAsk, shell.openAssistant]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [setupDialog, setSetupDialog] = useState(false);
 
   /** The chat with an agent (the last one written to, else the first): made when there is none; `fresh`: New chat, in a tab of its own. */
   const startChat = useCallback(
@@ -150,7 +152,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
     }
     chats.reload();
   };
-  /** The provider selector: a new chat with the other agent; an empty chat I leave is closed. */
+  /** Switching agents starts a new chat. Keep the old one if it has messages or an unsent draft. */
   const pickAgent = async (tokenId: string, from: string, wasEmpty: boolean) => {
     await startChat(tokenId, true);
     if (wasEmpty) await archiveChat(from);
@@ -174,9 +176,9 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
         canvas={shell.ctx.canvas}
         onBack={back}
         onCurrent={() => void startChat(tokenId)}
-        onConnect={() => setSetupDialog(true)}
+        onConnect={openProviders}
         agents={agents}
-        onPickAgent={(id) => void pickAgent(id, openChatId, openChatSummary?.count === 0)}
+        onPickAgent={(id, hasDraft) => pickAgent(id, openChatId, !hasDraft && openChatSummary?.count === 0)}
       />
     );
   } else if (openReport) {
@@ -216,7 +218,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
         <b>The assistant isn’t connected yet</b>
         <p>Connect Claude Code or Codex CLI, then chat with the assistant here. Any MCP client works too, with an API token.</p>
         <div className="msgs-empty-actions">
-          <button className="btn primary" onClick={() => setSetupDialog(true)}>
+          <button className="btn primary" onClick={openProviders}>
             Connect AI…
           </button>
           <button className="btn" onClick={onTokens}>
@@ -258,6 +260,15 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
     shell.closeAssistant();
     shell.focusMain();
   };
+  const collapsed = !!shell.frame.sessionsCollapsed;
+  const newChat = (
+    <button type="button" className="icon chat-new" data-intent="create" title="New chat" aria-label="New chat" onClick={() => void startChat(undefined, true)}>
+      <SquarePen size={15} aria-hidden />
+    </button>
+  );
+  const closeButton = (
+    <button type="button" className="icon" aria-label="Close the Assistant" title={`Close the Assistant (${modKey}J)`} onClick={close}><X size={15} aria-hidden /></button>
+  );
   return (
     <InAssistant badge={answered + watching.unread}>
       {compact && (
@@ -268,15 +279,20 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
             <BadgeMark badge={answered + watching.unread} />
             <ChevronUp size={15} aria-hidden />
           </button>
-          <button type="button" className="icon" aria-label="Close the Assistant" title="Close the Assistant" onClick={close}><X size={15} /></button>
+          {closeButton}
         </div>
       )}
-      <div className={`msgs ${inPane ? 'has-pane' : ''}`} style={{ '--msgs-list-w': `${listW}px` } as CSSProperties}>
+      <div className={`msgs${inPane ? ' has-pane' : ''}${collapsed ? ' sessions-collapsed' : ''}`} style={{ '--msgs-list-w': `${listW}px` } as CSSProperties}>
         <div className="msgs-in">
-          <button type="button" className="icon chat-collapse" aria-label="Collapse AI chat" title="Collapse AI chat" onClick={shell.collapseAssistant}>
-            <Minus size={16} />
-          </button>
-          <div className="msgs-list">
+          <div className="chat-window-controls">
+            {collapsed && (openChatId || openReport || openAsk) && newChat}
+            <button type="button" className="icon chat-collapse" aria-label="Collapse AI chat" title="Collapse AI chat" onClick={shell.collapseAssistant}>
+              <Minus size={16} aria-hidden />
+            </button>
+            {closeButton}
+          </div>
+          <SessionsToggle collapsed={collapsed} onToggle={shell.toggleSessions} chats={chats.chats} agents={agents} current={openChatId} reload={chats.reload} />
+          <div className="msgs-list" id="assistant-sessions">
             <AskList
               chats={chats.chats}
               onChat={(tokenId) => void startChat(tokenId)}
@@ -290,10 +306,8 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
                 setShown(id);
                 setInPane(true);
               }}
-              onNew={() => setSetupDialog(true)}
-              onNewChat={() => void startChat(undefined, true)}
-              onClose={close}
-              closeKey={`${modKey}J`}
+              onNew={openProviders}
+              newChat={newChat}
               onArchive={(id) => void archiveChat(id)}
               error={asks.error}
             />
@@ -302,7 +316,6 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
           <div className="msgs-pane">{content}</div>
         </div>
       </div>
-      {setupDialog && <ClaudeSetupDialog onClose={() => setSetupDialog(false)} />}
       {watchDialog && watching.subs && (
         <WatchDialog
           {...(watchAsk?.project ? { project: watchAsk.project } : {})}
@@ -313,7 +326,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
           onTokens={onTokens}
           onSetup={() => {
             setWatchDialog(false);
-            setSetupDialog(true);
+            openProviders();
           }}
         />
       )}

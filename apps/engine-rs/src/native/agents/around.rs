@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-const APPROVAL_MS: i64 = 4 * 60_000;
+pub(super) const APPROVAL_MS: i64 = 4 * 60_000;
 
 fn agent_of(c: &Caller) -> R<&Agent> {
     c.agent.as_ref().ok_or_else(|| ApiErr::forbidden("Only agents (API tokens) use this"))
@@ -70,8 +70,12 @@ impl Engine {
         let chat = self
             .runner_chat(&agent.token_id)
             .unwrap_or_else(|| self.chat_open(&agent.token_id, &agent.name, false));
+        self.ask_in_chat(agent, &chat, tool_name, input)
+    }
+
+    fn ask_in_chat(&self, agent: &Agent, chat: &str, tool_name: &str, input: &Value) -> R<Value> {
         let (tool, detail) = approval_words(tool_name, input);
-        let made = self.chat_ask_approval(&chat, &tool, &detail).map_err(ApiErr::bad)?;
+        let made = self.chat_ask_approval(chat, &tool, &detail).map_err(ApiErr::bad)?;
         self.notify_send(
             &[self.person_id()],
             "agent",
@@ -109,6 +113,41 @@ impl Engine {
         }
     }
 
+    // A Codex confirmation answers just this question. It grants no permissions and performs no edit.
+    pub(super) fn codex_permission_prompt(&self, c: &Caller, tool: &str, input: &Value) -> R<Value> {
+        let agent = agent_of(c)?;
+        c.may_change()?;
+        let stale = || ApiErr::forbidden("Confirmation requires an active, writable private Codex request.");
+        let pending = || {
+            let _guard = self.agents_around.suggestions.lock().expect("suggestions");
+            let p = self.writable_bound_chat(c, &agent.token_id)?.ok_or_else(stale)?;
+            if c.session.is_none()
+                || p.delivered_at.as_ref().is_none_or(|at| at < &p.last_at)
+                || self.runner_progress(&agent.token_id, &p.chat_id, &p.message_id).is_none()
+            {
+                return Err(stale());
+            }
+            Ok(p)
+        };
+        let turn = pending()?;
+        if !self.codex_can_confirm(tool) {
+            return Err(ApiErr::forbidden("This tool is unavailable in your Codex configuration."));
+        }
+        let name = format!("{}__{tool}", super::chats::LANKA_TOOLS_RULE);
+        let made = self.ask_in_chat(agent, &turn.chat_id, &name, input)?;
+        let id = made["id"].as_str().ok_or_else(stale)?;
+        loop {
+            let state = self.agent_approval_state(c, id, 1000, &AtomicBool::new(false))?;
+            if !pending().is_ok_and(|p| p.message_id == turn.message_id && p.chat_id == turn.chat_id) {
+                self.chat_settle(id, "expired");
+                return Err(stale());
+            }
+            if state != "waiting" {
+                return Ok(Self::permission_answer(&state, input));
+            }
+        }
+    }
+
     /// `permissionPrompt`: asks the person in their chat to allow a step, waits for Allow or Deny (4 minutes), and answers in the shape Claude Code reads.
     pub fn agent_permission_prompt(&self, c: &Caller, tool_name: &str, input: &Value, cancel: &AtomicBool) -> R<Value> {
         if tool_name == format!("{}__create_canvas", super::chats::LANKA_TOOLS_RULE) && self.suggestion_turn(c)?.is_some() {
@@ -117,13 +156,17 @@ impl Engine {
         let made = self.agent_ask_approval(c, tool_name, input)?;
         let id = made["id"].as_str().unwrap_or("").to_string();
         let state = self.agent_approval_state(c, &id, APPROVAL_MS + 1000, cancel)?;
-        Ok(match state.as_str() {
+        Ok(Self::permission_answer(&state, input))
+    }
+
+    fn permission_answer(state: &str, input: &Value) -> Value {
+        match state {
             "allowed" => json!({ "behavior": "allow", "updatedInput": input }),
             "denied" => {
                 json!({ "behavior": "deny", "message": "Your person denied this in Lanka. Say so in your reply and stop; don't try another way around it." })
             }
             _ => json!({ "behavior": "deny", "message": "Your person didn't answer in Lanka in time, which counts as a no. Say so in your reply and stop." }),
-        })
+        }
     }
 }
 
@@ -170,8 +213,7 @@ impl Engine {
         let before = person.len().checked_sub(2).map(|i| person[i]);
         let canvas_of = |id: Option<&str>| id.map(|id| json!({ "id": id, "title": listed.get(id).cloned().unwrap_or_else(|| GONE_CANVAS.to_string()) }));
         let from = self.me().1;
-        let ids: Vec<String> = rows.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
-        let files = self.chat_files_for(&ids);
+        let files = self.chat_files_for(&rows);
         let live: Vec<&Value> = rows
             .iter()
             .filter(|m| files.get(m["id"].as_str().unwrap_or("")).is_some_and(|f| !f.is_empty()))
@@ -271,7 +313,13 @@ impl Engine {
             })
             .collect();
         let mut r = json!({ "id": request, "kind": "chat", "from": from, "message": newest["text"] });
-        r["editMode"] = json!(if newest["direct"] == true { "direct" } else { "suggest" });
+        r["editMode"] = json!(if newest["readOnly"] == true {
+            "read-only"
+        } else if newest["direct"] == true {
+            "direct"
+        } else {
+            "suggest"
+        });
         r["messageId"] = newest["id"].clone();
         if newest["webSearch"] == true {
             r["webSearch"] = json!(true);
@@ -315,7 +363,7 @@ impl Engine {
         let files = if m.attachments.is_empty() {
             None
         } else {
-            self.chat_files_for(&[mid.to_string()]).remove(mid)
+            self.chat_files_for(std::slice::from_ref(&row)).remove(mid)
         };
         Ok(Some(to_message(&row, &|_| None, files.as_ref())))
     }
@@ -330,8 +378,7 @@ impl Engine {
             if info.token_id != agent.token_id {
                 return Err(ApiErr::not_found("No such request"));
             }
-            let ids: Vec<String> = self.chat_messages(chat).iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect();
-            let has = self.chat_files_for(&ids).values().flatten().any(|f| f["id"] == pid);
+            let has = self.chat_files_for(&self.chat_messages(chat)).values().flatten().any(|f| f["id"] == pid);
             let canvas: Option<String> = has
                 .then(|| {
                     self.db

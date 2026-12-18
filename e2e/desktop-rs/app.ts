@@ -113,10 +113,15 @@ export class Win {
     await this.eval((d, n) => d.fill(d.byPlaceholder('Your name')!, n), name);
     await this.eval((d) => d.click(d.byRole('button', 'Trackpad')!));
     await this.eval((d) => d.click(d.byRole('button', /^Start$/)!));
+    await this.until((d) => {
+      const skip = d.byRole('button', /^Start without an agent$/);
+      if (skip) d.click(skip);
+      return skip || d.byRole('button', /^Profile$/);
+    });
     await this.signedIn(name);
   }
 
-  signedIn = (name = 'Maya Test') => this.until((d, n) => d.visible(d.byTitle(new RegExp(`· ${n}$`))), name, 30_000);
+  signedIn = (name = 'Maya Test') => this.until((d, n) => d.byRole('button', /^Profile$/)?.getAttribute('aria-description') === n, name, 30_000);
 
   /** The New canvas prompt after a first start: Blank is focused; Enter makes it. */
   async newBlankCanvas() {
@@ -144,7 +149,8 @@ test.afterEach(async () => {
 export async function startApp(data = mkdtempSync(path.join(os.tmpdir(), 'lanka-app-')), env: Record<string, string> = {}, args: string[] = []): Promise<AppRun> {
   if (!existsSync(APP_EXE)) throw new Error(`No app at ${APP_EXE}: cargo build -p lanka-desktop --features e2e`);
   rmSync(path.join(data, 'window', 'e2e.json'), { force: true });
-  const proc = spawn(APP_EXE, args, { env: { ...process.env, LANKA_DESKTOP_DATA: data, LANKA_DESKTOP_ENGINE: ENGINE_EXE, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const providers = { CLAUDE_CONFIG_DIR: path.join(data, 'claude-home'), CODEX_HOME: path.join(data, 'codex-home') };
+  const proc = spawn(APP_EXE, args, { env: { ...process.env, ...providers, LANKA_DESKTOP_DATA: data, LANKA_DESKTOP_ENGINE: ENGINE_EXE, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
   started.add(proc);
   let stderr = '';
   proc.stderr!.setEncoding('utf8').on('data', (d: string) => (stderr = (stderr + d).slice(-4000)));

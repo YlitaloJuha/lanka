@@ -1,12 +1,30 @@
 // What a browser gives for free, in the Tauri app's real window: downloads, drops, pages that try to leave, the guide and
 // Back, the frosted frame, and the updater's word in the menu.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ownPage, quit, startApp, type AppRun } from './app.ts';
+import { ENGINE_EXE, ROOT, ownPage, quit, startApp, type AppRun } from './app.ts';
+
+test('startup loads the bundled logo without an engine and retries into the workspace', async () => {
+  const data = mkdtempSync(path.join(os.tmpdir(), 'lanka-start-'));
+  const engine = path.join(data, path.basename(ENGINE_EXE));
+  const run = await startApp(data, { LANKA_DESKTOP_ENGINE: engine, LANKA_WEB_DIST: path.join(ROOT, 'apps/web/dist') });
+  try {
+    await run.win.waitForUrl(/[?]error=/);
+    await run.win.until((d) => d.visible(d.byRole('button', 'Try again')));
+    await run.win.until(() => !!document.querySelector<HTMLImageElement>('img[alt="Lanka"]')?.naturalWidth);
+    expect(await run.win.eval(() => document.getElementById('failed-text')?.textContent)).toContain(path.basename(engine));
+    copyFileSync(ENGINE_EXE, engine);
+    await run.win.eval((d) => d.click(d.byRole('button', 'Try again')!));
+    const page = await ownPage(run);
+    await page.firstStart();
+  } finally {
+    await quit(run);
+  }
+});
 
 test('downloads and drops work; a file never replaces the page', async () => {
   const folder = mkdtempSync(path.join(os.tmpdir(), 'lanka-downloads-'));
@@ -157,6 +175,27 @@ test('a link to the API guide opens in the window, and Back leads out of it: the
   await quit(run);
 });
 
+test('Settings loads inside the desktop window and survives reload', async () => {
+  const run = await startApp();
+  const page = await ownPage(run);
+  await page.firstStart();
+  await page.newBlankCanvas();
+  const canvas = await page.url();
+  await page.eval((d) => d.click(d.byRole('button', /^Settings$/)!));
+  await page.waitForUrl(/\/settings$/);
+  await page.until((d) => d.visible(d.byLabel('Canvas order')));
+  await page.eval((d) => d.click(d.byRole('link', /^Appearance$/)!));
+  await page.waitForUrl(/\/settings\/appearance$/);
+  await page.menu('reload');
+  await page.until((d) => d.visible(d.byRole('dialog', 'Settings')) && d.visible(d.byRole('heading', /^Appearance$/)));
+  await page.until((d) => d.visible(d.byRole('slider', 'Window opacity')));
+  expect(await page.eval((d) => !!d.byText(/grain/i, d.byRole('dialog', 'Settings')!))).toBe(false);
+  await page.eval((d) => d.press('Escape'));
+  await page.waitForUrl(canvas);
+  await page.until((d) => d.visible(document.querySelector('.react-flow__pane')));
+  await quit(run);
+});
+
 test('the frame is frosted where the system blurs the window: see-through, with the accent’s glow', async () => {
   test.skip(process.platform !== 'darwin', 'Vibrancy is the Mac’s; Windows 11 gets Mica, Windows 10 a solid frame');
   const run = await startApp();
@@ -180,9 +219,30 @@ test('the frame is frosted where the system blurs the window: see-through, with 
       island: getComputedStyle(document.querySelector('.shell-main')!).backgroundColor,
     };
   });
-  expect(look).toMatchObject({ frost: 'mac', titlebar: true, page: 'rgba(0, 0, 0, 0)', opacity: '100%', top: '40px', controls: [18, 18, 18, 18, 18] });
+  expect(look).toMatchObject({ frost: 'mac', titlebar: true, page: 'rgba(0, 0, 0, 0)', opacity: '100%', top: '40px', controls: [18, 18, 18, 18] });
   expect(look.frame).toContain('radial-gradient');
-  // Islands stay solid
+  // The default page stays opaque until the owner changes Window opacity.
   expect(look.island).toMatch(/^rgb\(/);
+  await page.eval((d) => d.click(d.byRole('button', /^Settings$/)!));
+  await page.until((d) => d.visible(d.byLabel('Canvas order')));
+  await page.eval((d) => d.click(d.byRole('link', /^Appearance$/)!));
+  await page.until((d) => d.visible(d.byRole('slider', 'Window opacity')));
+  await page.eval((d) => d.press('Home', d.byRole('slider', 'Window opacity')));
+  await page.until((d) => d.byRole('slider', 'Window opacity')?.getAttribute('aria-valuenow') === '30');
+  await page.eval((d) => d.press('Escape'));
+  await page.until((d) => d.visible(document.querySelector('.react-flow__pane')));
+  const paper = await page.eval(() => {
+    const alpha = (selector: string) => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fillStyle = getComputedStyle(document.querySelector(selector)!).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Math.round(ctx.getImageData(0, 0, 1, 1).data[3]! / 2.55);
+    };
+    return {
+      reduced: matchMedia('(prefers-reduced-transparency: reduce)').matches,
+      shell: alpha('.app.shell'), page: alpha('.shell-main'), canvas: alpha('.react-flow'), header: alpha('.shell-head'),
+    };
+  });
+  expect(paper).toMatchObject({ shell: 0, page: 0, canvas: paper.reduced ? 100 : 30, header: 100 });
   await quit(run);
 });

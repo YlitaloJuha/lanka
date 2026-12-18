@@ -47,9 +47,8 @@ export interface TourStop {
   action?: 'ai' | 'hosting';
   /** The card lists what an agent can do. */
   abilities?: true;
-  /** The menu it opens (outlined with its button), and the item in it to point at. */
-  menu?: 'lanka' | 'inbox';
-  menuItem?: string;
+  /** The popover it opens and outlines with its button. */
+  menu?: 'inbox';
 }
 
 export const TOUR_STOPS: readonly TourStop[] = [
@@ -61,8 +60,8 @@ export const TOUR_STOPS: readonly TourStop[] = [
   { id: 'agents', targets: ['assistant'], assistant: true, title: 'The Assistant', text: 'Press ⌘J to chat with Claude Code or Codex CLI. Suggest edits lets you review changes privately. Press Shift+Tab in chat for a direct edit on the next message. Your assistant can', abilities: true, action: 'ai' },
   { id: 'notifications', targets: ['notifications'], menu: 'inbox', title: 'Notifications', text: 'Check the bell for mentions, replies, assignments and answers from your assistant.' },
   { id: 'view', targets: ['view', 'status', 'read'], canvas: true, title: 'Canvas view', text: 'Click the percentage to fit the canvas. Choose Read to step through notes, then Exit reading or Esc to return. Status shows blockers and acceptance checks.' },
-  { id: 'menus', targets: ['lanka-menu'], menu: 'lanka', title: 'The Lanka menu', text: 'In Personalize, try a theme or change Background texture. Choose Connect AI to set up an assistant. Help includes shortcuts and this tour.' },
-  { id: 'hosting', targets: ['lanka-menu'], menu: 'lanka', menuItem: 'hosting', action: 'hosting', title: 'Settings', text: 'Manage team hosts, backups and Git in Settings. Open Advanced for API tokens.' },
+  { id: 'menus', targets: ['sidebar-actions'], title: 'Sidebar actions', text: 'Choose Connect AI to set up an assistant or Usage to check its activity. Help has shortcuts and this tour. Select your initials to change the theme or open Personalize.' },
+  { id: 'hosting', targets: ['settings'], action: 'hosting', title: 'Settings', text: 'Manage team hosts, backups and Git in Settings. Open Advanced for API tokens.' },
 ];
 
 export const TOUR_END = { title: 'That’s it', text: 'Try selecting a note and pressing F to read it. You can replay this tour from Help → Take the tour.' };

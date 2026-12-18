@@ -134,9 +134,10 @@ export async function editSnooze() {
   await sleep(800);
   // The caret in the diagram, as arrow keys would put it: its text shows for editing
   const view = EditorView.findFromDOM(noteEl('snooze')!.querySelector<HTMLElement>('.cm-editor')!);
-  const at = view?.state.doc.toString().indexOf('sequenceDiagram') ?? -1;
-  if (!view || at < 0) return;
-  view.dispatch({ selection: { anchor: at + 'sequenceDiagram'.length } });
+  if (!view) return;
+  const firstMessage = view.state.doc.toString().indexOf('App->>Cloud');
+  if (firstMessage < 0) return;
+  view.dispatch({ selection: { anchor: view.state.doc.lineAt(firstMessage).to } });
   view.focus();
   await sleep(800);
 }

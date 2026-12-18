@@ -49,6 +49,9 @@ import type {
   AboutInfo,
   ApiToken,
   AiCli,
+  AiSetup,
+  AiUsageDay,
+  AiUsageLimit,
   ClaudeLocalInfo,
   CodeFolderRow,
   ClaudeSetupInfo,
@@ -205,7 +208,7 @@ export const api = {
   suggestionContext: (id: string) => request<{ notes: import('@lanka/core').PreviewNote[] }>('GET', `/api/v1/canvases/${encodeURIComponent(id)}`),
   decideSuggestions: (id: string, messageId: string, revision: string, selected?: { id: string; text?: string }[]) =>
     request<{ canvasId?: string }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/suggestions`, { messageId, revision, ...(selected ? { selected } : { discard: true }) }),
-  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; direct?: boolean; webSearch?: boolean }) =>
+  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; direct?: boolean; readOnly?: boolean; webSearch?: boolean }) =>
     request<AgentChatMessage>('POST', `/api/agent-chats/${encodeURIComponent(id)}/messages`, body),
   archiveAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/archive`),
   unarchiveAgentChat: (id: string) => request<{ current: boolean }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/unarchive`),
@@ -342,6 +345,14 @@ export const api = {
   claudeLocal: () => request<ClaudeLocalInfo>('GET', '/api/claude/local'),
   claudeLocalThinking: (thinking: AgentThinking) => request<{ thinking: AgentThinking }>('PUT', '/api/claude/local/thinking', { thinking }),
   aiClis: () => request<{ clis: AiCli[] }>('GET', '/api/ai/clis'),
+  aiUsage: () => request<{ days: AiUsageDay[]; limits: AiUsageLimit[] }>('GET', '/api/ai/usage'),
+  aiSetups: () => request<{ setups: Partial<Record<AiCli['id'], AiSetup>> }>('GET', '/api/ai/clis/setup'),
+  aiSetup: (id: AiCli['id']) => request<AiSetup>('POST', `/api/ai/clis/${id}/setup`, {}),
+  aiCancelSetup: (id: AiCli['id']) => request<{ ok: true }>('DELETE', `/api/ai/clis/${id}/setup`),
+  aiSetupCode: (id: AiCli['id'], code: string) => request<{ ok: true }>('POST', `/api/ai/clis/${id}/setup/code`, { code }),
+  aiCheck: (id: AiCli['id']) => request<{ auth: 'signed-in' | 'signed-out' | 'unknown' }>('POST', `/api/ai/clis/${id}/check`, {}),
+  aiInstall: (id: AiCli['id']) => request<{ ok: true }>('POST', `/api/ai/clis/${id}/install`, {}),
+  aiLogin: (id: AiCli['id']) => request<{ ok: true }>('POST', `/api/ai/clis/${id}/login`, {}),
   aiConnect: (id: AiCli['id']) => request<{ steps: string[] }>('POST', `/api/ai/clis/${id}/connect`, {}),
   aiDisconnect: (id: AiCli['id']) => request<{ steps: string[] }>('DELETE', `/api/ai/clis/${id}/connect`),
   aiSession: (id: AiCli['id']) => request<{ ok: true }>('POST', `/api/ai/clis/${id}/session`, {}),

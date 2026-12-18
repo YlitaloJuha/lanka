@@ -1,6 +1,6 @@
 import { backFromMissing } from './markdown/lens.ts';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Bot, FolderPlus, Info, ListTodo, PanelRight, Palette as PaletteIcon, Plug, Plus, CircleHelp, KeyRound, Settings, Trash2, X } from 'lucide-react';
+import { Bell, Bot, ChartNoAxesColumn, FolderPlus, Info, ListTodo, PanelRight, Palette as PaletteIcon, Plug, Plus, CircleHelp, KeyRound, Settings, Trash2, X } from 'lucide-react';
 import { hostOf, wordsOf, type AppNotification, type AppUser, type CanvasEntry, type LoadIssue, type ProjectInfo, type SessionInfo } from '@lanka/core';
 import { ApiError, api } from './api.ts';
 import { CanvasPage } from './canvas/CanvasPage.tsx';
@@ -28,7 +28,6 @@ import { NewProjectDialog, ProjectDialog } from './projects/ProjectDialog.tsx';
 import { JoinPage } from './hosting/JoinPage.tsx';
 import { SyncConflicts } from './hosting/SyncConflicts.tsx';
 import { TokensDialog } from './agents/TokensDialog.tsx';
-import { ClaudeSetupDialog } from './agents/ClaudeSetup.tsx';
 import { HelpDialog } from './shell/HelpDialog.tsx';
 import { AboutDialog } from './shell/AboutDialog.tsx';
 import { LookDialog } from './shell/LookDialog.tsx';
@@ -53,6 +52,7 @@ import { loadOnboarding, showNote } from './shell/onboarding.ts';
 import { useTasksBadge } from './tasks/useMyTasks.ts';
 import { Loading } from './ui/Throbber.tsx';
 
+const ProviderSetup = lazy(() => import('./agents/ConnectAi.tsx').then((m) => ({ default: m.ConnectAi })));
 const SettingsPage = lazy(() => import('./hosting/SettingsPage.tsx').then((m) => ({ default: m.SettingsPage })));
 const MyTasks = lazy(() => import('./tasks/MyTasks.tsx'));
 
@@ -82,7 +82,13 @@ export function App() {
   useEffect(() => loadSession(), [loadSession]);
 
   if (!session) return <main className="auth">{error ? <p className="form-error" role="alert">{error}</p> : <p className="muted"><Loading /></p>}</main>;
-  if (session.firstStart) return <FirstStart onDone={loadSession} />;
+  if (session.firstStart) return (
+    <FirstStart onDone={loadSession} providers={(clis) => (
+      <Suspense fallback={<Loading />}>
+        <ProviderSetup initial={clis} onStart={loadSession} />
+      </Suspense>
+    )} />
+  );
   return <Workspace key={session.user.id} me={session.user} />;
 }
 
@@ -122,7 +128,6 @@ function Workspace({ me }: { me: AppUser }) {
   const [dialog, setDialog] = useState<
     | 'about'
     | 'look'
-    | 'claude'
     | 'help'
     | 'tokens'
     | 'newProject'
@@ -138,10 +143,10 @@ function Workspace({ me }: { me: AppUser }) {
   const canStart = library.projects.some((p) => p.canCreate);
   const prompted = useRef(false);
   useEffect(() => {
-    if (prompted.current || !loaded || shared.error || pathname !== '/') return;
+    if (settings || prompted.current || !loaded || shared.error || pathname !== '/') return;
     prompted.current = true;
     if (!library.canvases.length && canStart && !dialogOpen()) setDialog({ create: undefined });
-  }, [loaded, shared.error, pathname, library.canvases.length, canStart]);
+  }, [settings, loaded, shared.error, pathname, library.canvases.length, canStart]);
   const importAsked = useImportRequest();
   const selectedId = useCanvasRoute();
   const projectRoute = useProjectRoute();
@@ -201,7 +206,7 @@ function Workspace({ me }: { me: AppUser }) {
 
   // --- What the shell shows ---
 
-  const page: ShellContext['page'] = settings ? 'settings' : tasksPage || joinPage ? 'tasks' : projectRoute ? 'project' : selectedId && selected ? 'canvas' : 'empty';
+  const page: ShellContext['page'] = tasksPage || joinPage ? 'tasks' : projectRoute ? 'project' : selectedId && selected ? 'canvas' : 'empty';
   const contextProject = page === 'project' ? openProject : page === 'canvas' ? library.projects.find((p) => p.id === selected?.projectId) : undefined;
   // Links into the linked repo become chips for the project in view
   const repoSummary = contextProject?.repo;
@@ -278,12 +283,11 @@ function Workspace({ me }: { me: AppUser }) {
       <ImplementHost />
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(undefined)} />}
       {dialog === 'tokens' && <TokensDialog onClose={() => setDialog(undefined)} />}
-      {dialog === 'claude' && <ClaudeSetupDialog onClose={() => setDialog(undefined)} />}
       {dialog === 'look' && (
         <LookDialog
           onClose={() => {
             setDialog(undefined);
-            setTimeout(() => document.querySelector<HTMLElement>('[data-tour="lanka-menu"]')?.focus());
+            setTimeout(() => document.querySelector<HTMLElement>('[data-tour="profile"]')?.focus());
           }}
         />
       )}
@@ -423,7 +427,6 @@ function Workspace({ me }: { me: AppUser }) {
       onAbout={() => setDialog('about')}
       onPersonalize={() => setDialog('look')}
       onHelp={() => setDialog('help')}
-      onClaude={() => setDialog('claude')}
       onDeleted={() => setDialog('deleted')}
       tree={<ProjectsTree {...tree} prefs={prefs} />}
       treeActions={
@@ -440,13 +443,8 @@ function Workspace({ me }: { me: AppUser }) {
   return (
     <ShellProvider ctx={ctx}>
       <RepoContext.Provider value={repoContext}>
-        <Shell nav={nav} overlays={overlays}>
-          <SyncConflicts />
-          {settings ? (
-            <Suspense fallback={<main className="hosting" tabIndex={-1}><p className="muted page-loading"><Loading /></p></main>}>
-              <SettingsPage page={settingsRoute} />
-            </Suspense>
-          ) : joinPage ? (
+        <Shell nav={nav} banner={<SyncConflicts />} overlays={overlays}>
+          {joinPage ? (
             <JoinPage />
           ) : tasksPage ? (
             <main className="canvas-page tasks-page" tabIndex={-1}>
@@ -498,6 +496,11 @@ function Workspace({ me }: { me: AppUser }) {
             </main>
           )}
         </Shell>
+        {settings && (
+          <Suspense fallback={null}>
+            <SettingsPage page={settingsRoute} />
+          </Suspense>
+        )}
         {dialog === 'deleted' && (
           <Modal title="Deleted" onClose={() => setDialog(undefined)} width={460} className="deleted-dialog">
             {trashList}
@@ -512,7 +515,7 @@ function Workspace({ me }: { me: AppUser }) {
         />
         <AgentsWindow me={me} projects={library.projects} onOpenCanvas={(id, node) => navigate(canvasPath(id, node))} onTokens={() => setDialog('tokens')} />
         <Personal me={me} />
-        <TourHost onConnect={() => setDialog('claude')} />
+        <TourHost onConnect={() => navigate('/settings/ai')} />
         </RepoContext.Provider>
     </ShellProvider>
   );
@@ -529,7 +532,7 @@ function PaletteHost({
   projects: ProjectInfo[];
   onNewCanvas?(): void;
   onNewProject?(): void;
-  onDialog(d: 'about' | 'look' | 'help' | 'tokens' | 'claude' | 'deleted'): void;
+  onDialog(d: 'about' | 'look' | 'help' | 'tokens' | 'deleted'): void;
 }) {
   const shell = useShell();
   if (!shell.palette) return null;
@@ -543,7 +546,8 @@ function PaletteHost({
     { id: 'deleted', label: 'Deleted projects and canvases…', icon: Trash2, words: 'trash restore bin', run: () => onDialog('deleted') },
     { id: 'look', label: 'Personalize…', icon: PaletteIcon, words: 'theme dark light colour color size', run: () => onDialog('look') },
     { id: 'help', label: 'Help and shortcuts', icon: CircleHelp, hint: '?', words: 'keys tour', run: () => onDialog('help') },
-    { id: 'claude', label: 'Connect AI…', icon: Plug, words: 'agent mcp claude codex chatgpt', run: () => onDialog('claude') },
+    { id: 'claude', label: 'Connect AI…', icon: Plug, words: 'providers agent mcp claude codex chatgpt model effort sign in', run: () => navigate('/settings/ai') },
+    { id: 'usage', label: 'Usage', icon: ChartNoAxesColumn, words: 'assistant cost activity tokens', run: () => navigate('/settings/usage') },
     { id: 'tokens', label: 'API tokens…', icon: KeyRound, words: 'advanced settings', run: () => navigate('/settings/advanced') },
     { id: 'settings', label: 'Settings…', icon: Settings, words: 'backups updates accounts hosts git', run: () => navigate('/settings') },
     { id: 'about', label: 'About Lanka…', icon: Info, words: 'version licence', run: () => onDialog('about') },

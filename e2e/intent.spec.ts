@@ -32,7 +32,7 @@ test('an intent button plays its animation; a menu opening doesn’t', async ({ 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const menu = page.getByRole('button', { name: 'Lanka menu' });
+  const menu = page.getByRole('button', { name: 'Profile', exact: true });
   await menu.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await expect(menu).not.toHaveAttribute('data-intent');

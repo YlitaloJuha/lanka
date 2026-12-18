@@ -270,7 +270,7 @@ test('a new theme changes everything at once: one fade, nothing easing in late, 
   await expect(page.locator('.mermaid svg')).toBeVisible();
   const fillOf = () => page.locator('.mermaid g.node rect, .mermaid g.node path').first().evaluate((el) => getComputedStyle(el).fill);
   const light = await fillOf();
-  await page.getByRole('button', { name: 'Lanka menu' }).click();
+  await page.getByRole('button', { name: 'Profile', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Personalize…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Personalize' });
   const before = (await vt(page)).started;

@@ -27,7 +27,7 @@ export function setFrostTheme(theme: 'light' | 'dark' | null) {
   if (app?.frost) app.setTheme?.(theme);
 }
 
-/** The app's window blurs what's behind it: the frame lets it through (styles.css `data-frost`); on a Mac its top strip holds the
+/** The app's window blurs what's behind it: the frame and canvas let it through (styles.css `data-frost`); on a Mac its top strip holds the
  *  window buttons and moves the window. */
 export function applyFrost() {
   const frost = bridge()?.frost;

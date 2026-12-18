@@ -304,7 +304,7 @@ impl Engine {
         let user = self.person_id();
         let token_id = setup["tokenId"].as_str().unwrap_or("");
         let Some(token) = self.watch_tokens().into_iter().find(|t| t["id"] == json!(token_id)) else {
-            return fail("Pick one of your agents (Lanka menu → API tokens…)");
+            return fail("Pick one of your agents (Settings → Advanced → API tokens)");
         };
         let projects_all = self.watch_projects();
         let mut projects: Vec<String> = vec![];

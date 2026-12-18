@@ -110,27 +110,12 @@
   background: color-mix(in srgb, var(--warning) 8%, transparent);
 }
 
-.claude-more {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-
 .claude-repo {
   display: flex;
   flex-direction: column;
   gap: 6px;
   border-top: 1px solid var(--line);
   padding-top: 10px;
-}
-
-.claude-more summary {
-  padding: 4px 0;
-  cursor: pointer;
-  color: var(--fg-2);
-}
-
-.claude-more > :not(summary) {
-  margin: 6px 0 0;
 }
 
 .conv-meta.ask-meta {
@@ -244,8 +229,8 @@
 }
 
 .ask-tools .btn.is-open {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--button-pressed);
+  color: var(--fg);
 }
 
 .ask-chip {
@@ -760,58 +745,70 @@
   margin-top: 6px;
 }
 
-/* A step the agent asks to take (a permission prompt): Allow or Deny, then what came of it */
+/* Keep the action and its details together while the draft stays editable below. */
+.conv-compose:has(.chat-approval) {
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: 85%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .chat-approval {
   display: grid;
-  gap: 6px;
-  max-width: min(78%, 640px);
-  margin: 8px 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 4px 10px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  font-size: var(--text);
+  background: var(--elevated);
+  font-size: var(--text-small);
+  color: var(--muted);
 }
 
-.chat-approval.is-waiting {
-  border-color: var(--warning);
-}
-
-.chat-approval-head,
-.chat-approval-state {
+.chat-approval-head, .chat-approval-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 0;
+  gap: 8px;
 }
 
-.chat-approval-head svg {
-  flex: none;
-  color: var(--warning);
+.chat-approval-head svg { color: var(--warning-strong); }
+.chat-approval-head b { color: var(--fg); font-size: var(--text-note); font-weight: 550; }
+.chat-approval-head span { overflow-wrap: anywhere; }
+.chat-approval-head span + span { margin-left: auto; }
+.chat-approval-actions { justify-content: flex-end; }
+.chat-approval-actions .btn { min-height: var(--control); }
+.chat-approval-actions span { margin-right: auto; }
+
+.chat-approval-request {
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  color: var(--fg-2);
+  user-select: text;
 }
 
 .chat-approval-detail {
-  max-height: 160px;
+  max-height: 120px;
   margin: 0;
-  padding: 6px 8px;
+  padding: 6px 0 0;
   overflow: auto;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  font-family: var(--mono);
-  font-size: var(--text-small);
+  font: var(--text-small)/1.5 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.chat-approval-actions {
-  display: flex;
-  gap: 6px;
+  user-select: text;
 }
 
 .btn.small.chat-option {
   height: auto;
-  min-height: var(--control-sm);
-  padding: 3px 10px;
+  min-height: var(--control);
+  padding: var(--space-2) 10px;
   white-space: normal;
+  overflow-wrap: anywhere;
   text-align: left;
 }
 
@@ -846,64 +843,4 @@
   flex: 1;
   min-width: 0;
   height: var(--control-sm);
-}
-
-/* The solo desktop app's Claude Code (ClaudeLocal.tsx) */
-.claude-local {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-}
-
-.claude-local-steps {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-small);
-}
-
-.claude-local-steps li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.claude-local-steps svg {
-  color: var(--success);
-}
-
-
-/* Connect AI: one row per CLI */
-.ai-clis {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ai-cli {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.ai-cli > p {
-  margin: 0;
-}
-
-.ai-cli-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ai-cli-head .ai-cli-state {
-  margin-right: auto;
 }

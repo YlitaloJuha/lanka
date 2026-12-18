@@ -1,0 +1,461 @@
+.ai-usage {
+  container: usage / inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-7);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-7);
+}
+
+.usage-body > * {
+  flex-shrink: 0;
+}
+
+.ai-usage h2,
+.usage-chart figcaption {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-note);
+  font-weight: 600;
+}
+
+.usage-controls,
+.usage-tabs,
+.usage-filter,
+.usage-line,
+.usage-line > span,
+.usage-table th > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.usage-controls {
+  flex: none;
+  min-height: 48px;
+  padding: 0 var(--space-5) 0 var(--modal-pad-x);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: 500;
+}
+
+.usage-controls h1 {
+  margin: 0 var(--space-2) 0 0;
+  color: inherit;
+  font: inherit;
+}
+
+.usage-controls .popover-wrap {
+  margin-right: auto;
+}
+
+.usage-filter {
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--button-radius);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.usage-filter svg {
+  color: var(--muted);
+}
+
+.usage-filter:is(:hover, [aria-expanded=true]) {
+  background: var(--button-hover);
+}
+
+.usage-tabs .seg-tabs {
+  flex-wrap: nowrap;
+}
+
+.usage-tabs .seg-tabs button {
+  font-size: var(--text-note);
+}
+
+.usage-controls .icon {
+  width: var(--control);
+  height: var(--control);
+  color: var(--button-muted);
+}
+
+.usage-controls .icon:hover {
+  color: var(--fg);
+}
+
+.usage-line {
+  justify-content: space-between;
+}
+
+.usage-summary {
+  display: grid;
+  grid-template-columns: minmax(200px, 30%) minmax(0, 1fr);
+  gap: var(--space-7);
+}
+
+.usage-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding-block: var(--space-2);
+}
+
+.usage-hero .sum-value {
+  display: block;
+  font-size: calc(2 * var(--text-h1));
+}
+
+.usage-hero > div > span,
+.usage-note,
+.usage-empty p {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.usage-hero > div > span {
+  display: block;
+}
+
+.usage-line i {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: 50%;
+}
+
+.usage-line b {
+  font-weight: 600;
+}
+
+.usage-chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.usage-plot {
+  position: relative;
+  height: clamp(148px, 22cqi, 230px);
+  margin: var(--space-7) var(--space-2) var(--space-7) 56px;
+  cursor: crosshair;
+}
+
+.usage-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.usage-tick,
+.usage-dates {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  color: var(--muted);
+  font-size: var(--text-min);
+  pointer-events: none;
+}
+
+.usage-tick {
+  right: calc(100% + var(--space-4));
+  justify-content: flex-end;
+  transform: translateY(50%);
+}
+
+.usage-tick::after {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-4));
+  width: 100%;
+  border-top: 1px dashed var(--line);
+  content: '';
+}
+
+.usage-dates {
+  top: calc(100% + var(--space-4));
+}
+
+.usage-cursor {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed var(--muted);
+  pointer-events: none;
+}
+
+.usage-cursor > div {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--elevated);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.usage-cursor > .is-left {
+  right: var(--space-4);
+  left: auto;
+}
+
+.usage-cursor span {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.usage-cursor span:last-child {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.usage-cursor b {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.usage-types {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.usage-types .sum-bar {
+  height: var(--space-4);
+}
+
+.usage-table {
+  overflow-x: auto;
+  margin-top: var(--space-4);
+}
+
+.usage-table table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--fg-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usage-table :is(th, td) {
+  padding: var(--table-pad-y) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.usage-table th {
+  font-weight: 500;
+  text-align: inherit;
+}
+
+.usage-table th:first-child {
+  text-align: left;
+}
+
+.usage-table thead th {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.usage-table tbody tr:hover {
+  background: var(--hover);
+}
+
+.usage-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-7);
+  color: var(--muted);
+  text-align: center;
+}
+
+.usage-body > .usage-empty {
+  flex: 1;
+}
+
+.usage-empty p {
+  max-width: 44ch;
+}
+
+.usage-empty .btn {
+  margin-top: var(--space-4);
+}
+
+.usage-limits {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.usage-limits h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-h2);
+  font-weight: 500;
+}
+
+.usage-limits h3 {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-note);
+  font-weight: 500;
+}
+
+.usage-allowance,
+.usage-unreported {
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.usage-unreported p {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text);
+}
+
+.usage-unreported code {
+  color: var(--fg);
+}
+
+.usage-allowance {
+  display: grid;
+  grid-template-columns: minmax(166px, 20%) 1fr;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 94px;
+}
+
+.usage-allowance strong {
+  display: inline-block;
+  margin: var(--space-2) var(--space-2) 0 0;
+  color: var(--fg);
+  font-size: var(--control-lg);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.usage-meter-wrap {
+  position: relative;
+}
+
+.usage-meter-wrap small {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  color: var(--muted);
+  font-size: var(--text-min);
+}
+
+.usage-meter {
+  overflow: hidden;
+  height: var(--control-lg);
+  border-radius: var(--radius-sm);
+  background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--fg) 20%, transparent) 4px 5px);
+}
+
+.usage-meter > div {
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--fg) 35%, var(--panel));
+}
+
+.usage-pace {
+  position: absolute;
+  inset-block: var(--space-1);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--fg);
+}
+
+.usage-reset {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  transform: translateY(-50%);
+  border-radius: var(--space-2);
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  color: var(--fg);
+  font-size: var(--text-small);
+}
+
+@container usage (max-width: 680px) {
+  .usage-body {
+    padding: var(--space-6);
+  }
+
+  .usage-controls {
+    flex-wrap: wrap;
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-2);
+  }
+
+  .usage-tabs {
+    flex-basis: 100%;
+    order: 1;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}
+
+@container usage (max-width: 560px) {
+  .usage-summary,
+  .usage-allowance {
+    grid-template-columns: 1fr;
+  }
+
+  .usage-allowance {
+    padding-bottom: calc(var(--space-6) + var(--space-7));
+  }
+
+  .usage-allowance > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .usage-allowance strong {
+    margin-top: 0;
+    font-size: var(--text-h1);
+  }
+
+  .usage-controls .seg-tabs button {
+    padding-inline: var(--space-3);
+    font-size: var(--text-small);
+  }
+
+  .usage-hero {
+    gap: var(--space-4);
+  }
+}

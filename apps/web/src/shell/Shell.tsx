@@ -11,7 +11,7 @@ import { Panel } from './Panel.tsx';
 import './shell.css';
 
 /** `nav`: the sidebar. `overlays`: dialogs, cards and the like, inside the zoomed app but outside the layout. */
-export function Shell({ nav, overlays, children }: { nav: ReactNode; overlays?: ReactNode; children: ReactNode }) {
+export function Shell({ nav, banner, overlays, children }: { nav: ReactNode; banner?: ReactNode; overlays?: ReactNode; children: ReactNode }) {
   const shell = useShell();
   useShellKeys(shell);
   return (
@@ -20,6 +20,7 @@ export function Shell({ nav, overlays, children }: { nav: ReactNode; overlays?: 
       <div className="shell-col">
         <div className="shell-main">
           <PageHead />
+          {banner}
           <div className="shell-page" data-tour="page">
             {children}
           </div>

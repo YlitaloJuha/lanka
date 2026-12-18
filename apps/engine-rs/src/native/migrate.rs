@@ -567,6 +567,11 @@ CREATE INDEX IF NOT EXISTS ask_own_token ON ask_own (token_id);",
 );
 CREATE INDEX agent_edit_canvas ON agent_edit (canvas_id, at);
 CREATE INDEX agent_edit_session ON agent_edit (token_id, at);"),
+        56 => db.execute_batch("CREATE TABLE IF NOT EXISTS agent_usage (
+  day TEXT NOT NULL, cli TEXT NOT NULL, runs INTEGER NOT NULL,
+  input INTEGER NOT NULL, cached INTEGER NOT NULL, output INTEGER NOT NULL,
+  cost_usd REAL, priced INTEGER NOT NULL, PRIMARY KEY (day, cli)
+);"),
         // 1, 17, 22, 28, 34: no change (steps once made, then dropped by 47)
         _ => Ok(()),
     }
@@ -774,6 +779,6 @@ mod tests {
         assert!(expires.is_some_and(|e| e.ends_with('Z')));
         assert!(!has(&db, "node_height"));
         assert_eq!(db.query_row("SELECT h FROM idx.node_height", [], |r| r.get::<_, i64>(0)).unwrap(), 5);
-        assert!(has(&db, "milestone") && has(&db, "index_stamp") && has(&db, "ask_own") && !has(&db, "contract_index"));
+        assert!(has(&db, "milestone") && has(&db, "index_stamp") && has(&db, "ask_own") && has(&db, "agent_usage") && !has(&db, "contract_index"));
     }
 }

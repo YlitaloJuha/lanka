@@ -1,4 +1,4 @@
-// Help (? or the Lanka menu): the tour, keyboard shortcuts and how to write notes.
+// Help (? or the sidebar): the tour, keyboard shortcuts and how to write notes.
 
 import { useState } from 'react';
 import { Compass } from 'lucide-react';
@@ -23,7 +23,9 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Sidebar and panel',
     [
-      ['Sidebar', 'The Lanka menu, the bell, Search, My tasks, Assistant, your projects with their canvases and views, and Deleted at the bottom'],
+      ['Sidebar', 'Search, My tasks, Assistant, your projects and Deleted. At the bottom, open Settings, Usage, Connect AI or Help. Choose your initials for Profile.'],
+      ['Profile', 'Open Accounts, change the theme, choose Personalize or see About Lanka.'],
+      ['Settings', 'Press / to search, ↑ or ↓ to move between pages, and Enter to open one. Esc clears the search or closes Settings.'],
       ['Panel', 'Nothing selected: the canvas’s Tasks, Changes (Recently deleted in its ⋯) and Comments. A note selected: its Details (state, assignee, dates, labels, milestone), Comments and History'],
       ['Assistant', `Choose AI chat on the canvas or press ${mod}J. Use − to collapse it. Drag the title to move it, the top or right edge to resize it. Switch chats on the left.`],
       ['← →', 'Move along the panel’s tabs'],

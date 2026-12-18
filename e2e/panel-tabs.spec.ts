@@ -1,6 +1,6 @@
 // The right panel's tabs (shell/Panel.tsx): icons beside the labels, icons only when the panel is too narrow for them, with
 // names and tooltips kept (the Assistant's badge is on the sidebar's row). And the chat's Connect offer (AgentChat.tsx, `useNobodyCame`): no plug button;
-// a message no Claude picks up within `OFFER_MS` offers Connect Claude Code…, an answered one doesn't. Tests never run `claude`:
+// a message no Claude picks up within `OFFER_MS` offers Connect AI…, an answered one doesn't. Tests never run `claude`:
 // an API token nobody listens on stands in for a Claude that never came.
 
 import { randomBytes } from 'node:crypto';
@@ -84,7 +84,7 @@ test('panel tabs carry icons and fold to icons only in a narrow panel, keeping n
   await expect(tabs).not.toHaveClass(/is-icons/);
 });
 
-test('no plug in the Assistant: a message no Claude picks up offers Connect Claude Code…, an answered one does not', async ({ page, request }) => {
+test('no plug in the Assistant: a message no Claude picks up offers Connect AI…, an answered one does not', async ({ page, request }) => {
   const AGENT = `E2E offer agent ${TAG}`;
   await page.clock.install();
   await panelWidth(page, 640);
@@ -110,21 +110,26 @@ test('no plug in the Assistant: a message no Claude picks up offers Connect Clau
   await page.clock.fastForward('00:30');
   await expect(chat.getByRole('status').filter({ hasText: 'No Claude Code picked this up' })).toHaveCount(0);
 
-  // Nobody comes: after a while the chat offers Connect, which opens the dialog
+  // Nobody comes: after a while the chat offers Connect, which opens Settings over the canvas
   await message.fill('Anyone there?');
   await message.press('Enter');
-  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Warming up…' })).toBeVisible();
+  await expect(chat.locator('.reply-phrase').filter({ hasText: 'Waiting for agent' })).toBeVisible();
   const offer = chat.getByRole('status').filter({ hasText: 'No Claude Code picked this up' });
   await expect(offer).toHaveCount(0);
   await page.clock.fastForward('00:06');
-  await expect(chat.locator('.reply-phrase')).toHaveText('Knocking on the door…');
+  await expect(chat.locator('.reply-elapsed')).toHaveText(/\d+s/);
   await page.clock.fastForward('00:19');
   await expect(offer).toBeVisible();
+  const canvas = page.url();
   await offer.getByRole('button', { name: 'Connect AI…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Connect AI' });
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(page).toHaveURL(/\/settings\/ai$/);
+  await expect(dialog.getByRole('heading', { name: 'Providers', level: 1 })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Connect Claude Code', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(canvas);
+  await expect(chat).toBeVisible();
 
   // Picked up after all: the offer goes
   const { requests: later } = (await (await request.get('/api/v1/requests/wait?timeout=0', { headers: auth })).json()) as { requests: { id: string }[] };

@@ -220,7 +220,7 @@ export const BOARD: RepoBoard = {
 
 // --- The Assistant ---
 
-const agent = (id: string, name: string, cli: ApiToken['cli'], ready: boolean): ApiToken => ({
+const agent = (id: string, name: string, cli: ApiToken['cli']): ApiToken => ({
   id,
   name,
   createdAt: ago(60 * 24 * 10),
@@ -228,9 +228,10 @@ const agent = (id: string, name: string, cli: ApiToken['cli'], ready: boolean): 
   connect: true,
   ...(cli ? { cli } : {}),
   ...(cli === 'claude' ? { local: true } : {}),
-  ...(ready ? { ready: true, listening: true } : {}),
+  ready: true,
+  listening: true,
 });
-export const AGENTS: ApiToken[] = [agent('t-codex', 'Codex CLI', 'codex', true), agent('t-claude', 'Claude Code', 'claude', false)];
+export const AGENTS: ApiToken[] = [agent('t-codex', 'Codex CLI', 'codex'), agent('t-claude', 'Claude Code', 'claude')];
 
 export const CHAT: AgentChat = {
   id: 'chat-1',
@@ -239,13 +240,13 @@ export const CHAT: AgentChat = {
   title: 'Frost alert review',
   startedAt: ago(3),
   messages: [
-    { id: 'm1', text: 'How should snooze work in the alert flow?', at: ago(2), canvas: { id: CANVASES.frost.id, title: CANVASES.frost.title } },
+    { id: 'm1', text: 'Where does snooze fit in the frost alert flow?', at: ago(2), canvas: { id: CANVASES.frost.id, title: CANVASES.frost.title } },
     {
       id: 'm2',
       byAgent: true,
       at: ago(1),
       text: [
-        'Check **snooze** before each push. Hold alerts until 06:00.',
+        'Check **snooze** first. If it’s on, wait until 06:00.',
         '',
         '```mermaid',
         'flowchart LR',
@@ -321,8 +322,8 @@ const ROUTES: [string, (p: Record<string, string>, q: URLSearchParams) => unknow
   ['/api/claude/local/folders', () => ({ folders: [] })],
   ['/api/agent-chats', () => ({ chats: [
     { ...CHAT, count: CHAT.messages.length, last: CHAT.messages.at(-1) },
+    { ...CHAT, id: 'chat-3', title: 'Quiet hours', tokenId: 't-claude', agentName: 'Claude Code', count: 3, last: { text: 'Review the quiet hours rule.', at: ago(1) }, waiting: true, picked: true },
     { ...CHAT, id: 'chat-2', title: 'Load test plan', count: 2, last: { text: 'Ready', at: ago(40) } },
-    { ...CHAT, id: 'chat-3', title: 'Quiet hours', tokenId: 't-claude', agentName: 'Claude Code', count: 4, last: { text: 'Reviewed', at: ago(80) } },
   ] })],
   ['/api/agent-chats/:id', () => CHAT],
   ['/api/icons/set/:prefix', (p, q) => iconSet(p.prefix!, (q.get('names') ?? '').split(','))],

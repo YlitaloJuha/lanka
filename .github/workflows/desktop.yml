@@ -40,6 +40,8 @@ jobs:
         if: runner.os == 'macOS'
         with:
           python-version: '3.12'
+      - run: pnpm exec playwright install chromium
+      - run: pnpm test:providers
       - run: node scripts/desktop-rs.ts build
         env:
           CI: 'true'

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LOOK_PARTS, LOOK_PATTERNS, LOOK_SURFACES, cleanLook, type LookChoices } from '@lanka/core';
-import { CORNER_GLOW, glowColour, glowLayers, grainLayer } from './look-colours.ts';
-import { GRAIN, OPACITY_RANGE, type LookGlow } from '@lanka/core';
+import { CORNER_GLOW, glowColour, glowLayers } from './look-colours.ts';
+import { OPACITY_RANGE, type LookGlow } from '@lanka/core';
 import { ACCENTS, CANVAS_PATTERNS, COOL, FRAME_GLOW, FRAME_MUTED, FROST_OPACITY, LANKA_ACCENT, LOOK_TOKENS, PART_DERIVED, PART_SCOPES, SURFACES, accentTokens, contrast, isHexColour, partRules, partTokens, patternInk, toneFrom, type Tokens } from './look-colours.ts';
 
 // The surfaces of Lanka's own tone that an accent can sit on, from styles.css
@@ -253,8 +253,12 @@ describe('a colour per part', () => {
       const bad = cleanLook({ parts: { canvas: 'red;}body{display:none', notes: '#ffffff', frame: '#FFFFFF}' } });
       expect(bad).toEqual({ parts: { notes: '#ffffff' } });
       expect(partRules(bad, 0)).not.toContain('display');
-      const values = partRules(bad, 0).split('\n').flatMap((line) => line.replace(/^[^{]*\{|\}$/g, '').split(';').map((d) => d.slice(d.indexOf(':') + 1)));
-      for (const v of values) expect(v).toMatch(/^(#[0-9a-f]{6}|var\(--[\w-]+\)|2px solid var\(--accent\)|0 0 0 2px color-mix\(.*\)|color-mix\(.*\)|light-dark\(color-mix\(.*\)\))$/);
+      // Only the fixed CSS declarations from styles.css may contain expressions.
+      const fixed = new Set(['color:var(--fg)', ...Object.entries(PART_DERIVED).map(([key, value]) => key + ':' + value)]);
+      const declarations = partRules(bad, 0).split('\n').flatMap((line) => line.replace(/^[^{]*\{|\}$/g, '').split(';'));
+      for (const declaration of declarations) {
+        if (!fixed.has(declaration)) expect(declaration).toMatch(/^--[\w-]+:#[0-9a-f]{6}$/);
+      }
     });
   });
 });
@@ -362,14 +366,13 @@ describe('a four-corner glow', () => {
     expect(glowLayers(glow(['#ff0000', '#00ff00', '#0000ff', '#ffff00'], 0), 1)).toContain(' 0%, transparent)');
   });
 
-  it('draws grain as an inline noise image', () => {
-    expect(grainLayer(50)).toMatch(/^url\("data:image\/svg\+xml,%3Csvg/);
-    expect(grainLayer(50)).toContain('feTurbulence');
+  it('keeps the frame, canvas and preview surfaces free of noise textures', () => {
+    for (const path of ['./shell.css', '../canvas/canvas.css', '../dev/scenes/panel.css']) {
+      expect(readFileSync(new URL(path, import.meta.url), 'utf8')).not.toContain('feTurbulence');
+    }
   });
 
-  it('Lanka’s own frame has the default grain and window opacity, in the CSS', () => {
-    const shell = readFileSync(new URL('./shell.css', import.meta.url), 'utf8');
-    expect(shell).toContain(`var(--frame-grain, ${grainLayer(GRAIN.default)})`);
+  it('uses the default window opacity in the CSS', () => {
     expect(FROST_OPACITY * 100).toBe(OPACITY_RANGE.default);
   });
 });

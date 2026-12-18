@@ -29,6 +29,7 @@ export interface ShellApi {
   assistantOpen: boolean;
   openAssistant(focus?: boolean): void;
   collapseAssistant(): void;
+  toggleSessions(): void;
   closeAssistant(): void;
   toggleAssistant(focus?: boolean): void;
   /** New answers, for the sidebar row. */
@@ -191,6 +192,7 @@ export function ShellProvider({ ctx, children }: { ctx: ShellContext; children: 
       assistantOpen,
       openAssistant,
       collapseAssistant,
+      toggleSessions: () => update((f) => ({ ...f, sessionsCollapsed: !f.sessionsCollapsed })),
       closeAssistant,
       toggleAssistant,
       assistantBadge,

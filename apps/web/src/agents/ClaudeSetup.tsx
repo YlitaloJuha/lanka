@@ -1,15 +1,12 @@
-// "Connect AI": Lanka connects the AI CLIs on this computer (`ConnectAi`); with a token made by hand, the steps by hand
-// (Lanka's MCP server with that token) and the coding rules.
+// Manual setup with an API token: Lanka's MCP server and the coding rules.
 
 import { useEffect, useMemo, useState } from 'react';
 import type { ClaudeSetupInfo, ProjectInfo } from '@lanka/core';
 import { useProjects } from '../data/library.ts';
 import { api } from '../api.ts';
 import { CopyButton } from '../ui/CopyButton.tsx';
-import { Modal } from '../ui/Modal.tsx';
 import { SpecRules } from './SpecRules.tsx';
 import './agents.css';
-import { ConnectAi } from './ConnectAi.tsx';
 import { Loading } from '../ui/Throbber.tsx';
 
 function Line({ text, name }: { text: string; name: string }) {
@@ -47,12 +44,8 @@ function RepoRules({ projects, address }: { projects: ProjectInfo[]; address: st
   );
 }
 
-/** `token`: a token just made by hand (shown once): the hand steps with it. Otherwise Lanka connects the AI CLIs on this computer itself. */
-export function ClaudeSetup({ token }: { token?: string }) {
-  return token ? <ClaudeSetupHere token={token} /> : <ConnectAi />;
-}
-
-function ClaudeSetupHere({ token }: { token: string }) {
+/** A token just made by hand (shown once) and the commands that use it. */
+export function ClaudeSetup({ token }: { token: string }) {
   const [info, setInfo] = useState<ClaudeSetupInfo>();
   const [error, setError] = useState<string>();
   /** Your projects with a linked repo, for the coding rules. */
@@ -84,7 +77,7 @@ function ClaudeSetupHere({ token }: { token: string }) {
   );
 }
 
-/** The steps by hand: Lanka's MCP server in Claude Code with the token. Connect (Lanka menu) adds the skills and /lanka:listen. */
+/** The steps by hand: Lanka's MCP server in Claude Code with the token. Connect AI adds the skills and /lanka:listen. */
 function HandSteps({ mcp, token }: { mcp: string; token: string }) {
   const add = `claude mcp add --transport http lanka ${mcp} --header "Authorization: Bearer ${token}"`;
   return (
@@ -94,21 +87,8 @@ function HandSteps({ mcp, token }: { mcp: string; token: string }) {
         <Line text={add} name="Copy the command" />
       </li>
       <li>
-        <span>For Lanka’s skills and answering asks, use Lanka menu → Connect AI… instead: it sets up Claude Code on this computer.</span>
+        <span>To use Lanka’s skills and answer asks, choose Connect AI in the sidebar and connect Claude Code.</span>
       </li>
     </ol>
-  );
-}
-
-export function ClaudeSetupDialog({ onClose }: { onClose(): void }) {
-  return (
-    <Modal title="Connect AI" onClose={onClose} width={600}>
-      <ClaudeSetup />
-      <div className="modal-foot">
-        <button className="btn primary" data-autofocus onClick={onClose}>
-          Done
-        </button>
-      </div>
-    </Modal>
   );
 }

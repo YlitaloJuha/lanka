@@ -2,7 +2,7 @@
 // `markStep` / `seenTip`, which the app calls where things happen. Changes go to the server in small batches.
 
 import { useSyncExternalStore } from 'react';
-import type { OnboardingPatch, OnboardingState, OnboardingStep, TipId, TourState } from '@lanka/core';
+import type { OnboardingPatch, OnboardingState, OnboardingStep, TipId, TourState, TourStop } from '@lanka/core';
 
 let state: OnboardingState | undefined;
 const subs = new Set<() => void>();
@@ -121,13 +121,12 @@ export const useShowNote = () =>
     () => showing,
   );
 
-/** The header menu the tour holds open at its stop, and the item it points at. */
-export type TourMenu = { menu: 'lanka' | 'inbox'; item?: string };
-let tourMenu: TourMenu | undefined;
+/** The popover the tour holds open at its stop. */
+let tourMenu: TourStop['menu'];
 const menuSubs = new Set<() => void>();
 
-export function setTourMenu(next: TourMenu | undefined) {
-  if (tourMenu?.menu === next?.menu && tourMenu?.item === next?.item) return;
+export function setTourMenu(next: TourStop['menu']) {
+  if (tourMenu === next) return;
   tourMenu = next;
   menuSubs.forEach((cb) => cb());
 }
@@ -168,7 +167,7 @@ export function setTour(tour: TourState) {
   queue({ tour });
 }
 
-/** Starts the interface tour from its first stop (the offer, Help, the Lanka menu). */
+/** Starts the interface tour from its first stop (the offer or Help). */
 export const startTour = () => setTour({ at: 0 });
 
 export function resetTips() {

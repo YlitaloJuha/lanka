@@ -12,7 +12,16 @@ export const setPopMotion = (fn: (from: string, to: string, draw: () => void) =>
   popMotion = fn;
 };
 /** Settings opens and closes at once: no fade into or out of it. */
-const inSettings = (path: string) => path === '/settings' || path.startsWith('/settings/');
+const inSettings = (path: string) => /^\/(?:settings|hosting)(?:\/|$)/.test(path);
+
+// Preserve the workspace underneath every page in one visit to Settings, including on Forward or reload.
+const workspacePath = () => inSettings(location.pathname) ? (history.state?.workspace?.path ?? '/') as string : location.pathname;
+
+export function closeSettings() {
+  const depth = history.state?.workspace?.depth;
+  if (Number.isSafeInteger(depth) && depth > 0) history.go(-depth);
+  else replacePath('/');
+}
 const onPop = () => {
   const from = shownPath ?? '';
   const newPage = location.pathname !== shownPath;
@@ -41,7 +50,9 @@ export function navigate(path: string, { still = false } = {}) {
   // Keep the Mac arrows on Lanka pages, even across a reload and with a startup page behind them.
   const titlebar = document.documentElement.hasAttribute('data-titlebar');
   if (titlebar) history.replaceState({ ...history.state, lankaForward: true }, '');
-  history.pushState(titlebar ? { lankaBack: true } : null, '', path);
+  const previous = inSettings(location.pathname) ? history.state?.workspace : { path: location.pathname, search: location.search, depth: 0 };
+  const workspace = inSettings(to) && previous ? { ...previous, depth: previous.depth + 1 } : undefined;
+  history.pushState({ ...(titlebar ? { lankaBack: true } : {}), ...(workspace ? { workspace } : {}) }, '', path);
   const draw = () => {
     inNavigate = true;
     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -53,7 +64,7 @@ export function navigate(path: string, { still = false } = {}) {
 
 /** A query parameter of the current URL. */
 export function useQueryParam(name: string): string | undefined {
-  const search = useSyncExternalStore(subscribe, () => location.search);
+  const search = useSyncExternalStore(subscribe, () => inSettings(location.pathname) ? history.state?.workspace?.search ?? '' : location.search);
   return new URLSearchParams(search).get(name) ?? undefined;
 }
 
@@ -82,7 +93,7 @@ export function useHistoryButtons() {
 }
 
 export function usePathname(): string {
-  return useSyncExternalStore(subscribe, () => location.pathname);
+  return useSyncExternalStore(subscribe, workspacePath);
 }
 
 /** A percent-escaped part of an address, or undefined when an escape is broken (`%E0`). */
@@ -96,7 +107,7 @@ export function decodePart(s: string): string | undefined {
 
 /** Canvas id from `/c/<id>`, or undefined. */
 export function useCanvasRoute(): string | undefined {
-  const path = useSyncExternalStore(subscribe, () => location.pathname);
+  const path = usePathname();
   const m = /^\/c\/([^/]+)$/.exec(path);
   return m ? decodePart(m[1]!) : undefined;
 }
@@ -107,7 +118,7 @@ export type ProjectView = 'stats' | 'git' | 'features';
 
 /** Project and view from `/p/<id>/<view>`, or undefined. */
 export function useProjectRoute(): { id: string; view: ProjectView } | undefined {
-  const path = useSyncExternalStore(subscribe, () => location.pathname);
+  const path = usePathname();
   const m = /^\/p\/([^/]+)\/(stats|git|features)$/.exec(path);
   const id = m && decodePart(m[1]!);
   return m && id ? { id, view: m[2] as ProjectView } : undefined;

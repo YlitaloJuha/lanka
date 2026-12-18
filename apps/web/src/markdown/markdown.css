@@ -752,63 +752,95 @@ html:not([data-icon-tiles='theme']) .dg-icon-grid.is-icons .dg-btn img {
   white-space: nowrap;
 }
 
-.dg-seg {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 4px;
-}
-
-.dg-seg .dg-btn {
-  flex: 1;
-}
-
-/* Popover buttons: the default .btn pattern (28 px, 6 px corners), toggles marked .is-on */
+/* Diagram controls keep the panel's compact, wrapping labels. */
 .dg-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-3);
   height: var(--control);
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel);
-  color: var(--fg-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--button-border);
+  border-radius: var(--button-radius);
+  background: var(--button-surface) padding-box;
+  box-shadow: var(--button-shadow);
+  color: var(--fg);
   font: inherit;
   font-size: var(--text);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s,
-    color 0.12s;
+  transition: scale var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast);
 }
 
-.dg-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.dg-btn:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--fg);
-}
+.dg-btn > svg { flex: none; pointer-events: none; }
 
 .dg-btn.icon {
   width: auto;
+  height: var(--control);
   padding: 0;
+  color: var(--button-muted);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
-.dg-btn.is-on {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+.dg-btn:disabled {
+  opacity: 0.64;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
-.dg-btn.danger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+.dg-btn:focus-visible { outline-offset: -3px; }
+
+.dg-btn:hover:enabled {
+  background: var(--button-hover);
+  color: var(--fg);
+}
+
+.dg-btn:is(.is-on, :active:enabled) {
+  background: var(--button-pressed);
+  color: var(--fg);
+  box-shadow: none;
+}
+
+.dg-btn.danger { color: var(--danger); }
+.dg-btn.danger:hover:enabled {
+  border-color: color-mix(in srgb, var(--danger) 32%, transparent);
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
   color: var(--danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.dg-btn:enabled:active:where(:not(.icon, [aria-haspopup], [aria-expanded])) { scale: 0.97; }
+}
+
+.dg-seg,
+.dg-layout .dg-row {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--button-radius);
+  background: var(--button-track);
+}
+
+.dg-seg { grid-column: 1 / -1; }
+
+:is(.dg-seg, .dg-layout) .dg-btn {
+  flex: 1;
+  padding-inline: var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--button-muted);
+  font-size: var(--text-small);
+  box-shadow: none;
+}
+
+:is(.dg-seg, .dg-layout) .dg-btn.is-on {
+  background: var(--button-selected);
+  color: var(--fg);
+  box-shadow: 0 1px 3px var(--shade-strong);
 }
 
 .dg-input {

@@ -93,7 +93,7 @@ pub fn plugin_files(origin: &str, app: Option<&AppExe>) -> BTreeMap<String, Stri
             "userConfig": { "token": {
                 "type": "string",
                 "title": "Lanka token",
-                "description": format!("An API token from Lanka at {host} (Lanka menu → API tokens). Claude Code keeps it in your system keychain."),
+                "description": format!("An API token from Lanka at {host} (Settings → Advanced → API tokens). Claude Code keeps it in your system keychain."),
                 "required": true,
                 "sensitive": true,
             } },
@@ -253,59 +253,96 @@ fn write_built(built: &Built, folder: &Path) -> std::io::Result<()> {
     std::fs::write(folder.join(".claude-plugin/marketplace.json"), pretty(&built.marketplace))
 }
 
-/// Claude Code's settings for Lanka from a local folder: the marketplace, the plugin on, Lanka's tools allowed except the
-/// ask-first ones.
-pub fn merge_claude_settings(s: &Value, folder: &str) -> Value {
-    let mut next = if s.is_object() { s.clone() } else { json!({}) };
-    let ensure = |v: &mut Value, k: &str, d: Value| {
-        if !v[k].is_object() && !v[k].is_array() {
-            v[k] = d;
+/// Validate the settings touched by Connect before invoking the CLI or changing the file.
+fn read_settings(config_dir: &Path) -> Result<Option<Value>, String> {
+    let path = config_dir.join("settings.json");
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("Couldn’t read {}. {e}", path.display())),
+    };
+    let invalid = || format!("Check the JSON and plugin permissions in {}. Lanka left the file unchanged.", path.display());
+    let settings: Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    if !settings.is_object()
+        || ["extraKnownMarketplaces", "enabledPlugins", "permissions"]
+            .iter()
+            .any(|key| settings.get(key).is_some_and(|v| !v.is_object()))
+        || settings["extraKnownMarketplaces"]
+            .get(PLUGIN_NAME)
+            .is_some_and(|entry| !entry["source"].is_object())
+        || settings["enabledPlugins"]
+            .get(format!("{PLUGIN_NAME}@{PLUGIN_NAME}"))
+            .is_some_and(|v| !v.is_boolean())
+        || ["allow", "ask"].iter().any(|key| {
+            settings["permissions"]
+                .get(key)
+                .is_some_and(|v| !v.as_array().is_some_and(|a| a.iter().all(Value::is_string)))
+        })
+    {
+        return Err(invalid());
+    }
+    Ok(Some(settings))
+}
+
+/// Merge the local marketplace and permission rules into validated Claude Code settings.
+fn merge_claude_settings(s: &Value, folder: &str) -> Value {
+    let mut next = s.clone();
+    next["extraKnownMarketplaces"][PLUGIN_NAME] = json!({ "source": { "source": "directory", "path": folder }, "autoUpdate": true });
+    next["enabledPlugins"][format!("{PLUGIN_NAME}@{PLUGIN_NAME}")] = json!(true);
+    let mut add = |key: &str, rule: Value| {
+        let list = &mut next["permissions"][key];
+        if list.is_null() {
+            *list = json!([]);
+        }
+        if let Some(items) = list.as_array_mut()
+            && !items.contains(&rule)
+        {
+            items.push(rule);
         }
     };
-    ensure(&mut next, "extraKnownMarketplaces", json!({}));
-    next["extraKnownMarketplaces"][PLUGIN_NAME] = json!({ "source": { "source": "directory", "path": folder }, "autoUpdate": true });
-    ensure(&mut next, "enabledPlugins", json!({}));
-    next["enabledPlugins"][format!("{PLUGIN_NAME}@{PLUGIN_NAME}")] = json!(true);
-    ensure(&mut next, "permissions", json!({}));
-    ensure(&mut next["permissions"], "allow", json!([]));
-    if let Some(a) = next["permissions"]["allow"].as_array_mut()
-        && !a.iter().any(|x| x == LANKA_TOOLS_RULE)
-    {
-        a.push(json!(LANKA_TOOLS_RULE));
-    }
-    ensure(&mut next["permissions"], "ask", json!([]));
-    if let Some(a) = next["permissions"]["ask"].as_array_mut() {
-        for t in ASK_FIRST_TOOLS {
-            let rule = json!(format!("{LANKA_TOOLS_RULE}__{t}"));
-            if !a.contains(&rule) {
-                a.push(rule);
-            }
-        }
+    add("allow", json!(LANKA_TOOLS_RULE));
+    for tool in ASK_FIRST_TOOLS {
+        add("ask", json!(format!("{LANKA_TOOLS_RULE}__{tool}")));
     }
     next
 }
 
-/// Claude Code's settings merged, the old file kept beside them the first time; invalid JSON is left alone.
-fn write_settings(config_dir: &Path, folder: &str) -> Vec<String> {
+/// A saved Lanka token can outlive a removed or disabled Claude Code plugin.
+pub(super) fn registered(config_dir: &Path, folder: &Path) -> bool {
+    let Ok(Some(settings)) = read_settings(config_dir) else { return false };
+    let source = &settings["extraKnownMarketplaces"][PLUGIN_NAME]["source"];
+    settings["enabledPlugins"][format!("{PLUGIN_NAME}@{PLUGIN_NAME}")] == true
+        && source["source"] == "directory"
+        && source["path"].as_str() == Some(folder.to_string_lossy().as_ref())
+        && folder.join(".claude-plugin/marketplace.json").is_file()
+        && folder.join(PLUGIN_NAME).join(".claude-plugin/plugin.json").is_file()
+        && folder.join(PLUGIN_NAME).join(".mcp.json").is_file()
+}
+
+fn write_settings(config_dir: &Path, folder: &str) -> Result<String, String> {
+    // The CLI can update settings during installation. Merge its latest changes.
+    let old = read_settings(config_dir)?;
     let file = config_dir.join("settings.json");
-    let mut settings = json!({});
-    if file.exists() {
-        let text = std::fs::read_to_string(&file).unwrap_or_default();
-        match serde_json::from_str::<Value>(if text.is_empty() { "{}" } else { &text }) {
-            Ok(v) => settings = v,
-            Err(_) => return vec![format!("Left {} alone: it isn’t valid JSON", file.display())],
-        }
-        let before = PathBuf::from(format!("{}.before-lanka", file.display()));
-        if !before.exists() {
-            let _ = std::fs::copy(&file, before);
-        }
+    let merged = merge_claude_settings(old.as_ref().unwrap_or(&Value::Null), folder);
+    let fail = |e: std::io::Error| format!("Couldn’t save {}. {e}", file.display());
+    std::fs::create_dir_all(config_dir).map_err(fail)?;
+    let backup = config_dir.join("settings.json.before-lanka");
+    if old.is_some() && !backup.try_exists().map_err(fail)? {
+        std::fs::copy(&file, backup).map_err(fail)?;
     }
-    let merged = merge_claude_settings(&settings, folder);
-    let _ = std::fs::create_dir_all(config_dir);
-    let tmp = PathBuf::from(format!("{}.lanka.tmp", file.display()));
-    let _ = std::fs::write(&tmp, pretty(&merged));
-    let _ = std::fs::rename(&tmp, &file);
-    vec!["Allowed Lanka’s tools, asking before the ones that delete, share or make canvases".to_string()]
+    let tmp = config_dir.join("settings.json.lanka.tmp");
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut out = options.open(&tmp).map_err(fail)?;
+    let written = out.write_all(pretty(&merged).as_bytes());
+    drop(out);
+    if let Err(e) = written.and_then(|_| std::fs::rename(&tmp, &file)) {
+        let _ = std::fs::remove_file(tmp);
+        return Err(fail(e));
+    }
+    Ok("Allowed Lanka’s tools, asking before the ones that delete, share or make canvases".into())
 }
 
 pub struct Ran {
@@ -347,6 +384,12 @@ fn shim_command(file: &Path, args: &[&str]) -> Command {
 pub fn run_claude(file: &Path, args: &[&str], input: Option<&str>) -> Ran {
     let path = claude_path(file, std::env::var("PATH").ok().as_deref());
     let mut c = shim_command(file, args);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    super::claude::hide_secrets(&mut c);
     c.env("PATH", path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     let Ok(mut child) = c.spawn() else {
         return Ran {
@@ -457,6 +500,7 @@ impl Engine {
             .collect();
         let in_use = before.iter().any(|id| self.agent_listening(id));
         let (folder, config_dir) = (self.claude_folder(), self.claude_config_dir());
+        read_settings(&config_dir).map_err(|msg| (409, msg))?;
         let built = build_plugin(&self.claude_origin(), self.claude_app().as_ref());
         let fail = |m: String| (502, m);
         write_built(&built, &folder).map_err(|e| fail(e.to_string()))?;
@@ -469,6 +513,10 @@ impl Engine {
             })
             .map_err(fail)?,
         ];
+        let saved = write_settings(&config_dir, &folder_s).map_err(fail)?;
+        if !registered(&config_dir, &folder) {
+            return Err(fail("Couldn’t verify Lanka’s plugin in Claude Code.".into()));
+        }
         let _ = std::fs::write(folder.join(INSTALLED), &built.version);
         let mut made = false;
         if in_use && done[0] == UPDATED {
@@ -499,7 +547,7 @@ impl Engine {
             made = true;
             done.push(format!("Gave it the token “{}”", info["name"].as_str().unwrap_or("")));
         }
-        done.extend(write_settings(&config_dir, &folder_s));
+        done.push(saved);
         // A new one replaces them all; a kept one stays alone
         let gone: Vec<String> = before.into_iter().filter(|id| made || !self.agent_listening(id)).collect();
         for id in &gone {
@@ -641,6 +689,74 @@ mod tests {
             "\"C:\\Users\\a b\\npm\\claude.cmd\" \"plugin\" \"list\""
         );
         assert!(is_shim(Path::new("x/CLAUDE.CMD")) && is_shim(Path::new("c.bat")) && !is_shim(Path::new("claude.exe")) && !is_shim(Path::new("claude")));
+    }
+
+    #[test]
+    fn registration_requires_our_enabled_marketplace_and_plugin_files() {
+        let d = tempfile::tempdir().unwrap();
+        let folder = d.path().join("marketplace");
+        let here = folder.to_str().unwrap();
+        let settings = d.path().join("settings.json");
+        let registered_here = || registered(d.path(), &folder);
+        let built = build_plugin("https://lanka.lan", None);
+        write_built(&built, &folder).unwrap();
+        assert!(!registered_here());
+        write_settings(d.path(), here).unwrap();
+        assert!(registered_here());
+        let mut disabled = merge_claude_settings(&json!({}), here);
+        disabled["enabledPlugins"]["lanka@lanka"] = json!(false);
+        for changes in [
+            disabled,
+            json!({}),
+            json!({"enabledPlugins":{"lanka@lanka":true}}),
+            merge_claude_settings(&json!({}), "/other"),
+        ] {
+            std::fs::write(&settings, changes.to_string()).unwrap();
+            assert!(!registered_here());
+            write_settings(d.path(), here).unwrap();
+            assert!(registered_here());
+        }
+        std::fs::remove_file(folder.join(PLUGIN_NAME).join(".mcp.json")).unwrap();
+        assert!(!registered_here());
+        write_built(&built, &folder).unwrap();
+        assert!(registered_here());
+    }
+
+    #[test]
+    fn malformed_settings_are_not_replaced() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("settings.json");
+        for raw in [
+            "",
+            "{",
+            "[]",
+            "null",
+            r#"{"enabledPlugins":[]}"#,
+            r#"{"extraKnownMarketplaces":[]}"#,
+            r#"{"permissions":{"allow":"Bash(ls)"}}"#,
+            r#"{"permissions":{"ask":{}}}"#,
+        ] {
+            std::fs::write(&file, raw).unwrap();
+            assert!(write_settings(d.path(), "/f").is_err());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), raw);
+            assert!(!registered(d.path(), Path::new("/f")));
+        }
+    }
+
+    #[test]
+    fn registration_errors_leave_the_original_settings_in_place() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("settings.json");
+        let text = r#"{"env":{"KEEP":"yes"}}"#;
+        std::fs::write(&file, text).unwrap();
+        let temp = d.path().join("settings.json.lanka.tmp");
+        std::fs::create_dir(&temp).unwrap();
+        assert!(write_settings(d.path(), "/f").is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        std::fs::remove_dir(temp).unwrap();
+        write_settings(d.path(), "/f").unwrap();
+        assert_eq!(std::fs::read_to_string(d.path().join("settings.json.before-lanka")).unwrap(), text);
+        assert_eq!(read_settings(d.path()).unwrap().unwrap()["env"]["KEEP"], "yes");
     }
 
     #[test]

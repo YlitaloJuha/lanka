@@ -7,9 +7,6 @@ body {
 }
 
 .sc-panel {
-  --sc-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --sc-blue: light-dark(#1f57e0, #2d68e6);
-  --sc-violet: #6b4fd8;
   position: relative;
   width: 1400px;
   height: 875px;
@@ -19,25 +16,14 @@ body {
   color: var(--fg);
 }
 
-.sc-glow,
-.sc-grain {
+.sc-glow {
   position: absolute;
   inset: 0;
-}
-
-.sc-glow {
   background:
-    radial-gradient(900px 575px at 0% 0%, color-mix(in srgb, var(--sc-blue) light-dark(30%, 42%), transparent), transparent 72%),
-    radial-gradient(775px 525px at 100% 0%, color-mix(in srgb, var(--sc-violet) light-dark(20%, 24%), transparent), transparent 72%),
-    radial-gradient(1125px 800px at 16% 100%, color-mix(in srgb, var(--sc-blue) light-dark(58%, 70%), transparent), transparent 72%),
-    radial-gradient(1025px 800px at 96% 84%, color-mix(in srgb, var(--sc-violet) light-dark(52%, 60%), transparent), transparent 72%);
-}
-
-.sc-grain {
-  background-image: var(--sc-grain);
-  background-size: 300px 300px;
-  mix-blend-mode: overlay;
-  opacity: 0.42;
+    radial-gradient(900px 575px at 0% 0%, light-dark(rgb(31 87 224 / 22%), rgb(45 104 230 / 30%)), transparent 72%),
+    radial-gradient(775px 525px at 100% 0%, light-dark(rgb(107 79 216 / 16%), rgb(107 79 216 / 24%)), transparent 72%),
+    radial-gradient(1125px 800px at 16% 100%, light-dark(rgb(31 87 224 / 52%), rgb(45 104 230 / 64%)), transparent 72%),
+    radial-gradient(1025px 800px at 96% 84%, light-dark(rgb(107 79 216 / 46%), rgb(107 79 216 / 56%)), transparent 72%);
 }
 
 .sc-words {
@@ -103,18 +89,6 @@ body {
   box-shadow:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.22)),
     0 38px 100px light-dark(rgb(23 38 77 / 0.16), rgb(0 0 0 / 0.5));
-}
-
-.sc-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: var(--sc-grain);
-  background-size: 300px 300px;
-  mix-blend-mode: overlay;
-  opacity: 0.19;
-  pointer-events: none;
 }
 
 .sc-stage {

@@ -1,12 +1,12 @@
 // The accent as a colour map (Personalize): a small window that shows the frame as it will glow, with a dot in each of its four
 // corners to pick, and a colour, size and strength for the picked one, plus the rotation of the whole gradient. Only the frame glows.
 
-import { useState, type CSSProperties } from 'react';
-import { GLOW_SIZE, GRAIN, type GlowCorner, type LookGlow } from '@lanka/core';
+import { useState } from 'react';
+import { GLOW_SIZE, type GlowCorner, type LookGlow } from '@lanka/core';
 import { ColourButton, hexToHsv, hsvToHex } from '../ui/ColourPicker.tsx';
 import { Slider } from '../ui/Slider.tsx';
 import { radioArrows } from '../ui/radio.ts';
-import { GLOW_CORNER_NAMES, glowLayers, grainLayer } from './look-colours.ts';
+import { GLOW_CORNER_NAMES, glowLayers } from './look-colours.ts';
 import { setLookLive, type Look } from './look.ts';
 import { useDark } from './theme.ts';
 
@@ -34,11 +34,9 @@ export function GlowEditor({ look }: { look: Look }) {
   const [picked, setPicked] = useState(0);
   const corner = glow.corners[picked]!;
   const edit = (patch: Partial<GlowCorner>) => setLookLive({ glow: { ...glow, corners: glow.corners.map((c, i) => (i === picked ? { ...c, ...patch } : c)) as LookGlow['corners'] } });
-  const grain = look.grain ?? GRAIN.default;
-  const background = [grain ? grainLayer(grain) : undefined, glowLayers(glow, side), 'var(--frame-bg)'].filter(Boolean).join(', ');
   return (
     <div className="glow">
-      <div className="glow-preview" style={{ background } as CSSProperties}>
+      <div className="glow-preview" style={{ background: `${glowLayers(glow, side)}, var(--frame-bg)` }}>
         <div className="glow-side" aria-hidden="true">
           <i />
           <i />

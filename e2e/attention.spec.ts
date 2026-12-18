@@ -39,7 +39,7 @@ test('an ask shows when Claude Code waits for you', async ({ page, request }) =>
 
   // Approved: the next hook (or any call with the token) clears it
   await request.delete('/api/v1/attention', { headers: auth, data: {} });
-  await expect(win.locator('.reply-phrase').filter({ hasText: 'Gathering the threads…' })).toBeVisible();
+  await expect(win.locator('.reply-phrase').filter({ hasText: 'Working' })).toBeVisible();
   await expect(row).toContainText('Working');
 
   // Compacting: nothing it needs you for, and it goes on by itself
@@ -47,12 +47,12 @@ test('an ask shows when Claude Code waits for you', async ({ page, request }) =>
   await expect(win.getByText('E2E Claude is compacting its conversation')).toBeVisible();
   await expect(win.locator('.ask-state .lk-throbber').first()).toBeVisible();
   await request.delete('/api/v1/compacting', { headers: auth, data: {} });
-  await expect(win.locator('.reply-phrase').filter({ hasText: 'Gathering the threads…' })).toBeVisible();
+  await expect(win.locator('.reply-phrase').filter({ hasText: 'Working' })).toBeVisible();
 
   // Its usage limit: said plainly, with a notification, and the message stays
   expect((await request.post('/api/v1/attention', { headers: auth, data: { kind: 'usage_limit' } })).status()).toBe(200);
   await expect(win.getByText('E2E Claude hit its usage limit. Your message stays here.')).toBeVisible();
   await expect(page.locator('.toasts')).toContainText('E2E Claude hit its usage limit');
   await request.delete('/api/v1/attention', { headers: auth, data: {} });
-  await expect(win.locator('.reply-phrase').filter({ hasText: 'Gathering the threads…' })).toBeVisible();
+  await expect(win.locator('.reply-phrase').filter({ hasText: 'Working' })).toBeVisible();
 });
