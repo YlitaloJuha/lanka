@@ -4,6 +4,11 @@
 //! loaded and every change made here comes to the mirror, which sends what the host hasn't got; the host's changes go to
 //! the mirror and the engine's doc. A canvas the project lists and this library hasn't got is written from the host's.
 
+mod compare;
+#[path = "locks.rs"]
+mod locks;
+pub(super) mod review;
+
 use super::accounts::AccountStore;
 use crate::native::Engine;
 use crate::native::comments::doc as comments_doc;
@@ -48,6 +53,8 @@ struct Link {
     writable: bool,
     synced: bool,
     unsynced: usize,
+    review: Option<&'static str>,
+    sending: Option<review::Sending>,
     bridge: Option<Bridge>,
     opening: bool,
     /// Clients of the host's updates whose writer isn't stamped yet (`syncedEdits`).
@@ -55,7 +62,7 @@ struct Link {
     /// Presence relayed up (this engine's windows) and down (the host's people), with the relay's own clocks.
     up: HashMap<u64, u64>,
     down: HashMap<u64, u64>,
-    /// The host's people's presence that came before the bridge.
+    /// Active peers on the current socket, retained when a proposal replaces the bridge.
     held: HashMap<u64, lanka_sync::awareness::Entry>,
     /// Times its state was set aside for the host's.
     resets: u32,
@@ -82,6 +89,8 @@ impl Link {
             writable: false,
             synced: false,
             unsynced: 0,
+            review: None,
+            sending: None,
             bridge: None,
             opening: false,
             unnamed: Vec::new(),
@@ -118,7 +127,7 @@ impl Conn {
     /// What the mirror got from here goes up (dropped while not signed in: the next handshake carries it).
     fn flush(&self, name: &str, link: &mut Link) {
         let out: Vec<Vec<u8>> = std::mem::take(&mut *link.outbox.lock().expect("outbox"));
-        if !link.authed {
+        if !link.authed || !link.writable || link.paused() {
             return;
         }
         for u in out {
@@ -139,6 +148,7 @@ pub struct HostSync {
     pub blobs: std::sync::OnceLock<Arc<super::blobs::Blobs>>,
     /// The status windows were last told (`sync` events).
     told: Mutex<Option<Value>>,
+    reviews_dirty: std::sync::atomic::AtomicBool,
 }
 
 pub fn canvas_doc(project: &str, canvas: &str) -> String {
@@ -154,6 +164,7 @@ impl HostSync {
             refused: Mutex::default(),
             blobs: std::sync::OnceLock::new(),
             told: Mutex::default(),
+            reviews_dirty: Default::default(),
         }
     }
 
@@ -168,6 +179,7 @@ impl HostSync {
                 let _ = tokio::task::spawn_blocking(move || {
                     s2.refresh();
                     s2.status_changed();
+                    s2.notify_reviews();
                 })
                 .await;
             }
@@ -212,7 +224,14 @@ impl HostSync {
     /// Whether the host lets this engine write the project.
     pub fn writable(&self, project: &str, host: &str) -> bool {
         let conn = self.hosts.lock().expect("hosts").get(host).cloned();
-        conn.is_some_and(|c| c.links.lock().expect("links").get(&format!("project:{project}")).is_some_and(|l| l.writable))
+        conn.is_some_and(|c| {
+            let links = c.links.lock().expect("links");
+            links.get(&format!("project:{project}")).is_some_and(|l| l.writable && l.authed)
+                && links
+                    .values()
+                    .filter(|l| l.project == project && l.local.is_some())
+                    .all(|l| l.synced && !l.paused() && l.bridge.is_some())
+        })
     }
 
     /// `/api/sync`: each host's state, what waits to go up, and the read-only projects.
@@ -243,7 +262,7 @@ impl HostSync {
                     .lock()
                     .expect("links")
                     .values()
-                    .any(|l| l.project == id && (l.unsynced > 0 || !l.outbox.lock().expect("outbox").is_empty()))
+                    .any(|l| l.project == id && (l.paused() || l.unsynced > 0 || !l.outbox.lock().expect("outbox").is_empty()))
             });
             if pending || self.blobs.get().is_some_and(|b| b.pending(id)) {
                 entry["pending"] = json!(true);
@@ -382,6 +401,13 @@ impl HostSync {
 
     fn drop_link(&self, conn: &Arc<Conn>, name: &str) {
         let Some(link) = conn.links.lock().expect("links").remove(name) else { return };
+        self.locks_offline(name);
+        if let Some(e) = self.engine() {
+            link.checkpoint(&e);
+        }
+        if link.paused() {
+            self.review_changed();
+        }
         if let Some(b) = link.bridge {
             b.doc.lock().expect("doc").leave(b.conn);
             if let Some(id) = link.local.as_deref().and_then(|l| l.strip_prefix("canvas:"))
@@ -468,6 +494,7 @@ impl HostSync {
                     None => break false,
                 },
                 _ = ping.tick() => {
+                    if conn.links.lock().expect("links").values().any(Link::timed_out){break false}
                     if sink.send(Message::Ping(Vec::new().into())).await.is_err() {
                         break false;
                     }
@@ -476,10 +503,31 @@ impl HostSync {
             }
         };
         *conn.tx.lock().expect("tx") = None;
-        for l in conn.links.lock().expect("links").values_mut() {
-            l.authed = false;
-            l.unsynced = 0;
+        let addresses: Vec<_> = conn.links.lock().expect("links").keys().cloned().collect();
+        for name in addresses {
+            self.locks_offline(&name);
         }
+        let me = self.clone();
+        let host = conn.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            for l in host.links.lock().expect("links").values_mut() {
+                if let Some(e) = me.engine() {
+                    l.checkpoint(&e);
+                }
+                if let Some(b) = l.bridge.take() {
+                    b.doc.lock().expect("doc").leave(b.conn);
+                }
+                // Both peers remember the last relay clocks even after removing a
+                // disconnected window. Keep those clocks, never its old presence.
+                let mut next = Link::new(&l.project);
+                next.local = l.local.take();
+                next.up = std::mem::take(&mut l.up);
+                next.down = std::mem::take(&mut l.down);
+                *l = next;
+            }
+            me.review_changed();
+        })
+        .await;
         if done {
             let _ = sink.send(Message::Close(None)).await;
         }
@@ -505,7 +553,6 @@ impl HostSync {
                     conn.send(protocol::sync_step1(&name, &sv));
                     link.outbox.lock().expect("outbox").clear();
                     // Back online: the host dropped this engine's presence with the old socket, so it goes up again
-                    link.up.clear();
                     let here = link.bridge.as_ref().map(|b| b.doc.lock().expect("doc").presence());
                     if let Some(entries) = here.and_then(|u| lanka_sync::awareness::decode(&u).ok()) {
                         link_up(conn, &name, link, entries.into_iter().filter(|e| e.state.is_some()).collect());
@@ -523,13 +570,8 @@ impl HostSync {
                 let mut links = conn.links.lock().expect("links");
                 let Some(link) = links.get_mut(&name) else { return };
                 match s {
-                    step::ONE => {
-                        let Ok(sv) = StateVector::decode_v1(bytes) else { return };
-                        let diff = link.remote.transact().encode_state_as_update_v1(&sv);
-                        if conn.send(protocol::sync_step2(&name, &diff)) {
-                            link.unsynced += 1;
-                        }
-                    }
+                    // The reply waits until the complete host copy has been compared with our local edits.
+                    step::ONE => {}
                     step::TWO | step::UPDATE => {
                         let Ok(u) = Update::decode_v1(bytes) else { return };
                         if link.remote.transact_mut_with(FROM_HOST).apply_update(u).is_err() {
@@ -537,6 +579,12 @@ impl HostSync {
                         }
                         if s == step::TWO {
                             link.synced = true;
+                        }
+                        if link.paused() {
+                            if link.review.is_some() {
+                                self.review_changed();
+                            }
+                            return;
                         }
                         if let Some(doc) = link.bridge.as_ref().map(|b| b.doc.clone()) {
                             // `syncedEdit`: the save is the writer's whose clients made it, once their engine stamped them
@@ -562,35 +610,50 @@ impl HostSync {
                     _ => {}
                 }
             }
+            kind::STATELESS => self.lock_frame(conn, &name, &mut d),
             kind::AWARENESS => {
                 let Ok(update) = d.var_bytes() else { return };
                 let Ok(entries) = lanka_sync::awareness::decode(update) else { return };
                 let mut links = conn.links.lock().expect("links");
                 let Some(link) = links.get_mut(&name) else { return };
                 let down = relayed(entries.into_iter().filter(|e| !link.up.contains_key(&e.client)).collect(), &mut link.down);
-                if let Some(b) = &link.bridge {
-                    if !down.is_empty() {
-                        b.doc.lock().expect("doc").relay_awareness(b.conn, down);
+                for e in &down {
+                    if e.state.is_some() {
+                        link.held.insert(e.client, e.clone());
+                    } else {
+                        link.held.remove(&e.client);
                     }
-                } else {
-                    // Not bridged yet: kept for when it is (a quiet person's presence isn't sent again for a while)
-                    for e in down {
-                        link.held.insert(e.client, e);
-                    }
+                }
+                if let Some(b) = &link.bridge
+                    && !down.is_empty()
+                {
+                    b.doc.lock().expect("doc").relay_awareness(b.conn, down);
                 }
             }
             kind::SYNC_STATUS => {
-                if let Some(link) = conn.links.lock().expect("links").get_mut(&name) {
-                    link.unsynced = link.unsynced.saturating_sub(1);
+                let mut links = conn.links.lock().expect("links");
+                if let Some(link) = links.get_mut(&name) {
+                    link.acknowledged(d.var_uint() == Ok(1), self);
+                    if !link.synced {
+                        drop(links);
+                        self.drop_link(conn, &name);
+                    }
                 }
             }
             kind::CLOSE => {
+                self.locks_offline(&name);
                 let reason = d.var_string().unwrap_or_default();
                 if reason == CLOSED_REMOVED || reason == CLOSED_DELETED {
                     self.refused_by(conn, &name, NO_ACCESS, reason == CLOSED_DELETED);
                 } else {
                     // Opened again on the next refresh: with the new role, or this account's other session
                     let local = conn.links.lock().expect("links").remove(&name);
+                    if let (Some(l), Some(e)) = (&local, self.engine()) {
+                        l.checkpoint(&e);
+                    }
+                    if local.as_ref().is_some_and(Link::paused) {
+                        self.review_changed();
+                    }
                     if let Some(b) = local.and_then(|l| l.bridge) {
                         b.doc.lock().expect("doc").leave(b.conn);
                     }
@@ -652,7 +715,7 @@ impl HostSync {
             .lock()
             .expect("links")
             .iter_mut()
-            .filter(|(_, l)| l.synced && l.bridge.is_none() && !l.opening && l.local.is_some())
+            .filter(|(_, l)| l.synced && l.sending.is_none() && l.bridge.is_none() && !l.opening && l.local.is_some())
             .map(|(n, l)| {
                 l.opening = true;
                 (n.clone(), l.local.clone().expect("local"))
@@ -674,7 +737,11 @@ impl HostSync {
                 }
                 continue;
             };
+            if !link.opening || !link.synced {
+                continue;
+            }
             link.opening = false;
+            link.review = None;
             let Some((doc, (c, out))) = opened else {
                 continue;
             };
@@ -692,42 +759,22 @@ impl HostSync {
                     }
                     continue;
                 }
-                let (theirs, ours) = {
-                    let (lt, rt) = (live.doc.transact(), link.remote.transact());
-                    (
-                        rt.encode_state_as_update_v1(&lt.state_vector()),
-                        lt.encode_state_as_update_v1(&rt.state_vector()),
-                    )
-                };
-                if let Ok(u) = Update::decode_v1(&theirs) {
-                    let _ = live.doc.transact_mut_with(FROM_HOST).apply_update(u);
-                    live.changed();
-                }
-                if let Ok(u) = Update::decode_v1(&ours) {
-                    // What windows wrote here while it wasn't bridged is this account's too
-                    let own = live.doc.client_id().get();
-                    let windows: Vec<u64> = u.state_vector().iter().map(|(c, _)| c.get()).filter(|c| *c != own).collect();
-                    let _ = link.remote.transact_mut().apply_update(u);
-                    if local.starts_with("canvas:")
-                        && let Some(who) = self.accounts.person_at(&conn.host)
-                        && stamp_writer(&live.doc, &windows, &who)
-                    {
-                        live.changed();
-                        let txn = live.doc.transact();
-                        let stamp = txn.encode_state_as_update_v1(&link.remote.transact().state_vector());
-                        drop(txn);
-                        if let Ok(u) = Update::decode_v1(&stamp) {
-                            let _ = link.remote.transact_mut().apply_update(u);
-                        }
-                    }
+                if !link.synced || !link.authed || !link.reconcile(self, e, conn, &name, &mut live) {
+                    continue;
                 }
                 live.join(c, LiveDoc::conn(local.clone(), false, out, &format!("host:{}", conn.host), "", ""));
-                let held: Vec<_> = link.held.drain().map(|(_, e)| e).filter(|e| e.state.is_some()).collect();
+                let held = relayed(link.held.values().cloned().collect(), &mut link.down);
                 if !held.is_empty() {
                     live.relay_awareness(c, held);
                 }
             }
             link.bridge = Some(Bridge { doc, conn: c });
+            if !link.paused() {
+                let presence = link.bridge.as_ref().expect("joined").doc.lock().expect("doc").presence();
+                if let Ok(entries) = lanka_sync::awareness::decode(&presence) {
+                    link_up(conn, &name, link, entries.into_iter().filter(|e| e.state.is_some()).collect());
+                }
+            }
             self.files_changed(&link.project);
             conn.flush(&name, link);
         }
@@ -757,6 +804,9 @@ impl HostSync {
                             };
                             let mut links = conn.links.lock().expect("links");
                             let Some(link) = links.get_mut(&name) else { return };
+                            if link.bridge.as_ref().is_none_or(|b| b.conn != c) {
+                                return;
+                            }
                             link_up(&conn, &name, link, entries);
                             continue;
                         }
@@ -769,6 +819,17 @@ impl HostSync {
                         }
                         let mut links = conn.links.lock().expect("links");
                         let Some(link) = links.get_mut(&name) else { return };
+                        if link.bridge.as_ref().is_none_or(|b| b.conn != c) {
+                            return;
+                        }
+                        if link.paused() || !link.writable {
+                            if link.review.is_some()
+                                && let Some(s) = me.upgrade()
+                            {
+                                s.review_changed();
+                            }
+                            continue;
+                        }
                         let before = link.outbox.lock().expect("outbox").len();
                         let Ok(u) = Update::decode_v1(bytes) else { continue };
                         let clients: Vec<u64> = u.state_vector().iter().map(|(c, _)| c.get()).collect();
@@ -794,6 +855,7 @@ impl HostSync {
                     }
                     DocOut::Closed(_) => {
                         if let Some(link) = conn.links.lock().expect("links").get_mut(&name)
+                            && link.bridge.as_ref().is_some_and(|b| b.conn == c)
                             && link.local.as_deref() == Some(local.as_str())
                         {
                             link.bridge = None;
@@ -890,6 +952,15 @@ impl HostSync {
             )
         };
         for (id, by) in trashed {
+            if conn
+                .links
+                .lock()
+                .expect("links")
+                .get(&canvas_doc(project, &id))
+                .is_some_and(|l| l.paused() || l.bridge.is_none())
+            {
+                continue;
+            }
             if e.placement(&id) == project && e.canvas_folder(&id).is_some() {
                 e.delete_from_host(&id, project, by.as_ref());
             }

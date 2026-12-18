@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import * as Y from 'yjs';
-import { rejoinOnReset } from '../collab.ts';
+import { epochToken, rejoinOnReset, syncReplaced } from '../collab.ts';
 
 const collabUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/collab`;
 
@@ -20,13 +20,14 @@ const LINGER_MS = 30_000;
 
 interface Held {
   doc: Y.Doc;
-  provider: HocuspocusProvider;
+  provider?: HocuspocusProvider;
   synced: boolean;
   readOnly: boolean;
   /** Refused (no access, gone): it reads empty and isn't asked for again until held anew. */
   refused: boolean;
   holders: number;
   linger?: ReturnType<typeof setTimeout>;
+  retry?: ReturnType<typeof setTimeout>;
   stateless: Set<(payload: string) => void>;
 }
 
@@ -47,42 +48,79 @@ function changed(): void {
 }
 
 function open(name: string): Held {
+  const h: Held = { doc: new Y.Doc(), synced: false, readOnly: true, refused: false, holders: 0, stateless: new Set() };
+  held.set(name, h);
+  connect(name, h);
+  return h;
+}
+
+/** Reuse the holders and subscriptions, never the discarded document or its socket address. */
+function replace(name: string, h: Held): void {
+  h.synced = false;
+  h.readOnly = true;
+  h.provider?.detach();
+  h.provider?.destroy();
+  h.provider = undefined;
+  h.doc.destroy();
   const doc = new Y.Doc();
-  const h: Held = { doc, synced: false, readOnly: true, refused: false, holders: 0, stateless: new Set(), provider: undefined as unknown as HocuspocusProvider };
-  h.provider = new HocuspocusProvider({
+  h.doc = doc;
+  changed();
+  const load = async () => {
+    try {
+      const res = await fetch(`/api/sync/epoch?name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(3000) });
+      const data = res.ok ? await res.json() as { cacheEpoch: string | null } : undefined;
+      if (held.get(name) !== h || h.doc !== doc) return;
+      if (data) return connect(name, h, data.cacheEpoch);
+    } catch {
+      // The window lost its connection to the engine during the reset.
+    }
+    if (held.get(name) === h && h.doc === doc) h.retry = setTimeout(load, 1500);
+  };
+  void load();
+}
+
+function connect(name: string, h: Held, epoch?: string | null): void {
+  const doc = h.doc;
+  const provider = new HocuspocusProvider({
     websocketProvider: collabSocket(),
     name,
+    sessionAwareness: epoch !== undefined,
+    token: epochToken(epoch ?? null),
     document: doc,
     onSynced: () => {
-      h.readOnly = h.provider.authorizedScope !== 'read-write';
+      h.readOnly = provider.authorizedScope !== 'read-write';
       h.refused = false;
       h.synced = true;
       changed();
     },
-    onAuthenticationFailed: () => {
+    onAuthenticationFailed: ({ reason }) => {
+      if (reason === 'sync-replaced') return replace(name, h);
       h.readOnly = true;
       h.synced = false;
       h.refused = true;
       changed();
     },
-    onStateless: ({ payload }) => h.stateless.forEach((fn) => fn(payload)),
+    onStateless: ({ payload }) => {
+      if (syncReplaced(payload)) return replace(name, h);
+      h.stateless.forEach((fn) => fn(payload));
+    },
   });
-  rejoinOnReset(h.provider, () => {
+  h.provider = provider;
+  rejoinOnReset(provider, () => {
     // Keep threads and their drafts mounted, but pause writes until the new role is known.
     h.readOnly = true;
     changed();
   });
-  h.provider.attach();
+  provider.attach();
   doc.on('update', changed);
-  held.set(name, h);
-  return h;
 }
 
 function close(name: string): void {
   const h = held.get(name);
   if (!h) return;
   held.delete(name);
-  h.provider.destroy();
+  clearTimeout(h.retry);
+  h.provider?.destroy();
   h.doc.destroy();
   changed();
 }

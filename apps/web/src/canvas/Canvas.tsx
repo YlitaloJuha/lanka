@@ -94,6 +94,7 @@ import { searchableText, textRanges } from './find.ts';
 import { useCanvasFiles } from './useCanvasFiles.ts';
 import { useCanvasKeys } from './useCanvasKeys.ts';
 import { useLocks } from './useLocks.ts';
+import { holdKeys, takeHeldKeys } from '../editor/held-keys.ts';
 import { useLayoutRules } from './useLayoutRules.ts';
 import { useLensWay } from './LensBack.tsx';
 import { justMoved, lensArrived } from '../markdown/lens.ts';
@@ -149,6 +150,8 @@ interface Props {
   readOnly?: boolean;
   /** You may write here (removes anyone's pictures in Comments). */
   canManage?: boolean;
+  hosted?: boolean;
+  canBreakLocks?: boolean;
   peers?: PeerState[];
   /** Node to select and centre once it's on the canvas (search results). */
   focusNode?: string;
@@ -197,7 +200,7 @@ function CanvasPattern() {
   return <Background color={ink} variant={BackgroundVariant.Dots} gap={gap} size={1.4} />;
 }
 
-function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false, canManage, peers = [], focusNode, onFocusedNode, exportRef, title }: Props) {
+function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false, canManage, hosted, canBreakLocks = true, peers = [], focusNode, onFocusedNode, exportRef, title }: Props) {
   const rf = useReactFlow<FlowNode>();
   const wrapper = useRef<HTMLDivElement>(null);
   /** How long a camera move takes: none while a window covers the page, as d3 animates a pane with no size through NaN. */
@@ -265,6 +268,8 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
 
   // One editor per node: opening one asks the server for its lock
   const editingRef = useRef<string>(undefined);
+  const pendingEdit = useRef<((keep: boolean) => void) | undefined>(undefined);
+  useEffect(() => () => pendingEdit.current?.(false), []);
   const selectRef = useRef<(ids: string[]) => void>(() => {});
   const locks = useLocks(provider, {
     onRevoked(node) {
@@ -302,6 +307,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     (id: string | undefined) => {
       const prev = editingRef.current;
       if (prev === id) return;
+      pendingEdit.current?.(false);
       if (prev) release(prev);
       // Leaving the editor: keyboard focus goes back to the note (unless the person clicked elsewhere)
       if (prev && !id) {
@@ -318,16 +324,27 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
         return;
       }
       editingRef.current = id;
-      setEditingState(id);
+      setEditingState(hosted ? undefined : id);
       // A click into a note edits it: it becomes the selection (the editor closes when its note isn't selected)
       selectRef.current([id]);
+      // Keep early keys out of a shared note until its editor has been granted the lock.
+      const stop = hosted ? holdKeys(id) : undefined;
+      const finish = (keep: boolean) => {
+        stop?.();
+        if (stop && !keep) takeHeldKeys(id);
+        pendingEdit.current = undefined;
+      };
+      pendingEdit.current = finish;
       void acquire(id).then((ok) => {
-        if (ok || editingRef.current !== id) return;
-        editingRef.current = undefined;
-        setEditingState(undefined);
+        if (pendingEdit.current !== finish) return;
+        const open = ok && editingRef.current === id;
+        finish(open);
+        if (editingRef.current !== id) return;
+        if (!open) editingRef.current = undefined;
+        setEditingState(open ? id : undefined);
       });
     },
-    [readOnly, acquire, release],
+    [readOnly, acquire, release, hosted],
   );
   const { manager: undoManager, undo, redo, canUndo, canRedo, joinEditor } = useUndo(doc);
   const groups = groupsMap(doc);
@@ -1307,7 +1324,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
           onToggleDegrees={toggleDegrees}
           readOnly={readOnly}
         />
-        <LockNotices locks={locks} admin={!readOnly} titleOf={(id) => { const n = nodesMap(doc).get(id); return (n && nodeDisplayTitle(n)) || 'Untitled'; }} />
+        <LockNotices locks={locks} admin={!readOnly && canBreakLocks} titleOf={(id) => { const n = nodesMap(doc).get(id); return (n && nodeDisplayTitle(n)) || 'Untitled'; }} />
         {status.length > 0 && (
           <div className="lk-status">
             {status.map((s) => (

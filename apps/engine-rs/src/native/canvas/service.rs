@@ -366,7 +366,7 @@ impl Engine {
 
     /// History's checkpoints on lock grants and releases.
     pub fn lock_events(&self) {
-        let events = std::mem::take(&mut self.locks.lock().expect("locks").events);
+        let events = self.locks.lock().expect("locks").take_events();
         for e in events {
             let (canvas, node, who) = match &e {
                 super::locks::Event::Granted { canvas, node } => (canvas, node, None),
@@ -499,7 +499,7 @@ impl Engine {
         let live = d.lock().expect("doc");
         for s in sends {
             match s {
-                super::locks::Send::To(conn, p) => live.send_stateless(conn, &p),
+                super::locks::Send::To(who, p) => live.send_stateless(who.conn, &p),
                 super::locks::Send::All(p) => live.broadcast_stateless(&p),
             }
         }
@@ -550,13 +550,15 @@ impl Engine {
         Ok(())
     }
 
-    /// To the library's trash: its windows closed, its saved state gone. The trashed folder's name and the title.
+    /// Keep a hosted canvas's shared history until purge, so an offline restore can sync with the same doc.
     pub fn delete_canvas(&self, id: &str) -> Result<(String, String), String> {
         let _turn = self.canvas_turns.lock().expect("turns");
-        let loaded = self.docs.get(&format!("canvas:{id}")).is_some();
-        if loaded {
-            self.state().deleted.insert(id.to_string());
+        let name = format!("canvas:{id}");
+        let loaded = self.docs.get(&name);
+        if loaded.as_ref().is_some_and(|d| d.lock().expect("doc").is_dirty()) {
+            self.write_out(id)?;
         }
+        let hosted = self.host_of(&self.placement(id)).is_some();
         let folder = self.canvas_folder(id).ok_or_else(|| not_found(id))?;
         self.close_canvas(id, "Reset Connection");
         let title = self
@@ -574,7 +576,12 @@ impl Engine {
             })
             .unwrap_or_else(|| folder.clone());
         let trashed = self.folders.lock().expect("folders").trash(&folder).map_err(|e| e.to_string())?;
-        self.docs.store.delete(&format!("canvas:{id}"));
+        if loaded.is_some() {
+            self.state().deleted.insert(id.to_string());
+        }
+        if !hosted {
+            self.docs.store.delete(&name);
+        }
         self.unload_canvas(id);
         self.index_remove(id);
         self.refresh_projects();

@@ -7,6 +7,8 @@ import type {
   HostInviteMade,
   HostMember,
   JoinCheck,
+  ConflictChoice,
+  SyncConflict,
   SyncStatus,
   TrackerInput,
   TrackerPreview,
@@ -321,6 +323,8 @@ export const api = {
   accountSignOut: (id: string) => request<HostAccountInfo>('POST', `/api/accounts/${encodeURIComponent(id)}/sign-out`),
   removeAccount: (id: string) => request<void>('DELETE', `/api/accounts/${encodeURIComponent(id)}`),
   syncStatus: () => request<SyncStatus>('GET', '/api/sync'),
+  syncConflicts: () => request<{ conflicts: SyncConflict[] }>('GET', '/api/sync/conflicts'),
+  resolveSyncConflict: (body: { id: string; revision: string; choices: ConflictChoice[] }) => request<{ ok: true }>('POST', '/api/sync/conflicts/resolve', body),
   /** Hosted projects (the desktop app): publish a local one, its host's members and invite links, and joining by a link. */
   publishProject: (id: string, host: string, team?: string) => request<{ ok: true }>('POST', `/api/projects/${encodeURIComponent(id)}/publish`, { host, ...(team ? { team } : {}) }),
   hostMembers: (id: string) => request<{ members: HostMember[] }>('GET', `/api/projects/${encodeURIComponent(id)}/host/members`),

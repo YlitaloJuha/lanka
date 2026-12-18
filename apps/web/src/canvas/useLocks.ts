@@ -33,7 +33,7 @@ export interface Locks {
 }
 
 const TOUCH_EVERY = 20_000;
-/** No answer from the server (old server, offline): edit anyway. */
+/** Give up a stalled online request. Offline editors ask again when their engine is back. */
 const ANSWER_TIMEOUT = 5000;
 
 export function useLocks(provider: HocuspocusProvider | undefined, handlers: { onRevoked(node: string): void; onGranted(node: string): void; editing(): string | undefined }): Locks {
@@ -81,6 +81,7 @@ export function useLocks(provider: HocuspocusProvider | undefined, handlers: { o
           break;
         }
         case 'denied':
+          if (!waiting.current.has(ev.node)) on.current.onRevoked(ev.node);
           waiting.current.get(ev.node)?.(false);
           waiting.current.delete(ev.node);
           if (ev.by) notify({ kind: 'denied', node: ev.node, by: ev.by });
@@ -109,10 +110,17 @@ export function useLocks(provider: HocuspocusProvider | undefined, handlers: { o
       });
       provider.sendStateless(JSON.stringify({ t: 'lock', node } satisfies LockRequest));
     };
+    const disconnected = () => {
+      setAll([]);
+      for (const resolve of waiting.current.values()) resolve(true);
+      waiting.current.clear();
+    };
+    provider.on('disconnect', disconnected);
     provider.on('stateless', onMessage);
     provider.on('synced', hello);
     if (provider.isSynced) hello();
     return () => {
+      provider.off('disconnect', disconnected);
       provider.off('stateless', onMessage);
       provider.off('synced', hello);
     };
@@ -132,7 +140,7 @@ export function useLocks(provider: HocuspocusProvider | undefined, handlers: { o
 
   const acquire = useCallback(
     (node: string) => {
-      if (!provider) return Promise.resolve(true);
+      if (!provider?.isSynced) return Promise.resolve(true);
       const held = othersRef.current.get(node);
       if (held) {
         notify({ kind: 'denied', node, by: held.name });
@@ -145,7 +153,8 @@ export function useLocks(provider: HocuspocusProvider | undefined, handlers: { o
         setTimeout(() => {
           if (waiting.current.get(node) !== resolve) return;
           waiting.current.delete(node);
-          resolve(true);
+          if (provider.isSynced) send({ t: 'unlock', node });
+          resolve(!provider.isSynced);
         }, ANSWER_TIMEOUT);
       });
     },
@@ -155,6 +164,8 @@ export function useLocks(provider: HocuspocusProvider | undefined, handlers: { o
   const release = useCallback(
     (node: string) => {
       touched.current.delete(node);
+      waiting.current.get(node)?.(false);
+      waiting.current.delete(node);
       send({ t: 'unlock', node });
     },
     [send],

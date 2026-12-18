@@ -172,7 +172,7 @@ impl LiveDoc {
                 let entries = lanka_sync::presence::guard(entries, &others, user.as_ref());
                 let changes = self.awareness.apply(entries, Instant::now());
                 if let Some(c) = self.conns.get_mut(&conn) {
-                    c.clients.extend(changes.added.iter().copied());
+                    c.clients.extend(changes.added.iter().chain(&changes.updated).copied());
                     for r in &changes.removed {
                         c.clients.remove(r);
                     }
@@ -213,7 +213,7 @@ impl LiveDoc {
     pub fn relay_awareness(&mut self, conn: u64, entries: Vec<awareness::Entry>) {
         let changes = self.awareness.apply(entries, Instant::now());
         if let Some(c) = self.conns.get_mut(&conn) {
-            c.clients.extend(changes.added.iter().copied());
+            c.clients.extend(changes.added.iter().chain(&changes.updated).copied());
             for r in &changes.removed {
                 c.clients.remove(r);
             }
@@ -261,6 +261,22 @@ impl LiveDoc {
             self.leave(id);
         }
         sockets
+    }
+
+    /// Replacing a rejected draft must also retire every window that could resend it.
+    pub fn replace_after_review(&mut self, state: &[u8]) -> Result<(), &'static str> {
+        let fresh = Self::new(&self.name);
+        fresh
+            .doc
+            .transact_mut_with(super::host::sync::FROM_HOST)
+            .apply_update(Update::decode_v1(state).map_err(|_| "Invalid team document")?)
+            .map_err(|_| "Could not load team document")?;
+        self.broadcast_stateless(r#"{"t":"sync-replaced"}"#);
+        self.close_all("Reset Connection");
+        *self = fresh;
+        self.settle_load();
+        self.touch();
+        Ok(())
     }
 
     pub fn is_dirty(&self) -> bool {
