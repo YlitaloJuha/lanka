@@ -22,6 +22,15 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Rebuild artifacts for an existing tag after a packaging-only fix on main
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -34,6 +43,17 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require unchanged application sources for a packaging retry
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="refs/tags/$RELEASE_TAG"
+          git merge-base --is-ancestor "$tag" HEAD
+          git diff --exit-code "$tag" HEAD -- . ':(exclude).github/workflows/release.yml' ':(exclude)scripts/desktop-rs.ts' ':(exclude)scripts/desktop-rs.test.ts' ':(exclude)docs/DEVELOPING.md'
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -44,7 +64,7 @@ jobs:
       # the Tauri app builds on Linux's WebKitGTK
       - run: rustup toolchain install
       - name: Versions match the tag
-        run: node scripts/release.ts --check "${GITHUB_REF_NAME#v}"
+        run: node scripts/release.ts --check "${RELEASE_TAG#v}"
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
@@ -91,7 +111,7 @@ jobs:
     strategy:
       matrix:
         # With a local Apple identity the owner completes publication on the signing Mac.
-        include: ${{ fromJSON(vars.LANKA_LOCAL_MAC_TAG == github.ref_name && '[{"os":"windows-latest","target":"win-x64"}]' || '[{"os":"macos-15","target":"darwin-arm64"},{"os":"windows-latest","target":"win-x64"}]') }}
+        include: ${{ fromJSON(vars.LANKA_LOCAL_MAC_TAG == (inputs.tag || github.ref_name) && '[{"os":"windows-latest","target":"win-x64"}]' || '[{"os":"macos-15","target":"darwin-arm64"},{"os":"windows-latest","target":"win-x64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -159,7 +179,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          v="${GITHUB_REF_NAME#v}"
+          v="${RELEASE_TAG#v}"
           b=target/release/bundle
           if [ "$RUNNER_OS" = macOS ]; then
             xcrun stapler validate "$b/macos/Lanka.app"
@@ -185,7 +205,7 @@ jobs:
 
   # Last, so a published release always has every file it names
   publish:
-    if: vars.LANKA_LOCAL_MAC_TAG != github.ref_name
+    if: github.event_name == 'push' && vars.LANKA_LOCAL_MAC_TAG != github.ref_name
     needs: [desktop-rs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -200,12 +220,12 @@ jobs:
           merge-multiple: true
           path: out
       - name: Notes from the changelog
-        run: node scripts/release.ts --notes "${GITHUB_REF_NAME#v}" > notes.md
+        run: node scripts/release.ts --notes "${RELEASE_TAG#v}" > notes.md
       - name: Verify the downloaded payloads before creating the manifest
         env:
           LANKA_UPDATER_PUBKEY: ${{ vars.LANKA_UPDATER_PUBKEY }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${RELEASE_TAG#v}"
           cargo run --locked -p lanka-releases --example verify_update -- "out/Lanka_${v}_aarch64.app.tar.gz" "out/Lanka_${v}_x64-setup.exe"
           node scripts/latest-json.ts out "$v" > out/latest.json
           (cd out && sha256sum Lanka_* latest.json > SHA256SUMS)
