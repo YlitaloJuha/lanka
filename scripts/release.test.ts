@@ -80,3 +80,10 @@ it('updates versions and only local lock entries in a disposable repository', ()
   expect(git('tag', '--list')).toBe('v1.2.4');
   expect(git('status', '--porcelain')).toBe('');
 });
+
+it('publishes the summary and retains the detailed changelog', () => {
+  const full = '## 1.2.3\n\nSummary.\n\n<!-- end release notes -->\n\nFull history.\n';
+  put('docs/CHANGELOG.md', full);
+  expect(run('--notes', '1.2.3').stdout).toBe('Summary.\n');
+  expect(read('docs/CHANGELOG.md')).toBe(full);
+});

@@ -79,19 +79,19 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: pnpm build
+      - run: cargo build --locked -p lanka-engine -p lanka-host
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --shard=${{ matrix.shard }}/2
+        env:
+          E2E_PREBUILT: '1'
 
   # The Tauri app: the Rust engine bundled for this platform, then `tauri build`
   desktop-rs:
     needs: [check, e2e]
     strategy:
       matrix:
-        include:
-          - os: macos-15
-            target: darwin-arm64
-          - os: windows-latest
-            target: win-x64
+        # With a local Apple identity the owner completes publication on the signing Mac.
+        include: ${{ fromJSON(vars.LANKA_LOCAL_MAC_TAG == github.ref_name && '[{"os":"windows-latest","target":"win-x64"}]' || '[{"os":"macos-15","target":"darwin-arm64"},{"os":"windows-latest","target":"win-x64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -185,6 +185,7 @@ jobs:
 
   # Last, so a published release always has every file it names
   publish:
+    if: vars.LANKA_LOCAL_MAC_TAG != github.ref_name
     needs: [desktop-rs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -207,6 +208,7 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           cargo run --locked -p lanka-releases --example verify_update -- "out/Lanka_${v}_aarch64.app.tar.gz" "out/Lanka_${v}_x64-setup.exe"
           node scripts/latest-json.ts out "$v" > out/latest.json
+          (cd out && sha256sum Lanka_* latest.json > SHA256SUMS)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

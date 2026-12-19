@@ -9,6 +9,12 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 - If a note cannot be saved on quit, Lanka keeps pending changes in the journal and retries on startup. A backup now reports a failed save, and an interrupted upgrade keeps the original canvas data for retry.
 - Large canvases show note text while the editors load. Selecting a note gives its editor priority.
 
+- Work on notes together, review offline changes before sharing them, and connect Claude Code or Codex from Settings.
+
+Before upgrading, quit Lanka and back up your data folder. See the [installation guide](https://github.com/YlitaloJuha/lanka/blob/v1.0.0/docs/INSTALL.md) and [full changelog](https://github.com/YlitaloJuha/lanka/blob/v1.0.0/docs/CHANGELOG.md).
+
+<!-- end release notes -->
+
 ### Providers, usage and chat controls
 - The desktop startup screen uses the same KA tile and lowercase wordmark as the Mac title bar. The loading indicator follows your reduced motion setting. If Lanka can't open, long errors wrap above **Try again**.
 - Fixed a freeze when a canvas was moved to the trash while Lanka checked project folders for changes.

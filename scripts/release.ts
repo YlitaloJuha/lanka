@@ -72,7 +72,8 @@ function notes(version: string): string {
   const text = readFileSync(CHANGELOG, 'utf8');
   const start = text.search(new RegExp(`^## ${version.replace(/\./g, '\\.')}( |$)`, 'm'));
   if (start < 0) fail(`CHANGELOG.md has no "## ${version}" section`);
-  const rest = text.slice(start);
+  // The full development history can be much longer than a release description.
+  const rest = text.slice(start).split('<!-- end release notes -->', 1)[0]!;
   const next = rest.slice(3).search(/^## /m);
   return (next < 0 ? rest : rest.slice(0, next + 3)).replace(/^## .*\n/, '').trim() + '\n';
 }
