@@ -23,6 +23,7 @@ const aiAction = (page: Page, id: string, method: 'POST' | 'DELETE') =>
   page.evaluate(async ([id, method]) => (await fetch(`/api/ai/clis/${id}/connect`, { method: method!, headers: { 'content-type': 'application/json' }, body: method === 'POST' ? '{}' : undefined })).status, [id, method]);
 
 test('the provider selector lists both CLIs with their state and chats with the one picked', async ({ page, request }) => {
+  const message = `hello codex ${TAG}`;
   const CLAUDE = `E2E picker ${TAG}`;
   const CODEX = 'Codex CLI on this computer';
   let thinking = { model: '', effort: 'medium' };
@@ -33,7 +34,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
   });
   await page.goto('/');
   await ownAgent(page, CLAUDE);
-  await openAgents(page);
+  const assistant = await openAgents(page);
   await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
   const claudeChat = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
   const picker = claudeChat.getByRole('button', { name: /^Claude Code/ });
@@ -51,14 +52,15 @@ test('the provider selector lists both CLIs with their state and chats with the 
   await expect(page).toHaveURL(/\/settings\/ai$/);
   await expect(dialog.getByRole('heading', { name: 'Providers', level: 1 })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Connect Codex CLI', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Connect Codex CLI', exact: true }).press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(claudeChat).toBeVisible();
 
   expect(await aiAction(page, 'codex', 'POST')).toBe(200);
   try {
+    // The open panel is restored on reload. Toggling it before it mounts can close it.
     await page.reload();
-    await openAgents(page);
+    await expect(assistant).toBeVisible();
     await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
     const empty = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
     await empty.getByRole('button', { name: /^Claude Code/ }).click();
@@ -96,20 +98,20 @@ test('the provider selector lists both CLIs with their state and chats with the 
     const search = codexChat.getByRole('button', { name: 'Web search', exact: true });
     await expect(search).toHaveAttribute('aria-pressed', 'false');
     await search.click();
-    await codexChat.getByLabel(`Message to ${CODEX}`).fill('hello codex');
+    await codexChat.getByLabel(`Message to ${CODEX}`).fill(message);
     await codexChat.getByLabel(`Message to ${CODEX}`).press('Enter');
-    await expect(codexChat.locator('.chat-bubble').getByText('hello codex')).toBeVisible();
+    await expect(codexChat.locator('.chat-bubble').getByText(message)).toBeVisible();
     await expect(search).toHaveAttribute('aria-pressed', 'false');
     await expect
       .poll(async () => JSON.stringify(await mcp(request, 'codex', 'wait_for_requests', { timeoutSeconds: 0 })), { timeout: 15_000 })
-      .toContain('hello codex');
+      .toContain(message);
     expect(await aiAction(page, 'claude', 'POST')).toBe(200);
     const other = await mcp(request, 'claude', 'wait_for_requests', { timeoutSeconds: 0 });
     expect(other.error).toBeUndefined();
-    expect(JSON.stringify(other)).not.toContain('hello codex');
+    expect(JSON.stringify(other)).not.toContain(message);
     await page.reload();
-    await openAgents(page);
-    await page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: 'hello codex' }).click();
+    await expect(assistant).toBeVisible();
+    await page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: message }).click();
 
     // A chat with words in it: picking another provider starts a new chat and keeps this one
     await codexChat.getByRole('button', { name: /^Codex CLI/ }).click();
@@ -120,7 +122,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(newChat).toBeVisible();
     await expect(newChat.getByRole('button', { name: 'Web search', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(newChat.locator('.chat-empty')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: 'hello codex' })).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: message })).toHaveCount(1);
 
     // The menu is whole inside the page, not clipped by the panel
     await newChat.getByRole('button', { name: /^Claude Code/ }).click();
