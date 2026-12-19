@@ -64,7 +64,7 @@ export interface ProjectInfo {
   /** Who you are in it when it's hosted: your account on its host (local projects: the engine's person). */
   me?: { id: string; name: string };
   /** A hosted project's host (its origin) and its team there. */
-  hosted?: { host: string; team?: string; role?: HostMember['role'] };
+  hosted?: { host: string; team?: string; teamId?: string; role?: HostMember['role'] };
   /** Its linked Git repository, for members who see the board. */
   repo?: RepoSummary;
   /** Its owners turned watching agents off. */
@@ -199,7 +199,24 @@ export interface EngineSettings {
 
 export type SettingsPatch = Partial<Omit<EngineSettings, 'locked'>>;
 
-/** Where the server runs and keeps its data. */
+/** One desktop SSH profile for a loopback-only Lanka server. The private key stays in the engine. */
+export interface SshProfile {
+  host: string;
+  user: string;
+  port: number;
+  hostKey: string;
+  auto: boolean;
+}
+
+export interface SshStatus {
+  status: 'off' | 'connecting' | 'connected' | 'retrying' | 'paused';
+  message?: string;
+  publicKey?: string;
+  config?: SshProfile;
+}
+
+export type SshAction = { action: 'key' | 'stop' | 'forget' | 'reconnect' } | ({ action: 'connect' } & SshProfile);
+
 /** A host this engine has an account on (Settings → Accounts). `reason` says why it's signed out: you signed out, the host
  *  ended the session (expired, this computer revoked, suspended), or the app couldn't keep its key over a restart. */
 export interface HostAccountInfo {
@@ -211,13 +228,20 @@ export interface HostAccountInfo {
   /** This computer's key for the account is here: Sign in needs nothing typed. */
   key: boolean;
   /** The account's teams on the host, as it last said, with its role in each. */
-  teams?: { id: string; name: string; role: 'admin' | 'member' }[];
+  teams?: { id: string; name: string; role: 'admin' | 'member'; logo?: string }[];
   state: 'signed-in' | 'signed-out';
   reason?: 'signed-out' | 'ended' | 'restart';
   /** The last check couldn't reach the host: the session is kept. */
   offline?: boolean;
   addedAt: string;
   checkedAt?: string;
+}
+
+/** A team directory entry. Team roles are separate from project access. */
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: 'admin' | 'member';
 }
 
 /** `GET /api/accounts`: `keeps` is false where sessions can't be kept over a restart (no safe storage). */
@@ -275,6 +299,9 @@ export interface HostMember {
 export interface JoinCheck {
   host: string;
   kind: 'project' | 'team' | 'device';
+  personal?: boolean;
+  enroll?: boolean;
+  reset?: boolean;
   /** The team a project or team invite joins. */
   team?: { id: string; name: string };
   project?: { id: string; name: string };

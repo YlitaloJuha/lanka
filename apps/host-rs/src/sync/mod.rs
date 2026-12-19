@@ -191,6 +191,7 @@ impl Core {
         let members = self.access.members(project_id).ok()?;
         Some(ProjectAccess {
             name: project.name,
+            team_id: project.team.as_ref().map(|t| t.id.clone()),
             team: project.team.map(|t| t.name),
             members,
         })

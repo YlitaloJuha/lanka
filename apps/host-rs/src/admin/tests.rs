@@ -465,3 +465,113 @@ impl Page {
         self.send("POST", "/api/call", &[], Some(json!({ "op": op, "args": {} }))).await
     }
 }
+
+#[test]
+fn web_admin_stays_opt_in() {
+    let t = TestHost::start();
+    let (code, _, error) = t.cli("admin-link");
+    assert_eq!(code, 1, "{error}");
+    assert!(error.contains("LANKA_HOST_WEB_ADMIN"), "{error}");
+    let cfg = |url: &str| crate::base::config::env_problems(&[("LANKA_HOST_WEB_ADMIN".into(), "1".into()), ("LANKA_HOST_URL".into(), url.into())].into());
+    for bad in [
+        "",
+        "http://host.example",
+        "https://user@host.example",
+        "https://host.example/lanka",
+        "https://host.example:bad",
+    ] {
+        assert!(!cfg(bad).is_empty(), "{bad}");
+    }
+    for good in ["http://127.0.0.1:3400", "http://localhost:3000", "https://lanka.example:8443/"] {
+        assert!(cfg(good).is_empty(), "{good}");
+    }
+}
+
+#[test]
+fn web_dashboard_requires_a_one_time_operator_link_and_matching_origin() {
+    let t = TestHost::start();
+    let mut p = t.page();
+    let listener = t.rt.block_on(tokio::net::TcpListener::bind(("127.0.0.1", 0))).unwrap();
+    p.port = listener.local_addr().unwrap().port();
+    t.host().enable_web_admin().unwrap();
+    let app = crate::router(t.host().clone());
+    t.rt.spawn(async move { axum::serve(listener, app).await });
+    let (code, link, err) = t.cli("admin-link --json");
+    assert_eq!(code, 0, "{err}");
+    let info: Value = serde_json::from_str(&link).unwrap();
+    let token = info["link"].as_str().unwrap().strip_prefix("https://lanka.example/admin/#t=").unwrap();
+    let headers = [("host", "lanka.example"), ("origin", "https://lanka.example")];
+    let signin = "/admin/api/sign-in";
+    let call = "/admin/api/call";
+    let status = Some(json!({"op":"status"}));
+    t.rt.block_on(async {
+        let request = "/api/access-requests";
+        let person = Some(json!({"name":"Elli","email":"elli@example.test","message":"Pilot"}));
+        assert_eq!(p.send("POST", request, &[headers[0], ("origin", "")], person.clone()).await.status, 403);
+        assert_eq!(p.send("POST", request, &headers, person.clone()).await.status, 202);
+        assert_eq!(p.send("POST", request, &headers, person.clone()).await.status, 202);
+        assert_eq!(p.send("GET", "/admin/", &headers, None).await.status, 200);
+        assert_eq!(p.send("GET", "/admin/api/context", &headers, None).await.status, 401);
+        assert_eq!(p.send("POST", call, &headers, status.clone()).await.status, 401);
+        for bad in [
+            [headers[0], ("origin", "")],
+            [headers[0], ("origin", "https://elsewhere.example")],
+            [("host", "other.example"), headers[1]],
+        ] {
+            assert_eq!(p.send("POST", signin, &bad, Some(json!({"token":token}))).await.status, 403);
+        }
+        let large = json!({"token":"x".repeat(33_000)});
+        assert_eq!(p.send("POST", signin, &headers, Some(large)).await.status, 413);
+        let login = p.send("POST", signin, &headers, Some(json!({"token":token}))).await;
+        assert_eq!(login.status, 200, "{}", login.body);
+        assert!(login.head.contains("cache-control: no-store"));
+        assert!(login.head.contains("x-lanka-session-ttl: 1800"));
+        p.session = Some(login.json()["session"].as_str().unwrap().to_string());
+        assert_eq!(p.send("POST", signin, &headers, Some(json!({"token":token}))).await.status, 403);
+        let foreign = [headers[0], ("origin", "https://elsewhere.example"), ("x-forwarded-host", "elsewhere.example")];
+        assert_eq!(p.send("POST", call, &foreign, status.clone()).await.status, 403);
+        assert_eq!(p.send("POST", call, &headers, status.clone()).await.json()["result"]["needsFirstAdmin"], true);
+        assert_eq!(p.send("POST", call, &headers, Some(json!({"op":"adminLink"}))).await.status, 403);
+        assert_ne!(p.send("POST", "/admin/api/restore", &headers, Some(json!({}))).await.status, 200);
+        let inbox = p.send("POST", call, &headers, Some(json!({"op":"requests.list"}))).await.json();
+        assert_eq!(inbox["result"]["requests"].as_array().unwrap().len(), 1);
+        let policy = json!({"op":"host.setProfile","args":{"title":"<Test>","logo":"","requests":false}});
+        assert_eq!(p.send("POST", call, &headers, Some(policy)).await.json()["ok"], true);
+        assert_eq!(p.send("POST", request, &headers, person).await.status, 403);
+        let html = p.send("GET", "/", &headers, None).await.body;
+        assert!(html.contains("&lt;Test&gt;") && !html.contains("<Test>") && !html.contains("elli@example.test") && !html.contains("Request access"));
+        let create = json!({"op":"firstAdmin","args":{"name":"Ann","team":"Pilot"}});
+        assert_eq!(p.send("POST", call, &headers, Some(create)).await.json()["ok"], true);
+        let invite = json!({"op":"teams.invite","args":{"team":"Pilot"}});
+        let made = p.send("POST", call, &headers, Some(invite)).await.json();
+        assert!(made["result"]["link"].as_str().unwrap().starts_with("https://lanka.example/join/"));
+        let health = p.send("POST", call, &headers, Some(json!({"op":"health"}))).await.json();
+        assert_eq!(health["result"]["accounts"], 1);
+        assert_eq!(p.send("POST", "/admin/api/sign-out", &headers, Some(json!({}))).await.status, 200);
+        assert_eq!(p.send("POST", call, &headers, status).await.status, 401);
+    });
+}
+
+#[test]
+fn web_profile_is_explicit_and_never_uses_private_team_names() {
+    let t = TestHost::start();
+    let service = super::AdminService::new(t.host().clone(), true);
+    let args = |v: Value| v.as_object().unwrap().clone();
+    t.host().access.create_team("Private team", Some("tea")).unwrap();
+    t.rt.block_on(async {
+        let profile = service.call("host.profile", Default::default()).await.unwrap();
+        assert_eq!(profile, json!({"title":"Lanka","logo":"","requests":true}));
+        for logo in ["https://tracking.example/a", "data:image/svg+xml;base64,abc", "data:image/png;base64,Zm9v"] {
+            assert!(
+                service
+                    .call("host.setProfile", args(json!({"title":"Test","logo":logo,"requests":true})))
+                    .await
+                    .is_err()
+            );
+        }
+        let updated = json!({"title":"Harbor","logo":"","requests":false});
+        assert_eq!(service.call("host.setProfile", args(updated.clone())).await.unwrap(), updated);
+        assert_eq!(service.call("host.profile", Default::default()).await.unwrap(), updated);
+        assert!(service.call("teams.setBrand", args(json!({"team":"missing","logo":""}))).await.is_err());
+    });
+}

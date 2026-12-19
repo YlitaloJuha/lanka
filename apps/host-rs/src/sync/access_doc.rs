@@ -1,6 +1,6 @@
 //! The access doc (`access:<p>`), as core's `writeAccess` lays it out; the host alone writes it, engines open it read-only.
 //!
-//!   meta     Y.Map  name: the project's name; team: its team's name on the host
+//!   meta     Y.Map  name: the project's name; team and teamId: its team on the host
 //!   members  Y.Map  account id → { name, role } (plain; docs from before kept an email, which the host drops)
 //!
 //! Only what differs changes, so an engine holding an older state merges to the host's list.
@@ -14,6 +14,7 @@ use yrs::{Any, Doc, Map, Out, Transact};
 pub struct ProjectAccess {
     pub name: String,
     pub team: Option<String>,
+    pub team_id: Option<String>,
     pub members: Vec<Person>,
 }
 
@@ -67,7 +68,9 @@ pub fn write_access(doc: &Doc, access: &ProjectAccess) -> bool {
             .iter()
             .filter(|(id, n, r)| !matches!(member_of(members.get(&txn, id)), Some((Some(hn), Some(hr), false)) if &hn == n && &hr == r))
             .collect();
-        let meta_same = str_of(meta.get(&txn, "name")).as_deref() == Some(name.as_str()) && str_of(meta.get(&txn, "team")) == team;
+        let meta_same = str_of(meta.get(&txn, "name")).as_deref() == Some(name.as_str())
+            && str_of(meta.get(&txn, "team")) == team
+            && str_of(meta.get(&txn, "teamId")) == access.team_id;
         (gone, changed.into_iter().cloned().collect::<Vec<_>>(), meta_same)
     };
     if meta_same && gone.is_empty() && changed.is_empty() {
@@ -77,13 +80,12 @@ pub fn write_access(doc: &Doc, access: &ProjectAccess) -> bool {
     if str_of(meta.get(&txn, "name")).as_deref() != Some(name.as_str()) {
         meta.insert(&mut txn, "name", name.as_str());
     }
-    if str_of(meta.get(&txn, "team")) != team {
-        match &team {
-            None => {
-                meta.remove(&mut txn, "team");
-            }
-            Some(t) => {
-                meta.insert(&mut txn, "team", t.as_str());
+    for (key, value) in [("team", team.as_deref()), ("teamId", access.team_id.as_deref())] {
+        if str_of(meta.get(&txn, key)).as_deref() != value {
+            if let Some(value) = value {
+                meta.insert(&mut txn, key, value);
+            } else {
+                meta.remove(&mut txn, key);
             }
         }
     }
@@ -138,17 +140,19 @@ mod tests {
         let access = ProjectAccess {
             name: "Rocket".into(),
             team: Some("Team".into()),
+            team_id: Some("team-1".into()),
             members: vec![person("ann", "Ann", "owner"), person("bea", "  ", "editor")],
         };
         assert!(write_access(&doc, &access));
         assert!(!write_access(&doc, &access), "nothing differs");
         assert_eq!(
             read(&doc),
-            serde_json::json!({ "meta": { "name": "Rocket", "team": "Team" }, "members": { "ann": { "name": "Ann", "role": "owner" }, "bea": { "name": "Someone", "role": "editor" } } })
+            serde_json::json!({ "meta": { "name": "Rocket", "team": "Team", "teamId":"team-1" }, "members": { "ann": { "name": "Ann", "role": "owner" }, "bea": { "name": "Someone", "role": "editor" } } })
         );
         let less = ProjectAccess {
             name: "Rocket".into(),
             team: None,
+            team_id: None,
             members: vec![person("ann", "Ann", "owner")],
         };
         assert!(write_access(&doc, &less));
@@ -175,6 +179,7 @@ mod tests {
         let access = ProjectAccess {
             name: "P".into(),
             team: None,
+            team_id: None,
             members: vec![person("ann", "Ann", "owner")],
         };
         assert!(write_access(&doc, &access));

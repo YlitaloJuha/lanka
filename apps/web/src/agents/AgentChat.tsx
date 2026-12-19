@@ -44,6 +44,7 @@ interface Props {
   agent?: ApiToken;
   /** The canvas open now: messages go from it. */
   canvas?: { id: string; title: string };
+  workspace?: string;
   onBack(): void;
   /** An ended chat: open the agent's current one. */
   onCurrent(): void;
@@ -97,7 +98,7 @@ function answerIn(bubble: HTMLElement) {
   if (when) rise(when, Math.min(120 + parts.length * 110, 1000), 300);
 }
 
-export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, onCurrent, onOpenCanvas, onConnect, onPickAgent }: Props) {
+export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspace, onBack, onCurrent, onOpenCanvas, onConnect, onPickAgent }: Props) {
   const { chat, error: loadError, reload } = useAgentChat(chatId);
   const connecting = useConnecting(agent);
   const nobodyCame = useNobodyCame(chat, agent, connecting);
@@ -524,6 +525,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, onBack, 
               {tools && <PictureButtons draft={pictures} canvasId={canvas.id} focus={focus} canDraw />}
             </div>
           )}
+          {workspace && canvas && <div className="chat-workspace" title={workspace + ' · ' + canvas.title}>{workspace} · {canvas.title}</div>}
           <PictureChips draft={pictures} markup={!busy} />
           <div className="chat-compose chat-box" ref={composer}>
             <textarea

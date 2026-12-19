@@ -129,7 +129,7 @@ impl AccessStore {
         let _ = self.events.set(events);
     }
 
-    fn changed(&self, project_id: &str, user_id: &str, role: Option<&str>) {
+    pub(super) fn changed(&self, project_id: &str, user_id: &str, role: Option<&str>) {
         if let Some(e) = self.events.get() {
             e.changed(AccessChange {
                 project_id: project_id.into(),

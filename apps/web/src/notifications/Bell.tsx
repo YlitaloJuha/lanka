@@ -62,17 +62,15 @@ export function describe(n: AppNotification): { title: string; body: string } {
   }
 }
 
-export type Notifications = ReturnType<typeof useNotifications>;
+export type Notifications = ReturnType<typeof workspaceInbox>;
 
 /** Notifications for the whole session, from the person's doc (the engine writes them there): the list, the unread
  *  count, cards for new ones, sound and desktop alerts. */
 export function useNotifications(onOpen: (n: AppNotification) => void) {
   const doc = useMeDoc();
   const all = useStable(doc ? notificationsOf(doc) : []);
-  const items = useMemo(() => all.slice(0, 50).map(({ id, kind, at, data, read }): AppNotification => ({ id, kind, at, data, read })), [all]);
-  const unread = useMemo(() => all.filter((n) => !n.read).length, [all]);
   const [toastIds, setToastIds] = useState<string[]>([]);
-  const toasts = useMemo(() => toastIds.flatMap((id) => items.find((x) => x.id === id) ?? []), [toastIds, items]);
+  const toasts = useMemo(() => toastIds.flatMap((id) => all.find((x) => x.id === id) ?? []), [toastIds, all]);
   /** What was there already: only notices that come after it are news. */
   const known = useRef<Set<string>>(undefined);
   const opener = useRef(onOpen);
@@ -109,12 +107,18 @@ export function useNotifications(onOpen: (n: AppNotification) => void) {
     onOpen(n);
   };
 
+  return { items: all, toasts, pick, dismiss };
+}
+
+/** App notices (e.g. backups or agent prompts) stay visible everywhere. Read only the active inbox. */
+export function workspaceInbox(notes: ReturnType<typeof useNotifications>, includes: (data: AppNotification['data']) => boolean) {
+  const items = notes.items.filter(({ data }) => (!data.canvasId && !data.projectId) || includes(data));
+  const unread = items.filter((n) => !n.read);
   const readAll = () => {
     const d = meDoc();
-    if (d) markNotificationsRead(d, 'all');
+    if (d) markNotificationsRead(d, unread.map((n) => n.id));
   };
-
-  return { items, unread, toasts, pick, readAll, dismiss };
+  return { items: items.slice(0, 50), unread: unread.length, pick: notes.pick, readAll };
 }
 
 /** The bell popover's header action. */
@@ -241,7 +245,7 @@ export function NotificationsList({ notes, projects = [] }: { notes: Notificatio
 }
 
 /** Cards for new notifications, at the page's top right (never over the panel). */
-export function Toasts({ notes }: { notes: Notifications }) {
+export function Toasts({ notes }: { notes: ReturnType<typeof useNotifications> }) {
   const page = usePageBox(notes.toasts.length > 0);
   if (notes.toasts.length === 0) return null;
   return (

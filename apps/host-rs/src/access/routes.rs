@@ -10,7 +10,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
-pub const APP_DOWNLOAD: &str = "https://github.com/YlitaloJuha/lanka/releases/latest";
+pub const APP_DOWNLOAD: &str = "https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#the-desktop-app";
 
 const TOKEN: Field = text(1, 200);
 const CODE: Field = text(1, 64);
@@ -38,7 +38,7 @@ fn signed(host: &Shared, call: &mut Call) -> Result<super::auth::HostUser, Acces
 
 // --- The invite link's page: no sign-in, no script ---
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             '&' => "&amp;".to_string(),
@@ -51,18 +51,19 @@ fn escape(s: &str) -> String {
         .collect()
 }
 
-fn join_page(title: &str, text: &str, link: Option<&str>) -> String {
+fn join_page(title: &str, text: &str, link: Option<&str>, download: &str) -> String {
+    let download = escape(download);
     format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Lanka</title>
 <style>body{{font:15px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1d2433}}h1{{font-size:1.3rem}}a.open{{display:inline-block;background:#2f5fd0;color:#fff;padding:.5rem 1rem;border-radius:6px;text-decoration:none}}@media(prefers-color-scheme:dark){{body{{background:#161a22;color:#e6e9ef}}}}</style>
 </head><body><h1>{}</h1><p>{}</p>
 {}
-<p>No Lanka yet? <a href="{APP_DOWNLOAD}">Download Lanka</a>, then open this link again.</p></body></html>"#,
+<p>No Lanka yet? <a href="{download}">Get Lanka</a>, then open this link again.</p></body></html>"#,
         escape(title),
         escape(title),
         escape(text),
-        link.map(|l| format!(r#"<p><a class="open" href="{}">Open in Lanka</a></p>"#, escape(l)))
+        link.map(|l| format!(r#"<p><a class="open" href="{}">Open in Lanka</a></p><p>Or copy the address of this page and paste it in Settings → Accounts → Join workspace.</p>"#, escape(l)))
             .unwrap_or_default()
     )
 }
@@ -93,6 +94,7 @@ pub async fn join_page_route(State(host): State<Shared>, Path(token): Path<Strin
         h.insert(header::CONTENT_TYPE, "text/html; charset=utf-8".parse().expect("header"));
         res
     };
+    let join_page = |title: &str, text: &str, link: Option<&str>| join_page(title, text, link, host.download_url());
     let link = format!(
         "lanka://join?host={}&token={}",
         encode_uri_component(&base_of(&host, &call.headers)),
@@ -133,6 +135,34 @@ pub async fn join_page_route(State(host): State<Shared>, Path(token): Path<Strin
                 ),
             ),
         };
+    }
+    if let Ok(Some(r)) = super::password::reset(&host, &token) {
+        return html(
+            200,
+            join_page(
+                "Reset password",
+                &format!("Open Lanka to reset the password for {}. This signs out all computers.", r.user.name),
+                Some(&link),
+            ),
+        );
+    }
+    if let Ok(Some(personal)) = super::requests::find(&host.db, &token) {
+        let target = personal
+            .project
+            .as_ref()
+            .map(|p| format!("{} in {}", p.name, personal.team.name))
+            .unwrap_or(personal.team.name);
+        return html(
+            200,
+            join_page(
+                &format!("Join {target}"),
+                &format!(
+                    "This invitation is for {}. Open Lanka and enter the one-time password from your administrator.",
+                    personal.account.name
+                ),
+                Some(&link),
+            ),
+        );
     }
     if let Ok(Some(device)) = host.auth.find_device_invite(&token) {
         let name = &device.user.name;
@@ -205,15 +235,14 @@ pub async fn add_device(State(host): State<Shared>, mut call: Call) -> Answer {
     open(&host, &mut call)?;
     let u = call.user()?.clone();
     let b = call.json(&[("publicKey", KEY), ("deviceName", DEVICE_NAME)], &["publicKey"]).await?;
-    let device_id = host.auth.add_device(&u.id, str_of(&b, "publicKey"), str_of(&b, "deviceName"))?;
-    host.auth.bind_session(&u.session, &device_id)?;
+    let device_id = host.auth.register_device(&u, str_of(&b, "publicKey"), str_of(&b, "deviceName"))?;
     created(json!({ "deviceId": device_id }))
 }
 
 pub async fn device_invite(State(host): State<Shared>, mut call: Call) -> Answer {
     open(&host, &mut call)?;
     let u = call.user()?.clone();
-    created(to_json(host.auth.device_invite(&u.id, "device", None).await?))
+    created(to_json(host.auth.invite_from_session(&u).await?))
 }
 
 pub async fn revoke_device(State(host): State<Shared>, Path(id): Path<String>, mut call: Call) -> Answer {
@@ -238,6 +267,14 @@ pub async fn join_check(State(host): State<Shared>, mut call: Call) -> Answer {
             None => json!({ "kind": "team", "team": found.team }),
         });
     }
+    if let Some(personal) = super::requests::find(&host.db, token)? {
+        let mut preview = personal.preview();
+        preview["enroll"] = json!(host.auth.passwords.enabled());
+        return ok(preview);
+    }
+    if let Some(r) = super::password::reset(&host, token)? {
+        return ok(json!({"kind":"device","account":r.user,"enroll":true,"reset":true}));
+    }
     if let Some(device) = host.auth.find_device_invite(token)? {
         return ok(json!({ "kind": "device", "account": device.user }));
     }
@@ -253,6 +290,7 @@ pub async fn join(State(host): State<Shared>, mut call: Call) -> Answer {
             &[
                 ("token", TOKEN),
                 ("password", CODE),
+                ("registration", text(1, 1024)),
                 ("name", NAME),
                 ("publicKey", KEY),
                 ("deviceName", DEVICE_NAME),
@@ -262,6 +300,15 @@ pub async fn join(State(host): State<Shared>, mut call: Call) -> Answer {
         .await?;
     let token = str_of(&b, "token").unwrap_or("");
     let Some(found) = host.invites.find(token)? else {
+        if let Some(personal) = super::requests::find(&host.db, token)? {
+            if call.user.is_some() {
+                return Err(AccessError::status("This invitation is for a new computer without an account here.", 409));
+            }
+            return ok(super::requests::redeem(&host, personal, &b, &call.caller).await?);
+        }
+        if let Some(r) = super::password::reset(&host, token)? {
+            return ok(to_json(super::password::redeem(&host, r, &b, &call.caller).await?));
+        }
         if host.auth.find_device_invite(token)?.is_none() {
             return Err(AccessError::status(GONE_LINK, 404));
         }
@@ -375,7 +422,7 @@ pub async fn my_teams(State(host): State<Shared>, mut call: Call) -> Answer {
         .into_iter()
         .map(|t| json!({ "id": t.id, "name": t.name, "role": t.role }))
         .collect();
-    ok(json!({ "teams": teams }))
+    ok(crate::brand::with_logos(&host, json!({ "teams": teams }))?)
 }
 
 pub async fn team_members(State(host): State<Shared>, Path(id): Path<String>, mut call: Call) -> Answer {

@@ -19,7 +19,7 @@ import { asIn, purgeCanvas, refreshLibrary, refreshLibrarySoon, renameCanvas, re
 import { AgentsWindow } from './agents/AgentsWindow.tsx';
 import { openAsk, openChat, openReport } from './agents/useReports.ts';
 import { TourHost } from './onboarding/Tour.tsx';
-import { Toasts, useNotifications } from './notifications/Bell.tsx';
+import { Toasts, useNotifications, workspaceInbox } from './notifications/Bell.tsx';
 import { CreateCanvasDialog } from './projects/CreateCanvasDialog.tsx';
 import { closeImport, ImportDialog, useImportRequest } from './projects/ImportDialog.tsx';
 import { TemplateDialog } from './projects/TemplateDialog.tsx';
@@ -29,10 +29,11 @@ import { JoinPage } from './hosting/JoinPage.tsx';
 import { SyncConflicts } from './hosting/SyncConflicts.tsx';
 import { TokensDialog } from './agents/TokensDialog.tsx';
 import { HelpDialog } from './shell/HelpDialog.tsx';
-import { AboutDialog } from './shell/AboutDialog.tsx';
+import { AboutHost, showAbout } from './shell/AboutDialog.tsx';
 import { LookDialog } from './shell/LookDialog.tsx';
 import { ProjectsTree, TrashList, useSidebarPrefs, ViewOptions } from './projects/Sidebar.tsx';
 import { ShellPortal, ShellProvider, useShell } from './shell/context.tsx';
+import { useWorkspaces, WorkspaceRail, WorkspaceHome, WorkspacePeople } from './shell/Workspaces.tsx';
 import { Nav } from './shell/Nav.tsx';
 import { Palette, type Command } from './shell/Palette.tsx';
 import { modKey } from './shell/PageHead.tsx';
@@ -82,14 +83,18 @@ export function App() {
   useEffect(() => loadSession(), [loadSession]);
 
   if (!session) return <main className="auth">{error ? <p className="form-error" role="alert">{error}</p> : <p className="muted"><Loading /></p>}</main>;
-  if (session.firstStart) return (
-    <FirstStart onDone={loadSession} providers={(clis) => (
-      <Suspense fallback={<Loading />}>
-        <ProviderSetup initial={clis} onStart={loadSession} />
-      </Suspense>
-    )} />
+  return (
+    <>
+      {session.firstStart ? (
+        <FirstStart onDone={loadSession} providers={(clis) => (
+          <Suspense fallback={<Loading />}>
+            <ProviderSetup initial={clis} onStart={loadSession} />
+          </Suspense>
+        )} />
+      ) : <Workspace key={session.user.id} me={session.user} />}
+      <AboutHost onSettings={session.firstStart ? undefined : () => navigate('/settings')} />
+    </>
   );
-  return <Workspace key={session.user.id} me={session.user} />;
 }
 
 function Workspace({ me }: { me: AppUser }) {
@@ -126,7 +131,6 @@ function Workspace({ me }: { me: AppUser }) {
   const [error, setError] = useState<string>();
   useEffect(() => setError(shared.error), [shared.error]);
   const [dialog, setDialog] = useState<
-    | 'about'
     | 'look'
     | 'help'
     | 'tokens'
@@ -139,14 +143,6 @@ function Workspace({ me }: { me: AppUser }) {
     | { import: string | undefined }
     | { project: ProjectInfo }
   >();
-  // No canvases yet (a first run, or all of them gone): the New canvas prompt, once a visit
-  const canStart = library.projects.some((p) => p.canCreate);
-  const prompted = useRef(false);
-  useEffect(() => {
-    if (settings || prompted.current || !loaded || shared.error || pathname !== '/') return;
-    prompted.current = true;
-    if (!library.canvases.length && canStart && !dialogOpen()) setDialog({ create: undefined });
-  }, [settings, loaded, shared.error, pathname, library.canvases.length, canStart]);
   const importAsked = useImportRequest();
   const selectedId = useCanvasRoute();
   const projectRoute = useProjectRoute();
@@ -230,7 +226,17 @@ function Workspace({ me }: { me: AppUser }) {
     [refresh],
   );
   const notes = useNotifications(onNotification);
-  const tasksBadge = useTasksBadge();
+  const workspaces = useWorkspaces(me.id, settings ? 'settings' : joinPage ? 'join' : '', library.projects, library.canvases, notes.items, contextProject?.id, selected?.id);
+  const scope = workspaces.active;
+  // No canvases yet (a first run, or all of them gone): the New canvas prompt, once a visit
+  const canStart = scope.projects.some((p) => p.canCreate);
+  const prompted = useRef(false);
+  useEffect(() => {
+    if (settings || workspaces.restoring || prompted.current || !loaded || shared.error || pathname !== '/') return;
+    prompted.current = true;
+    if (!scope.host && !library.canvases.length && canStart && !dialogOpen()) setDialog({ create: undefined });
+  }, [settings, workspaces.restoring, scope.host, loaded, shared.error, pathname, library.canvases.length, canStart]);
+  const tasksBadge = useTasksBadge(workspaces.includes);
   const ctx = useMemo<ShellContext>(
     () => ({
       me,
@@ -251,16 +257,16 @@ function Workspace({ me }: { me: AppUser }) {
     [me, page, contextProject?.id, contextProject?.name, contextProject?.myRole, contextProject?.repo, contextProject?.estimateUnit, selected?.id, selected?.title, selected?.myRole], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const tree = {
-    canvases: library.canvases,
-    issues: library.issues,
-    projects: library.projects,
+    canvases: scope.canvases,
+    issues: scope.host ? [] : library.issues,
+    projects: scope.projects,
     selectedId,
     projectView: projectRoute,
     onProjectView: (id: string, view: ProjectView) => navigate(projectPath(id, view)),
     me,
     onSelect: (id: string, node?: string) => navigate(canvasPath(id, node)),
     onCreate: (projectId?: string) => setDialog({ create: projectId }),
-    onNewProject: newProject,
+    onNewProject: scope.host ? undefined : newProject,
     onProject: (project: ProjectInfo) => setDialog({ project }),
     onRename: (id: string, title: string) => run(async () => renameCanvas(id, title)),
     onDelete: deleteCanvas,
@@ -291,7 +297,6 @@ function Workspace({ me }: { me: AppUser }) {
           }}
         />
       )}
-      {dialog === 'about' && <AboutDialog onSettings={() => navigate('/settings')} onClose={() => setDialog(undefined)} />}
       {typeof dialog === 'object' && 'issue' in dialog && (
         <IssueDialog
           issue={dialog.issue}
@@ -304,8 +309,16 @@ function Workspace({ me }: { me: AppUser }) {
       )}
       {typeof dialog === 'object' && 'create' in dialog && (
         <CreateCanvasDialog
-          projects={library.projects}
+          projects={scope.projects}
           projectId={dialog.create}
+          onJoin={
+            library.canvases.length
+              ? undefined
+              : () => {
+                  setDialog(undefined);
+                  navigate('/join');
+                }
+          }
           onClose={() => setDialog(undefined)}
           onCreated={(entry) => {
             setDialog(undefined);
@@ -318,6 +331,7 @@ function Workspace({ me }: { me: AppUser }) {
         <CreateCanvasDialog
           projects={library.projects}
           duplicate={dialog.duplicate}
+          destinations={workspaces.destinations}
           onClose={() => setDialog(undefined)}
           onCreated={(entry) => {
             setDialog(undefined);
@@ -339,7 +353,7 @@ function Workspace({ me }: { me: AppUser }) {
       )}
       {typeof dialog === 'object' && 'import' in dialog && (
         <ImportDialog
-          projects={library.projects}
+          destinations={workspaces.destinations}
           canvases={library.canvases}
           projectId={dialog.import}
           onClose={() => setDialog(undefined)}
@@ -351,7 +365,7 @@ function Workspace({ me }: { me: AppUser }) {
       )}
       {importAsked && (
         <ImportDialog
-          projects={library.projects}
+          destinations={workspaces.destinations}
           canvases={library.canvases}
           projectId={importAsked.projectId}
           canvasId={importAsked.canvasId}
@@ -386,8 +400,8 @@ function Workspace({ me }: { me: AppUser }) {
 
   const trashList = (
     <TrashList
-      trash={trash}
-      trashedProjects={trashedProjects}
+      trash={trash.filter(workspaces.includes)}
+      trashedProjects={scope.host ? [] : trashedProjects}
       onRestoreProject={(p) =>
         run(async () => {
           await api.restoreProject(p.id);
@@ -419,12 +433,13 @@ function Workspace({ me }: { me: AppUser }) {
 
   const nav = (
     <Nav
-      siteName={siteName}
+      workspace={scope.host ? scope.name : undefined}
+      members={<WorkspacePeople key={scope.key} space={scope} />}
+      showWorkspaces={workspaces.hidden ? workspaces.toggle : undefined}
       me={me}
-      notes={notes}
-      projects={library.projects}
+      notes={workspaceInbox(notes, workspaces.includes)}
+      projects={scope.projects}
       tasksBadge={tasksBadge}
-      onAbout={() => setDialog('about')}
       onPersonalize={() => setDialog('look')}
       onHelp={() => setDialog('help')}
       onDeleted={() => setDialog('deleted')}
@@ -432,9 +447,11 @@ function Workspace({ me }: { me: AppUser }) {
       treeActions={
         <>
           <ViewOptions prefs={prefs} setPrefs={setPrefs} />
-          <button className="icon" title="New project" aria-label="New project" onClick={newProject}>
-            <FolderPlus size={15} />
-          </button>
+          {!scope.host && (
+            <button className="icon" title="New project" aria-label="New project" onClick={newProject}>
+              <FolderPlus size={15} />
+            </button>
+          )}
         </>
       }
     />
@@ -443,7 +460,7 @@ function Workspace({ me }: { me: AppUser }) {
   return (
     <ShellProvider ctx={ctx}>
       <RepoContext.Provider value={repoContext}>
-        <Shell nav={nav} banner={<SyncConflicts />} overlays={overlays}>
+        <Shell nav={<>{!workspaces.hidden && <WorkspaceRail {...workspaces} />}{nav}</>} banner={<SyncConflicts />} overlays={overlays}>
           {joinPage ? (
             <JoinPage />
           ) : tasksPage ? (
@@ -453,7 +470,7 @@ function Workspace({ me }: { me: AppUser }) {
               </ShellPortal>
               <section className="tasks-page-body" aria-label="My tasks">
                 <Suspense fallback={<p className="muted page-loading"><Loading /></p>}>
-                  <MyTasks />
+                  <MyTasks includes={workspaces.includes} />
                 </Suspense>
               </section>
             </main>
@@ -485,14 +502,20 @@ function Workspace({ me }: { me: AppUser }) {
             />
           ) : (
             <main className="canvas-page empty" tabIndex={-1}>
-              {!selectedId && (
+              {!selectedId && !scope.host && (
                 <div className="empty-brand" aria-hidden>
                   <Logo size={52} />
                   <Wordmark height={26} />
                   <span>Plan, spec and track engineering projects on one live canvas</span>
                 </div>
               )}
-              {selectedId ? <NoCanvas id={selectedId} loaded={loaded} /> : <Landing onNew={canStart ? () => setDialog({ create: undefined }) : undefined} empty={loaded && !library.canvases.length} />}
+              {selectedId ? (
+                <NoCanvas id={selectedId} loaded={loaded} />
+              ) : scope.host ? (
+                <WorkspaceHome space={scope} />
+              ) : (
+                <Landing onNew={canStart ? () => setDialog({ create: undefined }) : undefined} empty={loaded && !scope.canvases.length} />
+              )}
             </main>
           )}
         </Shell>
@@ -507,13 +530,19 @@ function Workspace({ me }: { me: AppUser }) {
           </Modal>
         )}
         <PaletteHost
-          canvases={library.canvases}
-          projects={library.projects}
-          onNewCanvas={library.projects.some((p) => p.canCreate) ? () => setDialog({ create: contextProject?.canCreate ? contextProject.id : undefined }) : undefined}
-          onNewProject={newProject}
+          canvases={scope.canvases}
+          projects={scope.projects}
+          onNewCanvas={canStart ? () => setDialog({ create: contextProject?.canCreate ? contextProject.id : undefined }) : undefined}
+          onNewProject={scope.host ? undefined : newProject}
           onDialog={(d) => setDialog(d)}
         />
-        <AgentsWindow me={me} projects={library.projects} onOpenCanvas={(id, node) => navigate(canvasPath(id, node))} onTokens={() => setDialog('tokens')} />
+        <AgentsWindow
+          me={me}
+          projects={library.projects}
+          workspaceForCanvas={workspaces.labelForCanvas}
+          onOpenCanvas={(id, node) => navigate(canvasPath(id, node))}
+          onTokens={() => setDialog('tokens')}
+        />
         <Personal me={me} />
         <TourHost onConnect={() => navigate('/settings/ai')} />
         </RepoContext.Provider>
@@ -532,7 +561,7 @@ function PaletteHost({
   projects: ProjectInfo[];
   onNewCanvas?(): void;
   onNewProject?(): void;
-  onDialog(d: 'about' | 'look' | 'help' | 'tokens' | 'deleted'): void;
+  onDialog(d: 'look' | 'help' | 'tokens' | 'deleted'): void;
 }) {
   const shell = useShell();
   if (!shell.palette) return null;
@@ -550,7 +579,7 @@ function PaletteHost({
     { id: 'usage', label: 'Usage', icon: ChartNoAxesColumn, words: 'assistant cost activity tokens', run: () => navigate('/settings/usage') },
     { id: 'tokens', label: 'API tokens…', icon: KeyRound, words: 'advanced settings', run: () => navigate('/settings/advanced') },
     { id: 'settings', label: 'Settings…', icon: Settings, words: 'backups updates accounts hosts git', run: () => navigate('/settings') },
-    { id: 'about', label: 'About Lanka…', icon: Info, words: 'version licence', run: () => onDialog('about') },
+    { id: 'about', label: 'About Lanka…', icon: Info, words: 'version licence', run: () => showAbout() },
   ];
   return <Palette {...lists} commands={commands} onClose={() => shell.setPalette(false)} />;
 }

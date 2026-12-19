@@ -53,8 +53,8 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
     title: 'Accounts',
     group: 'Workspace',
     icon: CircleUserRound,
-    keywords: 'team host invite devices sign in out',
-    intro: 'Manage your sign-ins and devices on team hosts. Open an invite link to join a team.',
+    keywords: 'team host invite devices sign in out join workspace invitation link',
+    intro: 'Join a workspace with an invitation link or manage your accounts and devices.',
     render: () => <AccountsSection />,
   },
   {

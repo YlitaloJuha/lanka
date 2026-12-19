@@ -7,7 +7,7 @@ import { Modal } from '../../web/src/ui/Modal.tsx';
 import { announce } from '../../web/src/ui/announce.ts';
 import { formatDateTime } from '../../web/src/ui/dates.ts';
 import { intent, type Intent } from '../../web/src/motion.ts';
-import { Gone, SignedOut, type LinkMade, type Status } from './api.ts';
+import { Gone, remote, SignedOut, type LinkMade, type Status } from './api.ts';
 
 // --- The app ---
 
@@ -28,6 +28,8 @@ export interface Shown {
   made: LinkMade;
   /** Whoever has both: what they get. */
   what: string;
+  code?: boolean;
+  warning?: string;
 }
 
 export const AdminContext = createContext<Admin | null>(null);
@@ -66,8 +68,10 @@ export function useLoad<T>(load: () => Promise<T>, key = ''): { data?: T; error?
 
 // --- Routes: #/teams, #/teams/<id>, #/people/<id>, #/projects/<id>, #/backups, #/health ---
 
-export type Section = 'teams' | 'people' | 'projects' | 'backups' | 'health';
+export type Section = 'overview' | 'requests' | 'settings' | 'teams' | 'people' | 'projects' | 'backups' | 'health';
 export const SECTIONS: Section[] = ['teams', 'people', 'projects', 'backups', 'health'];
+
+if (remote) SECTIONS.unshift('overview', 'requests', 'settings');
 
 const decode = (s: string) => {
   try {
@@ -80,7 +84,7 @@ const decode = (s: string) => {
 export function useRoute(): { section: Section; id?: string } {
   const read = () => {
     const [section, id] = location.hash.replace(/^#\/?/, '').split('/').map(decode);
-    return { section: SECTIONS.includes(section as Section) ? (section as Section) : 'teams', id: id || undefined };
+    return { section: SECTIONS.includes(section as Section) ? (section as Section) : SECTIONS[0]!, id: id || undefined };
   };
   const [route, setRoute] = useState(read);
   useEffect(() => {
@@ -163,6 +167,7 @@ export function FormDialog({
   // A refusal shows in the dialog: a notice would sit under it, out of reach
   const send = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy || disabled) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -176,8 +181,8 @@ export function FormDialog({
     }
   };
   return (
-    <Modal title={title} onClose={onClose}>
-      <form className="form" onSubmit={(e) => void send(e)}>
+    <Modal title={title} onClose={() => { if (!busy) onClose(); }}>
+      <form className="form" onSubmit={(e) => void send(e)} aria-busy={busy}>
         {children}
         {error && (
           <p className="form-error" role="alert">
@@ -185,7 +190,7 @@ export function FormDialog({
           </p>
         )}
         <footer className="modal-foot">
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" disabled={busy} onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className={`btn ${danger ? 'danger' : 'primary'}`} disabled={busy || disabled} {...(kind ? intent(kind) : {})}>
@@ -201,18 +206,20 @@ export function FormDialog({
 export function LinkDialog({ shown, urlNote, onClose }: { shown: Shown; urlNote?: string; onClose(): void }) {
   return (
     <Modal title={shown.title} onClose={onClose} width={520}>
+      {shown.warning && <p className="warn-note" role="alert">{shown.warning}</p>}
       <div className="secret">
         <span className="secret-label">Link</span>
         <code>{shown.made.link}</code>
         <CopyButton text={shown.made.link} name="Copy the link" />
       </div>
       <div className="secret">
-        <span className="secret-label">Password</span>
+        <span className="secret-label">{shown.code ? 'Code' : 'Password'}</span>
         <code>{shown.made.password}</code>
-        <CopyButton text={shown.made.password} name="Copy the password" />
+        <CopyButton text={shown.made.password} name={shown.code ? 'Copy the code' : 'Copy the password'} />
       </div>
       <p className="muted">
-        {shown.what} Valid until {formatDateTime(shown.made.expiresAt)}. Pass both on yourself, best by two ways (a chat and a call): Lanka sends no email, and the password isn’t shown again.
+        {shown.what} Valid until {formatDateTime(shown.made.expiresAt)}.{' '}
+        {shown.code ? 'Lanka won’t show this one-time code again.' : 'Share the link and password separately, for example by chat and phone. Lanka won’t show the password again.'}
       </p>
       {urlNote && <p className="warn-note">{urlNote}</p>}
       <footer className="modal-foot">

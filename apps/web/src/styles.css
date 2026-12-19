@@ -2743,6 +2743,7 @@ kbd {
 /* The app's own update: Restart to update, or where to get it */
 .about-update {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 8px;
   margin: 0 0 14px;
@@ -2755,6 +2756,9 @@ kbd {
   font-size: var(--text-min);
 }
 
+.about-legal p { margin: var(--space-2) 0; }
+.about-legal p:first-child { color: var(--fg); font-size: var(--text-small); }
+.about-legal > div { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-3); }
 .about-legal a {
   color: var(--muted);
 }

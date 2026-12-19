@@ -34,6 +34,9 @@ pub struct HostAccount {
     pub suspended: bool,
     pub created_at: String,
     pub devices: i64,
+    /// Unverified delivery address from an operator invitation. Never an authentication factor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact_email: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -119,6 +122,7 @@ type SessionRow = (String, Option<String>, String, String, String, String, i64);
 #[derive(Clone)]
 pub struct HostAuth {
     db: Db,
+    pub passwords: Arc<super::password::Passwords>,
     pub guard: Arc<Mutex<SignInGuard>>,
     nonces: Arc<Mutex<HashMap<String, i64>>>,
     events: Arc<OnceLock<Arc<dyn AuthEvents>>>,
@@ -128,6 +132,7 @@ impl HostAuth {
     pub fn new(db: Db) -> Self {
         Self {
             db,
+            passwords: Default::default(),
             guard: Default::default(),
             nonces: Default::default(),
             events: Arc::new(OnceLock::new()),
@@ -162,7 +167,7 @@ impl HostAuth {
     pub fn list_users(&self) -> Result<Vec<HostAccount>> {
         let c = self.db.lock();
         let mut q = c.prepare(
-            r#"SELECT u.id, u.name, u.role, u.suspended, u.created_at, (SELECT COUNT(*) FROM device d WHERE d.user_id = u.id)
+            r#"SELECT u.id, u.name, u.role, u.suspended, u.created_at, (SELECT COUNT(*) FROM device d WHERE d.user_id = u.id), u.contact_email
                FROM "user" u ORDER BY u.name COLLATE NOCASE, u.id"#,
         )?;
         let rows = q.query_map([], |r| {
@@ -173,6 +178,7 @@ impl HostAuth {
                 suspended: r.get::<_, i64>(3)? != 0,
                 created_at: r.get(4)?,
                 devices: r.get(5)?,
+                contact_email: r.get(6)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -267,7 +273,7 @@ impl HostAuth {
         self.user_from_token(token)
     }
 
-    fn start_session(c: &Connection, user_id: &str, device_id: &str) -> Result<String> {
+    pub(super) fn start_session(c: &Connection, user_id: &str, device_id: &str) -> Result<String> {
         let token = new_token();
         let now = now_ms();
         c.execute(
@@ -288,24 +294,46 @@ impl HostAuth {
 
     fn end_sessions(&self, user_id: &str) -> Result<()> {
         self.db.lock().execute("DELETE FROM session WHERE user_id = ?", [user_id])?;
+        self.notify_ended(user_id);
+        Ok(())
+    }
+
+    pub(super) fn notify_ended(&self, user_id: &str) {
         if let Some(e) = self.events.get() {
             e.sessions_ended(user_id);
+        }
+    }
+
+    fn require_session(c: &Connection, user: &HostUser) -> Result<()> {
+        if c.query_row(
+            "SELECT 1 FROM session WHERE user_id=? AND token_hash=? AND expires_at>?",
+            params![user.id, user.session, now_iso()],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_none()
+        {
+            return Err(AccessError::status("This session has ended.", 401));
         }
         Ok(())
     }
 
-    /// Ties a session from before device keys to the computer it registers.
-    pub fn bind_session(&self, session: &str, device_id: &str) -> Result<()> {
-        self.db.lock().execute(
-            "UPDATE session SET device_id = ? WHERE token_hash = ? AND device_id IS NULL",
-            params![device_id, session],
-        )?;
-        Ok(())
+    /// Check the session again under the write lock in case of a concurrent password reset.
+    pub fn register_device(&self, user: &HostUser, public_key: Option<&str>, name: Option<&str>) -> Result<String> {
+        self.db.tx(|c| {
+            Self::require_session(c, user)?;
+            let id = Self::add_device_in(c, &user.id, public_key, name)?;
+            c.execute(
+                "UPDATE session SET device_id = ? WHERE token_hash = ? AND device_id IS NULL",
+                params![id, user.session],
+            )?;
+            Ok(id)
+        })
     }
 
     // --- Devices ---
 
-    fn add_device_in(c: &Connection, user_id: &str, public_key: Option<&str>, name: Option<&str>) -> Result<String> {
+    pub(super) fn add_device_in(c: &Connection, user_id: &str, public_key: Option<&str>, name: Option<&str>) -> Result<String> {
         let key = public_key_of(public_key).ok_or_else(|| AccessError::new("That isn’t a device key"))?;
         if c.query_row("SELECT 1 FROM device WHERE public_key = ?", [&key], |_| Ok(()))
             .optional()?
@@ -417,6 +445,14 @@ impl HostAuth {
 
     /// A link plus password that adds a computer to the account: `device` from a signed-in one (15 minutes), `recovery` from the admin.
     pub async fn device_invite(&self, user_id: &str, kind: &str, hours: Option<i64>) -> Result<DeviceInviteMade> {
+        self.make_device_link(user_id, kind, hours, None).await
+    }
+
+    pub async fn invite_from_session(&self, user: &HostUser) -> Result<DeviceInviteMade> {
+        self.make_device_link(&user.id, "device", None, Some(user)).await
+    }
+
+    async fn make_device_link(&self, user_id: &str, kind: &str, hours: Option<i64>, session: Option<&HostUser>) -> Result<DeviceInviteMade> {
         if !self.has_account(user_id)? {
             return Err(AccessError::status("No such account", 404));
         }
@@ -431,7 +467,11 @@ impl HostAuth {
         let now = now_ms();
         let id = new_id();
         let expires_at = iso(now + ms);
-        self.db.lock().execute(
+        let c = self.db.lock();
+        if let Some(user) = session {
+            Self::require_session(&c, user)?;
+        }
+        c.execute(
             "INSERT INTO device_invite (id, user_id, kind, token_hash, password_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             params![id, user_id, kind, token_hash(&token), hash, iso(now), expires_at],
         )?;
@@ -510,25 +550,23 @@ impl HostAuth {
         {
             return Err(AccessError::status("This computer is already registered here: sign in instead", 409));
         }
-        self.db.tx(|c: &Connection| -> Result<Signed> {
-            let id = new_id();
-            c.execute(
-                r#"INSERT INTO "user" (id, name, role, suspended, created_at) VALUES (?, ?, 'user', 0, ?)"#,
-                params![id, name, now_iso()],
-            )?;
-            let device_id = Self::add_device_in(c, &id, Some(&key), device)?;
-            let token = Self::start_session(c, &id, &device_id)?;
-            Ok(Signed {
-                token,
-                user: IdName { id, name: name.clone() },
-                device_id,
-            })
-        })
+        self.db.tx(|c| Self::register_in(c, IdName { id: new_id(), name }, None, Some(&key), device))
+    }
+
+    /// Issue the first session within the same transaction that takes a personal invitation.
+    pub(super) fn register_in(c: &Connection, user: IdName, contact_email: Option<&str>, public_key: Option<&str>, device: Option<&str>) -> Result<Signed> {
+        c.execute(
+            r#"INSERT INTO "user" (id, name, role, suspended, created_at, contact_email) VALUES (?, ?, 'user', 0, ?, ?)"#,
+            params![user.id, user.name, now_iso(), contact_email],
+        )?;
+        let device_id = Self::add_device_in(c, &user.id, public_key, device)?;
+        let token = Self::start_session(c, &user.id, &device_id)?;
+        Ok(Signed { token, user, device_id })
     }
 
     // --- Invite passwords: the lockout per link and per address ---
 
-    fn guard(&self) -> std::sync::MutexGuard<'_, SignInGuard> {
+    pub(super) fn guard(&self) -> std::sync::MutexGuard<'_, SignInGuard> {
         self.guard.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -537,7 +575,7 @@ impl HostAuth {
         Self::free(&self.guard(), keys)
     }
 
-    fn free(g: &SignInGuard, keys: &[&str]) -> Result<()> {
+    pub(super) fn free(g: &SignInGuard, keys: &[&str]) -> Result<()> {
         for k in keys {
             let wait = g.locked(k, now_ms());
             if wait > 0 {
@@ -633,6 +671,19 @@ mod tests {
             let _ = auth.sign_in(Some(&public), Some("nope"), Some("x"), "9.9.9.9");
         }
         assert_eq!(auth.sign_in(Some(&public), Some("nope"), Some("x"), "9.9.9.9").unwrap_err().status, 429);
+    }
+
+    #[tokio::test]
+    async fn a_removed_session_cannot_finish_registering_devices() {
+        let auth = HostAuth::new(crate::base::db::memory());
+        let (_, public) = key(1);
+        let signed = auth.create_with_device(Some("Ann"), Some(&public), None).unwrap();
+        let user = auth.user_from_token(&signed.token).unwrap().unwrap();
+        auth.end_sessions(&user.id).unwrap();
+        let (_, next) = key(2);
+        assert!(auth.register_device(&user, Some(&next), None).is_err());
+        assert!(auth.invite_from_session(&user).await.is_err());
+        assert_eq!(auth.devices(&user.id).unwrap().len(), 1);
     }
 
     #[tokio::test]

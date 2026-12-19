@@ -73,3 +73,40 @@ test('in a browser, About says nothing about updates', async ({ page }) => {
   await expect(about.getByText('Version')).toBeVisible();
   await expect(about.getByRole('link', { name: 'the download page' })).toHaveCount(0);
 });
+
+test('About links to the project, license and notices, and checks for releases only on demand', async ({ page }) => {
+  let checks = 0;
+  let result = 'current';
+  await page.route('**/api/updates/check', async (route) => {
+    checks++;
+    expect(route.request().method()).toBe('POST');
+    if (result === 'failed') return route.abort();
+    await route.fulfill({ json: { status: result, current: '1.0.0', latest: result === 'available' ? '1.1.0' : '1.0.0' } });
+  });
+  await inTheApp(page, { phase: 'none' });
+  await profileMenu(page).click();
+  await page.getByRole('menuitem', { name: 'About Lanka…' }).click();
+  const about = page.getByRole('dialog', { name: 'About Lanka' });
+  await expect(about).toContainText('© 2026 Juha Ylitalo');
+  await expect(about.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/YlitaloJuha/lanka');
+  await expect(about.getByRole('link', { name: 'MIT License' })).toHaveAttribute('href', /\/lanka\/blob\/main\/LICENSE$/);
+  await expect(about.getByRole('link', { name: 'Third-party notices' })).toHaveAttribute('href', /THIRD_PARTY_NOTICES.md$/);
+  expect(checks).toBe(0);
+  const check = about.getByRole('button', { name: 'Check for updates' });
+  await check.click();
+  await expect(about.getByRole('status')).toContainText('up to date');
+  expect(checks).toBe(1);
+  result = 'empty';
+  await check.click();
+  await expect(about.getByRole('status')).toContainText('No public release');
+  result = 'failed';
+  await check.click();
+  await expect(about.getByRole('status')).toContainText('Couldn’t check');
+  await page.keyboard.press('Escape');
+  result = 'available';
+  await profileMenu(page).click();
+  await page.getByRole('menuitem', { name: 'Check for updates' }).click();
+  await expect(about.getByRole('link', { name: 'View Lanka 1.1.0 on GitHub' })).toHaveAttribute('href', 'https://github.com/YlitaloJuha/lanka/releases/latest');
+  expect(checks).toBe(4);
+  expect(await page.evaluate(() => (window as unknown as { restarts: number }).restarts)).toBe(0);
+});

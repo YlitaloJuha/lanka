@@ -7,6 +7,7 @@ use crate::access::Result;
 use crate::access::http::{Shared, json_response};
 use axum::extract::State;
 use axum::response::Response;
+use chrono::{DateTime, Duration, Utc};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -31,10 +32,35 @@ pub fn disk(path: &Path) -> (u64, u64) {
     }
 }
 
+fn disk_report(free: u64, total: u64) -> Value {
+    // Match the desktop's 10% warning, bounded to 1–10 GB.
+    let level = if total == 0 || free > total {
+        "unknown"
+    } else if free < 1_000_000_000 {
+        "critical"
+    } else if free < total.div_ceil(10).min(10_000_000_000) {
+        "low"
+    } else {
+        "ok"
+    };
+    json!({"free": free, "total": total, "level": level})
+}
+
+pub fn backup_report(h: &Host, snapshots: &[backup::BackupInfo]) -> Value {
+    let latest = snapshots.first().map(|b| {
+        let stale = DateTime::parse_from_rfc3339(&b.created_at)
+            .ok()
+            .map(|at| Utc::now().signed_duration_since(at) > Duration::hours(36));
+        json!({"at": b.created_at, "stale": stale, "missingFiles": b.missing_blobs.len()})
+    });
+    json!({"count": snapshots.len(), "keep": h.backups.keep, "latest": latest, "nextAt": h.backups.next_at()})
+}
+
 pub fn health_report(h: &Host) -> Result<Value> {
     let (connections, loaded) = h.sync.counts();
     let (count, bytes) = h.blobs.usage();
     let (free, total) = disk(&h.data);
+    let backups = h.backups.list();
     Ok(json!({
         "uptimeSeconds": h.started.elapsed().as_secs(),
         "connections": connections,
@@ -43,18 +69,19 @@ pub fn health_report(h: &Host) -> Result<Value> {
         "projects": h.access.project_count()?,
         "accounts": h.auth.list_users()?.len(),
         "blobs": { "count": count, "bytes": bytes },
-        "disk": { "free": free, "total": total },
-        "lastBackup": last_backup(h),
+        "disk": disk_report(free, total),
+        "backup": backup_report(h, &backups),
+        "lastBackup": last_backup(h, &backups),
     }))
 }
 
 /// The last backup this run made or tried, else the newest in the folder.
-pub fn last_backup(h: &Host) -> Value {
-    if let Some(last) = h.backups.last() {
+fn last_backup(h: &Host, snapshots: &[backup::BackupInfo]) -> Value {
+    if let Some(last) = h.backups.last().filter(|last| !last.ok) {
         return serde_json::to_value(last).unwrap_or(Value::Null);
     }
-    match h.backups.list().into_iter().next() {
-        Some(b) => json!({ "at": b.created_at, "ok": true, "name": b.name }),
+    match snapshots.first() {
+        Some(b) => json!({ "at": b.created_at, "ok": true, "name": b.name, "warning": b.warning() }),
         None => Value::Null,
     }
 }
@@ -67,4 +94,15 @@ pub async fn health_route(State(host): State<Shared>) -> Response {
     } else {
         json_response(503, json!({ "ok": false }))
     }
+}
+
+#[test]
+fn disk_warnings_are_bounded_and_missing_stats_are_unknown() {
+    let gb = 1_000_000_000;
+    assert_eq!(disk_report(0, 0)["level"], "unknown");
+    assert_eq!(disk_report(2, 1)["level"], "unknown");
+    assert_eq!(disk_report(0, gb)["level"], "critical");
+    assert_eq!(disk_report(gb, 10 * gb)["level"], "ok");
+    assert_eq!(disk_report(4 * gb, 50 * gb)["level"], "low");
+    assert_eq!(disk_report(10 * gb, 2000 * gb)["level"], "ok");
 }

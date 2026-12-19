@@ -2,6 +2,8 @@
 //! Ed25519 key answering the host's nonce. The key and the session are sealed with the vault's key (AES-256-GCM, the
 //! same `v1.iv.tag.body` texts), so `accounts.json` reads alike in either engine; without a vault they last until the stop.
 
+mod password;
+
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine as _;
@@ -217,6 +219,7 @@ fn drop_key(a: &mut Map<String, Value>, k: &str) {
 }
 
 pub struct AccountStore {
+    pub(crate) tunnel: super::ssh::Tunnel,
     file: PathBuf,
     vault: Option<Sealer>,
     inner: Mutex<Inner>,
@@ -256,6 +259,7 @@ impl AccountStore {
             }
         }
         AccountStore {
+            tunnel: super::ssh::Tunnel::new(file.parent().unwrap_or_else(|| std::path::Path::new("."))),
             file,
             vault,
             inner: Mutex::new(inner),
@@ -505,6 +509,13 @@ impl AccountStore {
         Ok(())
     }
 
+    /// A live directory, using the saved account's origin. The host checks membership for every read.
+    pub async fn team_members(&self, id: &str, team: &str) -> Result<Value> {
+        let host = self.host_of(id)?;
+        let got = self.request(&host, &format!("/api/teams/{}/members", encode(team)), "GET", None, true).await?;
+        Ok(got["members"].clone())
+    }
+
     // --- Devices ---
 
     /// Add a device: a link and password, 15 minutes, that add another computer to this account.
@@ -550,13 +561,22 @@ impl AccountStore {
 
     /// At start: an ended session signs in again with its key (not one the person signed out of); one from before keys registers its key.
     pub async fn resume(&self) {
+        self.resume_for(false).await;
+    }
+    pub(super) async fn resume_tunnel(&self) {
+        self.resume_for(true).await;
+    }
+    async fn resume_for(&self, only_tunnel: bool) {
         let ids: Vec<String> = {
             let i = self.lock();
             i.saved
                 .iter()
                 .filter(|a| {
                     let id = s(a, "id");
-                    !i.tokens.contains_key(id) && i.keys.contains_key(id) && s(a, "reason") != "signed-out"
+                    (!only_tunnel || s(a, "host") == super::ssh::ORIGIN)
+                        && !i.tokens.contains_key(id)
+                        && i.keys.contains_key(id)
+                        && s(a, "reason") != "signed-out"
                 })
                 .map(|a| s(a, "id").to_string())
                 .collect()
@@ -676,6 +696,9 @@ impl AccountStore {
 
     /// The account's teams, from the host; None when it can't say (the last list stays).
     async fn teams_from(&self, host: &str, token: &str) -> Option<Value> {
+        if !self.tunnel.available(host) {
+            return None;
+        }
         let res = self
             .client
             .get(format!("{host}/api/teams"))
@@ -702,6 +725,9 @@ impl AccountStore {
             (s(a, "host").to_string(), t.clone())
         };
         let asked = async {
+            if !self.tunnel.available(&host) {
+                return None;
+            }
             let res = self
                 .client
                 .get(format!("{host}/api/auth/session"))
@@ -744,6 +770,9 @@ impl AccountStore {
     }
 
     async fn end_at(&self, host: &str, token: &str) {
+        if !self.tunnel.available(host) {
+            return;
+        }
         // Offline: the host ends it when it expires
         let _ = self
             .client
@@ -760,6 +789,9 @@ impl AccountStore {
     /// A call to a host's HTTP API, as the account signed in there (`signed_in: false`: none). Host errors come back as
     /// AccountErrors with the host's words; an ended session signs the account out.
     pub async fn request(&self, host: &str, route: &str, method: &str, body: Option<Value>, signed_in: bool) -> Result<Value> {
+        if !self.tunnel.available(host) {
+            return Err(AccountError::new(502, "UNREACHABLE", "Reconnect the SSH tunnel in Settings → Accounts."));
+        }
         let method = reqwest::Method::from_bytes(method.as_bytes()).unwrap_or(reqwest::Method::GET);
         let mut req = self.client.request(method, format!("{host}{route}")).header("origin", host).timeout(TIMEOUT);
         let mut account = None;

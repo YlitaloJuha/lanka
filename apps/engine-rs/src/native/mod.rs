@@ -270,6 +270,9 @@ impl Engine {
 
     /// A clean stop: the journal checkpointed, the running marker gone.
     pub fn close(&self) {
+        if let Some(a) = self.accounts() {
+            a.tunnel.close();
+        }
         if let Some(sync) = self.host_sync() {
             sync.checkpoint(self);
         }
@@ -451,6 +454,13 @@ fn os_name() -> String {
         other => other,
     };
     format!("{os} {arch}")
+}
+
+async fn check_updates() -> Response<Body> {
+    match lanka_releases::check(&version()).await {
+        Ok(info) => reply(200, &info),
+        Err(message) => Fail::new(502, message).reply(),
+    }
 }
 
 async fn about(State(e): Shared) -> Response<Body> {
@@ -638,6 +648,7 @@ pub fn router(engine: Arc<Engine>) -> Router {
     )))))
     .route("/api/health", get(health))
     .route("/api/about", get(about))
+    .route("/api/updates/check", axum::routing::post(check_updates))
     .route("/api/session", get(session))
     .route("/api/me", get(me))
     .route("/api/me/name", axum::routing::put(rename))

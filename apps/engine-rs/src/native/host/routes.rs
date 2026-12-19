@@ -86,6 +86,17 @@ async fn device_link(State(e): Shared, Path(id): Path<String>) -> Response<Body>
     }
 }
 
+async fn team_members(State(e): Shared, Path((id, team)): Path<(String, String)>) -> Response<Body> {
+    let a = store!(e);
+    if let Err(f) = params(&[("id", &id), ("team", &team)]) {
+        return f.reply();
+    }
+    match a.team_members(&id, &team).await {
+        Ok(members) => reply(200, &json!({ "members": members })),
+        Err(err) => refused(err),
+    }
+}
+
 async fn devices(State(e): Shared, Path(id): Path<String>) -> Response<Body> {
     let a = store!(e);
     if let Err(f) = params(&[("id", &id)]) {
@@ -180,6 +191,19 @@ async fn join_check(State(e): Shared, req: Request) -> Response<Body> {
         let mut v = json!({ "host": host, "kind": found["kind"] });
         match found["kind"].as_str() {
             Some("device") => {
+                if found["enroll"] == true {
+                    v["enroll"] = json!(true);
+                    v["reset"] = json!(found["reset"] == true);
+                }
+                if found["personal"] == true {
+                    v["personal"] = json!(true);
+                    v["team"] = found["team"].clone();
+                    if let Some(id) = found["project"]["id"].as_str() {
+                        invite_target(&e, id, &host)?;
+                        v["project"] = found["project"].clone();
+                        v["role"] = found["role"].clone();
+                    }
+                }
                 v["name"] = found["account"]["name"].as_str().map_or(json!(""), |n| json!(n));
             }
             Some("team") => {
@@ -219,6 +243,7 @@ async fn join(State(e): Shared, req: Request) -> Response<Body> {
         ("host", str_of(ADDRESS)),
         ("token", str_of(200)),
         ("password", str_of(64)),
+        ("newPassword", str_of(256)),
         ("name", str_of(200)),
     ];
     let b = match object(req, &fields, &["host", "token", "password"]).await {
@@ -231,7 +256,12 @@ async fn join(State(e): Shared, req: Request) -> Response<Body> {
         Err(err) => return refused(err),
     };
     let name = b.get("name").and_then(Value::as_str);
-    let got = match a.join(&host, &s("token"), &s("password"), name).await {
+    let result = if let Some(password) = b.get("newPassword").and_then(Value::as_str) {
+        a.enroll(&host, &s("token"), &s("password"), password).await
+    } else {
+        a.join(&host, &s("token"), &s("password"), name).await
+    };
+    let got = match result {
         Ok(g) => g,
         Err(err) => return refused(err),
     };
@@ -273,13 +303,44 @@ async fn join(State(e): Shared, req: Request) -> Response<Body> {
     reply(200, &v)
 }
 
+async fn password_login(State(e): Shared, req: Request) -> Response<Body> {
+    let a = store!(e);
+    let b = match object(
+        req,
+        &[("host", str_of(ADDRESS)), ("email", str_of(254)), ("password", str_of(256))],
+        &["host", "email", "password"],
+    )
+    .await
+    {
+        Ok(b) => b,
+        Err(f) => return f.reply(),
+    };
+    let host = match host_address(b["host"].as_str().unwrap_or_default()) {
+        Ok(host) => host,
+        Err(err) => return refused(err),
+    };
+    match a
+        .password_login(&host, b["email"].as_str().unwrap_or_default(), b["password"].as_str().unwrap_or_default())
+        .await
+    {
+        Ok(account) => {
+            join_soon(&e, &account);
+            reply(200, &account)
+        }
+        Err(err) => refused(err),
+    }
+}
+
 pub fn router() -> Router<Arc<Engine>> {
     Router::new()
+        .route("/api/ssh", get(super::ssh::endpoint).post(super::ssh::endpoint))
         .route("/api/accounts", get(list))
+        .route("/api/accounts/password", post(password_login))
         .route("/api/accounts/{id}", delete(remove))
         .route("/api/accounts/{id}/sign-in", post(sign_in))
         .route("/api/accounts/{id}/sign-out", post(sign_out))
         .route("/api/accounts/{id}/device-link", post(device_link))
+        .route("/api/accounts/{id}/teams/{team}/members", get(team_members))
         .route("/api/accounts/{id}/devices", get(devices))
         .route("/api/accounts/{id}/devices/{device}", delete(revoke_device))
         .route("/api/join/check", post(join_check))
@@ -309,7 +370,8 @@ mod tests {
         assert!(invite_target(&e, &project, "https://other.example").is_err());
         e.set_host(&project, Some(host), None).unwrap();
         assert!(e.project_read_only(&project));
-        e.set_host_role(&project, "editor", None);
+        e.set_host_role(&project, "editor", Some("Harbor"), Some("team-1"));
+        assert_eq!(e.hosted_info(&project).unwrap().1["teamId"], "team-1");
         assert!(!e.project_read_only(&project));
     }
 }

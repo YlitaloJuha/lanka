@@ -13,7 +13,7 @@ async function together(ann: Page, bea: Page, name: string, title: string, note:
   await ann.goto('/');
   await bea.goto('/');
   const projectId = await hostedProject(ann, bea, project);
-  await ann.reload();
+  await ann.goto('/p/' + projectId + '/features');
   await newCanvas(ann, title, project);
   const path = new URL(ann.url()).pathname;
   await arrived(bea, path.split('/').pop()!);

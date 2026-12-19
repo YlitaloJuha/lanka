@@ -10,6 +10,12 @@ e2e/.auth/
 test-results/
 playwright-report/
 .env.*
+/secrets/
+**/ssh/identity
+**/ssh/identity.pub
+**/ssh/connection.json
+**/ssh/known_hosts
+/smtp-password
 *.sqlite
 *.sqlite-*
 coverage/

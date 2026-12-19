@@ -108,8 +108,10 @@ function listen() {
   });
 }
 
+export type InWorkspace = (item: { canvasId?: string; projectId?: string }) => boolean;
+
 /** The sidebar's count by My tasks: late items and what needs you; the first call starts loading. */
-export function useTasksBadge(): Badge {
+export function useTasksBadge(includes: InWorkspace): Badge {
   const s = useMyTasks();
   const needs = useNeedsMe();
   useEffect(() => {
@@ -118,5 +120,5 @@ export function useTasksBadge(): Badge {
   }, []);
   // Both loaded first, so the count doesn't pulse on its way up
   if (!s.items || !needs) return undefined;
-  return lateCount(s.items, todayIso()) + needs.length || undefined;
+  return lateCount(s.items.filter(includes), todayIso()) + needs.filter(includes).length || undefined;
 }

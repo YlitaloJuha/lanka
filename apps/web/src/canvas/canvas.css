@@ -276,7 +276,8 @@
 @container canvas-head (max-width: 1160px) {
   .shell-head-chips:has([data-tour="changes"]):has(.lk-review-chip) .head-chip.is-quiet { font-size: 0; gap: 0; }
 }
-@container canvas-head (max-width: 820px) {
+/* Keep the first review on the same row with the workspace rail open on laptops. */
+@container canvas-head (max-width: 960px) {
   .shell-head-chips .head-chip.is-quiet { font-size: 0; gap: 0; }
   .shell-head-actions .lk-status-toggle span { display: none; }
 }

@@ -8,6 +8,7 @@ pub mod hosting;
 pub mod people;
 pub mod read_only;
 pub mod routes;
+mod ssh;
 pub mod sync;
 pub mod tar;
 pub mod upgrade;
@@ -107,7 +108,13 @@ impl Engine {
         {
             sync.start();
             self.start_backups();
-            tokio::spawn(async move { accounts.resume().await });
+            let enabled = ssh::enabled(self);
+            tokio::spawn(async move {
+                if enabled {
+                    accounts.tunnel.restore(Arc::downgrade(&accounts)).await;
+                }
+                accounts.resume().await
+            });
         }
     }
 
@@ -207,6 +214,9 @@ impl Engine {
         if let Some(t) = h.get("team").and_then(Value::as_str) {
             hosted["team"] = json!(t);
         }
+        if let Some(id) = h.get("teamId").and_then(Value::as_str) {
+            hosted["teamId"] = json!(id);
+        }
         Some((me, hosted))
     }
 
@@ -233,13 +243,16 @@ impl Engine {
     }
 
     /// `Library.setHostRole`: this engine's role on the host, and the project's team there.
-    pub fn set_host_role(&self, project: &str, role: &str, team: Option<&str>) {
+    pub fn set_host_role(&self, project: &str, role: &str, team: Option<&str>, team_id: Option<&str>) {
         let mut f = self.folders.lock().expect("folders");
         let Some(folder) = f.folder_of(project).map(str::to_string) else { return };
         let Some(h) = f.project(project).and_then(|p| p.get("host")).and_then(Value::as_object).cloned() else {
             return;
         };
-        if h.get("role").and_then(Value::as_str) == Some(role) && team.is_none_or(|t| h.get("team").and_then(Value::as_str) == Some(t)) {
+        if h.get("role").and_then(Value::as_str) == Some(role)
+            && team_id.is_none_or(|id| h.get("teamId").and_then(Value::as_str) == Some(id))
+            && team.is_none_or(|t| h.get("team").and_then(Value::as_str) == Some(t))
+        {
             return;
         }
         let _ = f.update_project(&folder, |p| {
@@ -247,6 +260,9 @@ impl Engine {
                 h.insert("role".into(), json!(role));
                 if let Some(t) = team {
                     h.insert("team".into(), json!(t));
+                }
+                if let Some(id) = team_id {
+                    h.insert("teamId".into(), json!(id));
                 }
             }
         });

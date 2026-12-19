@@ -44,9 +44,10 @@ interface Props {
   onOpenCanvas(id: string, node?: string): void;
   onTokens(): void;
   projects?: { id: string; name: string }[];
+  workspaceForCanvas?(id: string): string | undefined;
 }
 
-export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Props) {
+export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [], workspaceForCanvas }: Props) {
   const shell = useShell();
   const open = shell.assistantOpen;
   const compact = shell.frame.assistant === 'collapsed';
@@ -174,6 +175,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
         me={me}
         agent={agents?.find((a) => a.id === tokenId)}
         canvas={shell.ctx.canvas}
+        workspace={shell.ctx.canvas && workspaceForCanvas?.(shell.ctx.canvas.id)}
         onBack={back}
         onCurrent={() => void startChat(tokenId)}
         onConnect={openProviders}
@@ -295,6 +297,7 @@ export function AgentsWindow({ me, onOpenCanvas, onTokens, projects = [] }: Prop
           <div className="msgs-list" id="assistant-sessions">
             <AskList
               chats={chats.chats}
+              workspaceForCanvas={workspaceForCanvas}
               onChat={(tokenId) => void startChat(tokenId)}
               asks={asks.asks}
               agents={agents}

@@ -1,0 +1,13 @@
+[package]
+name = "lanka-password"
+version = "1.0.0"
+description = "Lanka's shared OPAQUE password suite for the desktop engine and team host"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+opaque-ke = { version = "=5.0.0-pre.0", default-features = false, features = ["ristretto255", "argon2"] }
+rand = "0.10"
+sha2 = "0.11"
+base64 = "0.23"

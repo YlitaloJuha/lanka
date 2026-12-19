@@ -3,6 +3,9 @@ import type {
   HostAccountInfo,
   HostAccountsInfo,
   HostDevice,
+  SshAction,
+  SshStatus,
+  TeamMember,
   HostInvite,
   HostInviteMade,
   HostMember,
@@ -175,6 +178,7 @@ export const api = {
   session: () => request<SessionInfo>('GET', '/api/session'),
   setName: (name: string) => request<AppUser>('PUT', '/api/me/name', { name }),
   about: () => request<AboutInfo>('GET', '/api/about'),
+  checkUpdates: () => request<{ status: 'current' | 'empty' | 'available'; current: string; latest?: string }>('POST', '/api/updates/check', {}),
 
   listCanvases: () => request<CanvasList>('GET', '/api/canvases'),
   createCanvas: (body: NewCanvas = {}) => request<CanvasEntry>('POST', '/api/canvases', body),
@@ -315,12 +319,14 @@ export const api = {
 
   settings: () => request<EngineSettings>('GET', '/api/settings'),
   saveSettings: (patch: SettingsPatch) => request<EngineSettings>('PUT', '/api/settings', patch),
+  ssh: (action?: SshAction) => request<SshStatus>(action ? 'POST' : 'GET', '/api/ssh', action),
   /** Settings → Accounts (the desktop app): `check` asks each host whether its session still holds. */
   accounts: (check = false) => request<HostAccountsInfo>('GET', `/api/accounts${check ? '?check=1' : ''}`),
   /** An account moved from v1: its email and password once, which registers this computer's key. */
   /** Signs in again with this computer's key: nothing to type. */
   accountSignIn: (id: string) => request<HostAccountInfo>('POST', `/api/accounts/${encodeURIComponent(id)}/sign-in`),
   deviceLink: (id: string) => request<DeviceLinkMade>('POST', `/api/accounts/${encodeURIComponent(id)}/device-link`),
+  teamMembers: (id: string, team: string) => request<{ members: TeamMember[] }>('GET', `/api/accounts/${encodeURIComponent(id)}/teams/${encodeURIComponent(team)}/members`),
   accountDevices: (id: string) => request<{ devices: HostDevice[] }>('GET', `/api/accounts/${encodeURIComponent(id)}/devices`),
   revokeDevice: (id: string, device: string) => request<void>('DELETE', `/api/accounts/${encodeURIComponent(id)}/devices/${encodeURIComponent(device)}`),
   accountSignOut: (id: string) => request<HostAccountInfo>('POST', `/api/accounts/${encodeURIComponent(id)}/sign-out`),
@@ -335,7 +341,8 @@ export const api = {
   makeHostInvite: (id: string, body: { role: 'editor' | 'viewer'; days?: number; uses?: number }) => request<HostInviteMade>('POST', `/api/projects/${encodeURIComponent(id)}/host/invites`, body),
   revokeHostInvite: (id: string, inviteId: string) => request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}/host/invites/${encodeURIComponent(inviteId)}`),
   checkJoin: (host: string, token: string) => request<JoinCheck>('POST', '/api/join/check', { host, token }),
-  join: (body: { host: string; token: string; password: string; name?: string }) => request<{ projectId?: string; name: string; role?: string; team?: string }>('POST', '/api/join', body),
+  passwordLogin: (host: string, email: string, password: string) => request<HostAccountInfo>('POST', '/api/accounts/password', { host, email, password }),
+  join: (body: { host: string; token: string; password: string; name?: string; newPassword?: string }) => request<{ projectId?: string; name: string; role?: string; team?: string }>('POST', '/api/join', body),
 
 
   tokens: () => request<{ tokens: ApiToken[] }>('GET', '/api/tokens'),

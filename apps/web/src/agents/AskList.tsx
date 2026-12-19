@@ -27,6 +27,7 @@ interface Props {
   /** Open (or start) the chat with an agent; an earlier chat by its id. */
   onChat(tokenId: string): void;
   asks?: MyAsk[];
+  workspaceForCanvas?(id: string): string | undefined;
   /** Your agents: one whose Claude Code waits for you marks its ask Needs you. */
   agents?: ApiToken[];
   /** Your watches and their reports. */
@@ -44,13 +45,14 @@ interface Props {
   error?: string;
 }
 
-export function AskList({ chats, onChat, asks, agents, watching, selected, filter, onFilter, onSelect, onNew, newChat, onArchive, error }: Props) {
+export function AskList({ chats, onChat, asks, workspaceForCanvas, agents, watching, selected, filter, onFilter, onSelect, onNew, newChat, onArchive, error }: Props) {
   const q = filter.trim().toLowerCase();
-  const shown = (asks ?? []).filter((t) => !q || [firstLine(t), t.canvasTitle, t.ask.agentName].some((s) => s.toLowerCase().includes(q)));
+  const location = ({ canvasId, canvasTitle }: { canvasId: string; canvasTitle?: string }) => [canvasTitle, workspaceForCanvas?.(canvasId)].filter(Boolean).join(' · ');
+  const shown = (asks ?? []).filter((t) => !q || [firstLine(t), location(t), t.ask.agentName].some((s) => s.toLowerCase().includes(q)));
   const open = shown.filter((t) => !t.resolvedAt);
   const resolved = shown.filter((t) => t.resolvedAt);
   const subs = watching?.subs ?? [];
-  const reports = (watching?.reports ?? []).filter((r) => !q || [r.title, r.agentName, ...r.refs.map((x) => x.canvasTitle ?? '')].some((s) => s.toLowerCase().includes(q)));
+  const reports = (watching?.reports ?? []).filter((r) => !q || [r.title, r.agentName, ...r.refs.map(location)].some((s) => s.toLowerCase().includes(q)));
   const current = (chats ?? []).filter((c) => !c.endedAt);
   const matches = (c: AgentChatSummary) => !q || [c.agentName, c.title ?? '', c.last?.text ?? ''].some((s) => s.toLowerCase().includes(q));
   const earlier = (chats ?? []).filter((c) => c.endedAt && !c.archivedAt && matches(c));
@@ -122,7 +124,7 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
                 </span>
                 <span className="ask-row-meta">
                   <span className="msg-row-preview">
-                    {t.canvasTitle} · {t.ask.agentName}
+                    {location(t)} · {t.ask.agentName}
                   </span>
                   {needs ? (
                     <Pill tone="warn" title={needs.message}>
@@ -198,7 +200,7 @@ export function AskList({ chats, onChat, asks, agents, watching, selected, filte
                       </span>
                       <span className="ask-row-meta">
                         <span className="msg-row-preview">
-                          {[...new Set(r.refs.map((x) => x.canvasTitle).filter(Boolean))].join(', ') || r.agentName}
+                          {[...new Set(r.refs.map(location).filter(Boolean))].join(', ') || r.agentName}
                         </span>
                         {r.importance === 'important' && <Pill tone="warn">Important</Pill>}
                       </span>

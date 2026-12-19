@@ -2,10 +2,13 @@
 
 import { useState, type ReactNode } from 'react';
 import { Archive, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserPlus } from 'lucide-react';
+import { TeamLogo } from './Brand.tsx';
+import { BackupSummary, Storage } from './Storage.tsx';
+import { Updates } from './Updates.tsx';
 import { Field } from '../../web/src/ui/Field.tsx';
 import { askConfirm } from '../../web/src/ui/confirm.tsx';
 import { intent } from '../../web/src/motion.ts';
-import { call, context, restore, type Backup, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
+import { call, context, remote, restore, type Backup, type BackupStatus, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
 import { Block, Empty, FormDialog, Loading, PageHead, bytes, duration, href, plural, roleWord, useAdmin, useLoad, when, type Section as SectionName } from './ui.tsx';
 
 const go = (section: SectionName, id?: string) => (location.hash = href(section, id));
@@ -26,16 +29,18 @@ function LinkRow({ to, cells }: { to: string; cells: ReactNode[] }) {
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <table className="list">
-      <thead>
-        <tr>
-          {head.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="list">
+        <thead>
+          <tr>
+            {head.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -85,7 +90,7 @@ function InviteDialog({ title, projects, submit, onClose }: { title: string; pro
   return (
     <FormDialog title={title} ok="Make the link" kind="create" submit={() => submit({ project: project || undefined, role: forProject ? role : undefined, days, uses })} onClose={onClose}>
       {projects && (
-        <Field label="Joins" hint="A team link adds someone to the team; a project link to the team and the project.">
+        <Field label="Joins" hint="Choose the team alone or include a project and assign a role.">
           <select value={project} onChange={(e) => setProject(e.target.value)} data-autofocus>
             <option value="">The team only</option>
             {projects.map((p) => (
@@ -160,11 +165,45 @@ export function Teams() {
   );
 }
 
+export function TeamInvites({ team, invites, projects, reload }: { team: Team; invites: Invite[]; projects: Project[]; reload(): void }) {
+  const { act, say } = useAdmin();
+  const revoke = async (i: Invite) => {
+    if (!(await askConfirm('Stop this invite link working?', { ok: 'Revoke', danger: true }))) return;
+    await act(async () => {
+      await call('teams.revokeInvite', { team: team.id, id: i.id });
+      say('Revoked.');
+      reload();
+    });
+  };
+  return <Invites list={invites} projects={projects} revoke={(i) => void revoke(i)} />;
+}
+
+export function TeamInvite({ team, projects, reload, onClose }: { team: Team; projects: Project[]; reload(): void; onClose(): void }) {
+  const { showLink } = useAdmin();
+  return (
+    <InviteDialog
+      title={`Invite link to ${team.name}`}
+      projects={projects}
+      submit={async (a) => {
+        const made = await call<InviteMade>('teams.invite', { team: team.id, ...a });
+        const project = projects.find((p) => p.id === a.project);
+        showLink({
+          title: `Invite link to ${team.name}`,
+          made: { link: made.link, password: made.password, expiresAt: made.invite.expiresAt },
+          what: `Whoever has both joins ${team.name}${project ? ` and ${project.name} as ${made.invite.role}` : ''} (${plural(made.invite.usesLeft, 'use')}).`,
+        });
+        reload();
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
 type TeamData = { team: Team; members: Member[]; projects: Project[]; invites: Invite[]; people: Person[] };
 
 export function TeamPage({ id }: { id: string }) {
-  const { act, say, showLink } = useAdmin();
-  const [dialog, setDialog] = useState<'rename' | 'remove' | 'add' | 'invite'>();
+  const { act, say } = useAdmin();
+  const [dialog, setDialog] = useState<'rename' | 'remove' | 'add' | 'invite' | 'logo'>();
   const d = useLoad<TeamData>(async () => {
     const [m, p, i, people] = await Promise.all([
       call<{ members: Member[]; team: Team }>('teams.members', { team: id }),
@@ -190,17 +229,10 @@ export function TeamPage({ id }: { id: string }) {
       d.reload();
     });
   };
-  const revoke = async (i: Invite) => {
-    if (!(await askConfirm('Stop this invite link working?', { ok: 'Revoke', danger: true }))) return;
-    await act(async () => {
-      await call('teams.revokeInvite', { team: id, id: i.id });
-      say('Revoked.');
-      d.reload();
-    });
-  };
   return (
     <>
       <PageHead title={team.name} crumb={{ label: 'Teams', to: href('teams') }}>
+        {remote && <button className="btn" onClick={() => setDialog('logo')}>Workspace logo</button>}
         <button className="btn" onClick={() => setDialog('rename')}>
           Rename
         </button>
@@ -262,7 +294,7 @@ export function TeamPage({ id }: { id: string }) {
             </button>
           }
         >
-          <Invites list={invites} projects={projects} revoke={(i) => void revoke(i)} />
+          <TeamInvites team={team} invites={invites} projects={projects} reload={d.reload} />
         </Block>
       </div>
       {dialog === 'rename' && (
@@ -278,25 +310,10 @@ export function TeamPage({ id }: { id: string }) {
           onClose={() => setDialog(undefined)}
         />
       )}
+      {dialog === 'logo' && <TeamLogo team={team} onClose={() => setDialog(undefined)} />}
       {dialog === 'remove' && <RemoveTeam team={team} files={projects.length} onClose={() => setDialog(undefined)} />}
       {dialog === 'add' && <AddToTeam team={team} people={people.filter((p) => !members.some((m) => m.id === p.id))} onClose={() => setDialog(undefined)} done={d.reload} />}
-      {dialog === 'invite' && (
-        <InviteDialog
-          title={`Invite link to ${team.name}`}
-          projects={projects}
-          submit={async (a) => {
-            const made = await call<InviteMade>('teams.invite', { team: id, ...a });
-            const project = projects.find((p) => p.id === a.project);
-            showLink({
-              title: `Invite link to ${team.name}`,
-              made: { link: made.link, password: made.password, expiresAt: made.invite.expiresAt },
-              what: `Whoever has both joins ${team.name}${project ? ` and ${project.name} as ${made.invite.role}` : ''} (${plural(made.invite.usesLeft, 'use')}).`,
-            });
-            d.reload();
-          }}
-          onClose={() => setDialog(undefined)}
-        />
-      )}
+      {dialog === 'invite' && <TeamInvite team={team} projects={projects} reload={d.reload} onClose={() => setDialog(undefined)} />}
     </>
   );
 }
@@ -398,7 +415,7 @@ export function People() {
         </button>
       </PageHead>
       <div className="page-body">
-        <p className="lead muted">Everyone with an account on this host. Nobody has a password: each computer signs in with its own key.</p>
+        <p className="lead muted">Everyone with an account on this host. Each registered computer signs in with its own key.</p>
         {!people.data ? (
           <Loading error={people.error} />
         ) : people.data[0].people.length === 0 ? (
@@ -465,14 +482,15 @@ function AddPerson({ teams, onClose, done }: { teams: Team[]; onClose(): void; d
       </Field>
       <label className="check">
         <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
-        Host admin: runs this page and makes teams
+        Make host admin. Dashboard sign-in still requires a server operator link.
       </label>
     </FormDialog>
   );
 }
 
-export function PersonPage({ id }: { id: string }) {
+export function PersonPage({ id, passwords }: { id: string; passwords: boolean }) {
   const { act, say, showLink } = useAdmin();
+  const [resetting, setResetting] = useState(false);
   const d = useLoad(async () => {
     const [list, devices] = await Promise.all([call<{ people: Person[] }>('people.list'), call<{ devices: Device[] }>('people.devices', { person: id })]);
     const person = list.people.find((p) => p.id === id);
@@ -487,11 +505,28 @@ export function PersonPage({ id }: { id: string }) {
       say(said);
       d.reload();
     });
-  const recover = () =>
-    act(async () => {
+  const reset = async () => {
+    const question = `Verify ${p.name}’s identity independently before sharing a reset link for ${p.contactEmail}. Once they use it, all existing devices will be revoked. Create a reset link?`;
+    if (!(await askConfirm(question, { ok: 'Create reset link', danger: true }))) return;
+    setResetting(true);
+    await act(async () => {
+      const made = await call<LinkMade>('people.resetPassword', { user: id });
+      showLink({
+        title: `Password reset for ${p.name}`,
+        made,
+        code: true,
+        what: 'Send the link and code separately to the verified account holder. Using the link and code to set a new password revokes all existing devices.',
+      });
+    });
+    setResetting(false);
+  };
+  const recover = async () => {
+    if (!(await askConfirm(`Verify ${p.name}’s identity first. Anyone with this link and password can add a computer to their account. Existing devices stay signed in.`, { ok: 'Create recovery link' }))) return;
+    await act(async () => {
       const made = await call<LinkMade>('people.recover', { person: id });
       showLink({ title: `Recovery link for ${p.name}`, made, what: `Open the link in Lanka on ${p.name}’s new computer and type the password: it signs in to their account with a key of its own.` });
     });
+  };
   const remove = async () => {
     if (!(await askConfirm(`Remove ${p.name}’s account, its computers and memberships? This can’t be undone.`, { ok: 'Remove', danger: true }))) return;
     if (await change('people.remove', `${p.name} is removed.`)) go('people');
@@ -507,6 +542,9 @@ export function PersonPage({ id }: { id: string }) {
   return (
     <>
       <PageHead title={p.name} crumb={{ label: 'People', to: href('people') }}>
+        {passwords && p.contactEmail && (
+          <button className="btn" disabled={resetting || p.suspended} onClick={() => void reset()}>Reset password</button>
+        )}
         <button className="btn" onClick={() => void recover()}>
           <Link2 size={14} />
           Recovery link
@@ -534,6 +572,12 @@ export function PersonPage({ id }: { id: string }) {
               {p.role === 'admin' ? 'Make user' : 'Make host admin'}
             </button>
           </dd>
+          {p.contactEmail && (
+            <>
+              <dt>Contact email</dt>
+              <dd>{p.contactEmail} <span className="muted">Unverified</span></dd>
+            </>
+          )}
           <dt>Teams</dt>
           <dd>{p.teams.join(', ') || 'None'}</dd>
           <dt>Projects</dt>
@@ -810,14 +854,14 @@ function AddMember({ project, people, onClose, done }: { project: Project; peopl
 export function Backups() {
   const { act, say, status, refresh } = useAdmin();
   const [busy, setBusy] = useState(false);
-  const d = useLoad(() => Promise.all([call<{ backups: Backup[]; last: LastBackup | null }>('backups.list'), context()]));
+  const d = useLoad(() => Promise.all([call<{ backups: Backup[]; last: LastBackup | null; backup?: BackupStatus }>('backups.list'), context()]));
   const run = async () => {
     setBusy(true);
     await act(async () => {
       const made = await call<Backup>('backups.run');
       say(`Backed up to ${made.name} (${made.docs} docs, ${made.blobs} files, ${bytes(made.bytes)}).`);
-      d.reload();
     });
+    d.reload();
     setBusy(false);
   };
   const back = async (b: Backup) => {
@@ -839,15 +883,16 @@ export function Backups() {
         </button>
       </PageHead>
       <div className="page-body">
-        {d.data && <p className="lead muted">The host backs up every night, to {d.data[1].backups}. Each backup is checked as it is made.</p>}
-        {last && !last.ok && <p className="form-error">The last backup failed {when(last.at)}: {last.error}</p>}
-        {status.running && <p className="warn-note">Restoring needs the host stopped: stop it (Ctrl-C where it runs, or stop its service), then restore here and start it again.</p>}
+        {remote && <p className="lead muted">Backups are verified when created. To restore one, stop the host and use the local admin tools.</p>}
+        {!remote && d.data && <p className="lead muted">Backups go to {d.data[1].backups}. Each backup is checked as it is made.</p>}
+        {d.data && <BackupSummary backup={d.data[0].backup} last={last} running={status.running} />}
+        {!remote && status.running && <p className="warn-note">Restoring needs the host stopped: stop it (Ctrl-C where it runs, or stop its service), then restore here and start it again.</p>}
         {!d.data ? (
           <Loading error={d.error} />
         ) : d.data[0].backups.length === 0 ? (
           <Empty>No backups yet.</Empty>
         ) : (
-          <Table head={['Backup', 'Made', 'Docs', 'Files', 'Size', '']}>
+          <Table head={['Backup', 'Made', 'Docs', 'Files', 'Size', ...(remote ? [] : [''])]}>
             {d.data[0].backups.map((b) => (
               <tr key={b.name}>
                 <td className="mono">{b.name}</td>
@@ -855,11 +900,13 @@ export function Backups() {
                 <td>{b.docs}</td>
                 <td>{b.blobs}</td>
                 <td>{bytes(b.bytes)}</td>
-                <td className="row-buttons">
-                  <button className="btn small" disabled={status.running} title={status.running ? 'Stop the host first' : undefined} onClick={() => void back(b)}>
-                    Restore
-                  </button>
-                </td>
+                {!remote && (
+                  <td className="row-buttons">
+                    <button className="btn small" disabled={status.running} title={status.running ? 'Stop the host first' : undefined} onClick={() => void back(b)}>
+                      Restore
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </Table>
@@ -875,10 +922,9 @@ export function Health() {
   const stat = (label: string, value: ReactNode) => (
     <div className="stat" key={label}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd>{value ?? '–'}</dd>
     </div>
   );
-  const last = r?.lastBackup;
   return (
     <>
       <PageHead title="Health">
@@ -891,18 +937,20 @@ export function Health() {
         {!r ? (
           <Loading error={h.error} />
         ) : (
-          <dl className="stats">
-            {stat('Host', r.running ? 'Running' : 'Stopped')}
-            {stat('Up for', r.running ? duration(r.uptimeSeconds) : '–')}
-            {stat('Connections', r.connections)}
-            {stat('Docs', `${r.docsLoaded} loaded, ${r.docsStored} stored`)}
-            {stat('Projects', r.projects)}
-            {stat('Accounts', r.accounts)}
-            {stat('Files', `${r.blobs.count} (${bytes(r.blobs.bytes)})`)}
-            {stat('Disk', `${bytes(r.disk.free)} free of ${bytes(r.disk.total)}`)}
-            {stat('Last backup', !last ? 'None yet' : last.ok ? `${when(last.at)}${last.warning ? ` (${last.warning})` : ''}` : <span className="danger-text">Failed {when(last.at)}: {last.error}</span>)}
-          </dl>
+          <>
+            <Storage health={r} />
+            <dl className="stats">
+              {stat('Host', r.running ? 'Running' : 'Stopped')}
+              {stat('Up for', r.running && Number.isFinite(r.uptimeSeconds) ? duration(r.uptimeSeconds) : '–')}
+              {stat('Connections', r.connections)}
+              {stat('Docs', `${r.docsLoaded ?? '–'} loaded, ${r.docsStored ?? '–'} stored`)}
+              {stat('Projects', r.projects)}
+              {stat('Accounts', r.accounts)}
+              {stat('Files', Number.isFinite(r.blobs?.count) && Number.isFinite(r.blobs?.bytes) ? `${r.blobs.count} (${bytes(r.blobs.bytes)})` : '–')}
+            </dl>
+          </>
         )}
+        <Updates />
       </div>
     </>
   );

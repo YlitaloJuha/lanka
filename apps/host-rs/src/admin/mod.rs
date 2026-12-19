@@ -8,6 +8,7 @@ pub mod format;
 pub mod page;
 pub mod session;
 pub mod socket;
+pub mod web;
 
 #[cfg(test)]
 mod tests;
@@ -163,6 +164,21 @@ impl AdminService {
         let h = &self.host;
         let ok = json!({ "ok": true });
         Ok(match op {
+            "host.checkUpdate" => lanka_releases::check(env!("CARGO_PKG_VERSION"))
+                .await
+                .map_err(|e| AccessError::status(e, 502))?,
+            "mail.status" => json!({"configured": h.mail.get().is_some(), "passwords": h.auth.passwords.enabled()}),
+            "requests.list" | "requests.decline" | "requests.approve" | "requests.invite" | "requests.resend" | "requests.revoke" => {
+                crate::access::requests::admin(h, &self.base().0, op, &a).await?
+            }
+            "host.profile" | "host.setProfile" | "teams.brand" | "teams.setBrand" => crate::brand::admin(h, op, &a)?,
+            "adminLink" => {
+                let web = h
+                    .web_admin
+                    .get()
+                    .ok_or_else(|| AccessError::new("Start the host with LANKA_HOST_WEB_ADMIN=1 and LANKA_HOST_URL set."))?;
+                json!({"link":web.issue_link()})
+            }
             "status" => {
                 let accounts = h.auth.list_users()?.len();
                 let (url, set) = self.base();
@@ -300,6 +316,7 @@ impl AdminService {
                 merge(&mut out, self.link(&made.id, hours).await?);
                 out
             }
+            "people.resetPassword" => crate::access::password::issue(h, &str_arg(&a, "user")?, &self.base().0).await?,
             "people.recover" => {
                 let who = self.account(&a)?;
                 self.link(&who, Self::hours(&a)?).await?
@@ -408,7 +425,10 @@ impl AdminService {
             }
 
             // --- Backups and health ---
-            "backups.list" => json!({ "backups": h.backups.list(), "last": h.backups.last() }),
+            "backups.list" => {
+                let snapshots = h.backups.list();
+                json!({ "backups": snapshots, "last": h.backups.last(), "backup": crate::ops::backup_report(h, &snapshots) })
+            }
             "backups.run" => to_json(crate::ops::backup::make(h).await.map_err(AccessError::new)?),
             "health" => {
                 let mut out = crate::ops::health_report(h)?;

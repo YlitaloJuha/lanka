@@ -48,6 +48,7 @@ const fn c(key: &'static str, usage: &'static str, help: &'static str, args: &'s
 }
 
 pub const COMMANDS: &[Command] = &[
+    c("admin-link", "admin-link", "One-time sign-in link for the running web dashboard", &[]),
     c(
         "first-admin",
         "first-admin <name> [--team Team] [--hours 72]",
@@ -339,6 +340,14 @@ async fn run_one(s: &Session, key: &str, a: &HashMap<&str, String>, f: &Parsed) 
     let t = a.get("team").cloned().unwrap_or_default();
     let pr = a.get("project").cloned().unwrap_or_default();
     Ok(match key {
+        "admin-link" => {
+            let r = s.call("adminLink", Args::new()).await?;
+            let text = format!(
+                "Private operator link (one use, expires in 10 minutes). Previous dashboard sessions are signed out.\n{}",
+                show::s(&r, "link")
+            );
+            (r, text)
+        }
         "first-admin" => {
             if s.call("status", Args::new()).await?.get("needsFirstAdmin") != Some(&Value::Bool(true)) {
                 return Err(CallError::Refused("This host already has accounts. Add people with `people add`.".into()).into());

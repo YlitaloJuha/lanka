@@ -1,6 +1,6 @@
 //! Host backups:
 //! a folder `host-<yyyymmdd>-<hhmmss>` per backup in the backups folder, with `host.sqlite` (VACUUM INTO: accounts, projects,
-//! members, invites, every stored doc), `blobs/` hard-linked from the store (blobs never change) and `backup.json`, written last.
+//! members, shared invites, every stored doc), `blobs/` hard-linked from the store (blobs never change) and `backup.json`, written last.
 //! Each backup is checked as it's made; a restore checks every blob's hash first, with the host stopped.
 //!
 //! `make(&host)` is the one way to back up a running host (the admin's `backups.run` and the nightly schedule).
@@ -52,6 +52,11 @@ pub struct BackupInfo {
 }
 
 impl BackupInfo {
+    pub fn warning(&self) -> Option<String> {
+        let n = self.missing_blobs.len();
+        (n > 0).then(|| format!("{n} file{} missing from the blob store", if n == 1 { " was" } else { "s were" }))
+    }
+
     fn of(mark: Mark, name: String, path: PathBuf) -> Self {
         Self {
             name,
@@ -268,7 +273,7 @@ pub struct BackupService {
     pub keep: usize,
     last: Mutex<Option<LastBackup>>,
     running: tokio::sync::Mutex<()>,
-    timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    timer: Mutex<Option<(u32, tokio::task::JoinHandle<()>)>>,
 }
 
 impl BackupService {
@@ -310,9 +315,17 @@ impl BackupService {
         }
     }
 
+    pub fn next_at(&self) -> Option<String> {
+        let timer = self.timer.lock().unwrap_or_else(|e| e.into_inner());
+        timer
+            .as_ref()
+            .filter(|(_, task)| !task.is_finished())
+            .map(|(hour, _)| iso(next_run(Local::now(), *hour).to_utc()))
+    }
+
     /// Stops the nightly schedule.
     pub fn stop(&self) {
-        if let Some(t) = self.timer.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        if let Some((_, t)) = self.timer.lock().unwrap_or_else(|e| e.into_inner()).take() {
             t.abort();
         }
     }
@@ -334,10 +347,7 @@ pub async fn make(host: &Host) -> Result<BackupInfo, String> {
             at: iso(now),
             ok: true,
             name: Some(info.name.clone()),
-            warning: (!info.missing_blobs.is_empty()).then(|| {
-                let n = info.missing_blobs.len();
-                format!("{n} file{} missing from the blob store", if n == 1 { " was" } else { "s were" })
-            }),
+            warning: info.warning(),
             error: None,
         },
         Err(e) => LastBackup {
@@ -373,7 +383,10 @@ async fn make_now(host: &Host, now: DateTime<Utc>) -> Result<BackupInfo, String>
             .map_err(|e| format!("The database couldn't be copied: {e}"))?;
         set_private(&file);
         let mark = {
-            let copy = read_only(&file).map_err(|e| e.to_string())?;
+            let copy = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|e| e.to_string())?;
+            // A restore must not reactivate a personal invitation used or revoked after this snapshot.
+            copy.execute_batch("DELETE FROM personal_invite; DELETE FROM password_reset;")
+                .map_err(|e| e.to_string())?;
             let mut missing = Vec::new();
             let (mut count, mut bytes) = (0, 0);
             for (hash, size) in indexed(&copy).map_err(|e| e.to_string())? {
@@ -430,7 +443,7 @@ pub fn schedule(host: &std::sync::Arc<Host>, hour: u32) {
             }
         }
     });
-    *host.backups.timer.lock().unwrap_or_else(|e| e.into_inner()) = Some(task);
+    *host.backups.timer.lock().unwrap_or_else(|e| e.into_inner()) = Some((hour, task));
 }
 
 /// The sha256 of bytes, for tests.
@@ -481,7 +494,18 @@ mod tests {
             .unwrap();
         host.sync.docs().put("canvas:p1:c1", "p1", &[0, 0]).unwrap();
 
+        let args = serde_json::json!({"team":"team","name":"Bea","email":"bea@example.test"});
+        crate::access::requests::admin(&host, "https://example.test", "requests.invite", args.as_object().unwrap())
+            .await
+            .unwrap();
         let first = make(&host).await.unwrap();
+        let pending = |db: &Connection| db.query_row("SELECT COUNT(*) FROM personal_invite", [], |row| row.get::<_, i64>(0)).unwrap();
+        assert_eq!(pending(&host.db.lock()), 1, "the running host keeps a pending personal invitation");
+        assert_eq!(
+            pending(&read_only(&first.path.join(DB)).unwrap()),
+            0,
+            "a restore cannot revive a spent personal invitation"
+        );
         assert_eq!(
             (first.docs, first.blobs, first.bytes, first.schema),
             (2, 1, info.size, SCHEMA_VERSION),
@@ -522,6 +546,50 @@ mod tests {
         assert_eq!(back.access.project("p1", false).unwrap().unwrap().name, "Rocket");
         assert!(back.blobs.open("p1", &sha(b"a picture")).unwrap().is_some());
         back.close().await;
+    }
+
+    #[tokio::test]
+    async fn health_keeps_the_latest_snapshot_separate_from_failures() {
+        let root = tempfile::tempdir().unwrap();
+        let host = crate::create_host(crate::HostOptions {
+            data: root.path().join("data"),
+            url: None,
+            debounce_ms: 20,
+            max_file_mb: None,
+            admin_socket: false,
+            backups: Some(crate::BackupOptions {
+                dir: root.path().join("backups"),
+                keep: 3,
+                hour: Some(5),
+            }),
+        })
+        .await
+        .unwrap();
+        let health = || crate::ops::health_report(&host).unwrap();
+        let empty = health();
+        assert_eq!(empty["backup"]["count"], 0);
+        assert!(empty["backup"]["nextAt"].is_string());
+        assert_eq!(empty["backup"]["keep"], 3);
+        let info = make(&host).await.unwrap();
+        assert_eq!(health()["backup"]["latest"]["stale"], false);
+        let mut mark: Mark = serde_json::from_slice(&fs::read(info.path.join(MARK)).unwrap()).unwrap();
+        mark.created_at = iso(Utc::now() - chrono::Duration::hours(37));
+        mark.missing_blobs.push("lost".into());
+        fs::write(info.path.join(MARK), serde_json::to_string(&mark).unwrap()).unwrap();
+        *host.backups.last.lock().unwrap() = None;
+        assert!(health()["lastBackup"]["warning"].is_string());
+        *host.backups.last.lock().unwrap() = Some(LastBackup {
+            at: iso(Utc::now()),
+            ok: false,
+            error: Some("full".into()),
+            name: None,
+            warning: None,
+        });
+        let failed = health();
+        assert_eq!(failed["lastBackup"]["error"], "full");
+        assert_eq!(failed["backup"]["latest"]["stale"], true);
+        assert_eq!(failed["backup"]["latest"]["missingFiles"], 1);
+        host.close().await;
     }
 
     #[test]

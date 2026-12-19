@@ -5,7 +5,7 @@
 
 import type { Browser, Page } from '@playwright/test';
 import { expect, test } from './test.ts';
-import { addNote, ANN, arrived, BEA, firstStart, freshEngine, newCanvas, pageAs } from './people.ts';
+import { addNote, ANN, arrived, BEA, firstStart, freshEngine, hostAs, newCanvas, pageAs } from './people.ts';
 import { HOST_URL, HOST_VIA } from './ports.ts';
 
 const hostName = new URL(HOST_URL).host;
@@ -77,7 +77,7 @@ test('a dead invite link says so', async ({ browser }) => {
   await expect(bea.getByRole('alert')).toHaveText(/expired, was used up or was revoked/);
 });
 
-/** A new computer's engine with its first start done as `name` (the New canvas prompt put away). */
+/** A new computer's engine with its first start done as `name`. */
 async function newComputer(browser: Browser, name: string) {
   const engine = await freshEngine();
   const context = await browser.newContext({ baseURL: engine.url });
@@ -85,13 +85,58 @@ async function newComputer(browser: Browser, name: string) {
   await firstStart(page, name);
   const prompt = page.getByRole('dialog', { name: 'New canvas' });
   await expect(prompt).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(prompt).toHaveCount(0);
-  return { engine, page };
+  return { engine, page, prompt };
 }
 
-/** Opens a link as the app does, on this engine's /join page. */
-const openLink = (page: Page, url: string) => page.goto(`/join?host=${encodeURIComponent(new URL(url).origin)}&token=${new URL(url).pathname.split('/').pop()}`);
+async function previewLink(page: Page, url: string) {
+  await page.getByLabel('Invitation link', { exact: true }).fill(url);
+  await page.getByRole('button', { name: 'Preview invitation' }).click();
+}
+
+test('pasting a workspace invitation checks the link locally before preview and lets Bea retry', async ({ browser }) => {
+  const page = await pageAs(browser, 'bea');
+  const checks: unknown[] = [];
+  await page.route('**/api/join/check', (route) => {
+    checks.push(route.request().postDataJSON());
+    if (checks.length === 1) return route.fulfill({ status: 503, json: { error: 'Host unavailable.' } });
+    return route.fulfill({ json: { host: 'https://team.example', kind: 'team', team: { id: 'a', name: 'Team A' }, here: false } });
+  });
+  await page.goto('/settings/accounts');
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Join workspace' }).click();
+  for (const bad of ['https://team.example', 'http://team.example/join/token', 'https://me@team.example/join/token', 'https://team.example/join/token#password', 'https://team.example/join/token?x']) {
+    await previewLink(page, bad);
+    await expect(page.getByRole('alert')).toContainText('https://');
+  }
+  expect(checks).toHaveLength(0);
+  await previewLink(page, ' https://team.example/join/abc_DEF-1 ');
+  await expect(page.getByRole('alert')).toHaveText('Host unavailable.');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Join Team A on team.example' })).toBeVisible();
+  await expect(page).toHaveURL(/\/join$/);
+  expect(checks).toEqual(Array(2).fill({ host: 'https://team.example', token: 'abc_DEF-1' }));
+  await page.getByRole('button', { name: 'Use another link' }).click();
+  await expect(page.getByLabel('Invitation link', { exact: true })).toHaveValue('');
+});
+
+test('a teammate joins a team directly from the first New canvas prompt', async ({ browser, request }) => {
+  const made = await hostAs(request, 'ann').post('/api/teams/team-a/invites', { uses: 1 });
+  expect(made.status()).toBe(201);
+  const invite = (await made.json()) as { url: string; password: string };
+  const { engine, page, prompt } = await newComputer(browser, 'Sam');
+  try {
+    await prompt.getByRole('button', { name: 'Join workspace' }).click();
+    await previewLink(page, invite.url);
+    await expect(page.getByRole('heading', { name: `Join Team A on ${hostName}` })).toBeVisible();
+    await page.getByLabel('Invite password').fill(invite.password);
+    await page.getByRole('button', { name: 'Join as Sam' }).click();
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await expect(settings.getByRole('list', { name: 'Accounts' })).toContainText('Team A');
+    await settings.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page).toHaveURL(engine.url + '/');
+  } finally {
+    await engine.stop();
+  }
+});
 
 test('Bea, new to the host, joins as "Bea" with the invite password and edits the same canvas; Add a device brings her second computer', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -101,7 +146,7 @@ test('Bea, new to the host, joins as "Bea" with the invite password and edits th
   const made = await ann.request.post('/api/projects', { data: { name: project } });
   const { id } = (await made.json()) as { id: string };
   expect((await ann.request.post(`/api/projects/${id}/publish`, { data: { host: HOST_VIA.ann } })).status()).toBe(200);
-  await ann.reload();
+  await ann.goto('/p/' + id + '/features');
   await newCanvas(ann, 'E2E Join as board', project);
   await addNote(ann, 'Ann was here');
   const path = new URL(ann.url()).pathname;
@@ -111,7 +156,10 @@ test('Bea, new to the host, joins as "Bea" with the invite password and edits th
   const second = await newComputer(browser, 'Bea on her laptop');
   try {
     const bea = first.page;
-    await openLink(bea, invite.url);
+    await bea.keyboard.press('Escape');
+    await expect(first.prompt).toHaveCount(0);
+    await bea.getByRole('button', { name: 'Join workspace' }).click();
+    await previewLink(bea, invite.url);
     await expect(bea.getByRole('heading', { name: `Join ${project} in Team A on ${hostName}` })).toBeVisible();
     await expect(bea.getByLabel('Join as')).toHaveValue('Bea');
     await bea.getByLabel('Invite password').fill('wxyz-wxyz');
@@ -139,7 +187,9 @@ test('Bea, new to the host, joins as "Bea" with the invite password and edits th
     await dialog.getByRole('button', { name: 'Done' }).click();
 
     const laptop = second.page;
-    await openLink(laptop, link);
+    await laptop.goto('/settings/accounts');
+    await laptop.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Join workspace' }).click();
+    await previewLink(laptop, link);
     await expect(laptop.getByRole('heading', { name: `Add this computer to Bea on ${hostName}` })).toBeVisible();
     await laptop.getByLabel('Password that came with the link').fill(code);
     await laptop.getByRole('button', { name: 'Add this computer' }).click();

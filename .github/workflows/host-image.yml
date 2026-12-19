@@ -1,0 +1,80 @@
+name: Host image
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish a matching vX.Y.Z tag after testing
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 scripts/compose-check.py
+      - name: Check release tag and image version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          grep -Fx "version = \"$version\"" apps/host-rs/Cargo.toml
+          echo "image=ghcr.io/ylitalojuha/lanka-host:$version" >> "$GITHUB_OUTPUT"
+      - name: Build once and test the release image on Linux x86-64
+        env:
+          LANKA_HOST_IMAGE: ${{ steps.version.outputs.image }}
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$LANKA_HOST_IMAGE" .
+          sh scripts/compose-smoke.sh
+          sh scripts/compose-smoke.sh ssh
+          docker image save "$LANKA_HOST_IMAGE" -o host.tar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-host
+          path: host.tar
+          retention-days: 7
+
+  publish:
+    needs: test
+    if: >-
+      github.repository == 'YlitaloJuha/lanka' &&
+      github.ref_type == 'tag' &&
+      ((github.event_name == 'push' && vars.LANKA_PUBLISH_HOST == '1') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: host-image
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-host
+      - name: Publish only the tested tag and record its digest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ needs.test.outputs.image }}
+        run: |
+          docker image load -i host.tar
+          test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")" = "$GITHUB_SHA"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker image inspect -f '{{index .RepoDigests 0}}' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"

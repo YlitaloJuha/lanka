@@ -1,0 +1,16 @@
+**
+!Cargo.toml
+!Cargo.lock
+!LICENSE
+!apps/desktop-rs/Cargo.toml
+!apps/engine-rs/Cargo.toml
+!apps/host-rs/Cargo.toml
+!apps/host-rs/src/**
+!apps/host-rs/assets/admin/**
+!apps/host-rs/third-party-notices.txt
+!crates/lanka-sync/Cargo.toml
+!crates/lanka-sync/src/**
+!crates/lanka-releases/Cargo.toml
+!crates/lanka-releases/src/**
+!crates/lanka-password/Cargo.toml
+!crates/lanka-password/src/**

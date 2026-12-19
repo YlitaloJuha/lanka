@@ -49,8 +49,26 @@ test('Bea’s reply in Ann’s thread reaches Ann’s own engine as a notificati
   // Bea hears nothing of her own reply
   expect((await notices(bea, (await ownAgent(bea, `E2E two people ${tag}`)).auth)).filter((n) => n.said === `Bea answers ${tag}`)).toEqual([]);
 
-  // It waits for Ann at the top of My tasks; opening it takes her to the thread and marks it read
+  // The local inbox excludes Team A's notices. Reading local alerts leaves the team's reply unread.
   await ann.keyboard.press('Escape');
+  const rail = ann.getByRole('navigation', { name: 'Workspaces' });
+  const team = rail.getByRole('button', { name: /^Team A on / });
+  await rail.getByRole('button', { name: 'Local', exact: true }).click();
+  await expect(team).toHaveAttribute('aria-description', /unread/);
+  const bell = ann.getByRole('navigation', { name: 'Sidebar' }).getByRole('button', { name: /^Notifications/ });
+  await bell.click();
+  const localInbox = ann.getByRole('region', { name: 'Notifications' });
+  await expect(localInbox).not.toContainText(`Bea answers ${tag}`);
+  const notice = `Global notice ${tag}`;
+  expect((await ann.request.post('/api/v1/attention', { headers: auth, data: { kind: 'permission_prompt', message: notice } })).ok()).toBe(true);
+  await expect(localInbox).toContainText(notice);
+  await localInbox.getByRole('button', { name: 'Mark all read' }).click();
+  await expect(bell).toHaveAttribute('aria-label', 'Notifications');
+  await ann.request.delete('/api/v1/attention', { headers: auth, data: {} });
+  await ann.keyboard.press('Escape');
+  await team.click();
+  await expect(team).toHaveAttribute('aria-description', /unread/);
+  // It waits for Ann at the top of My tasks; opening it takes her to the thread and marks it read
   await ann.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', { name: /^My tasks/ }).click();
   const needs = ann.getByRole('region', { name: 'My tasks' }).getByRole('region', { name: /^Needs you, \d+$/ });
   const row = needs.getByRole('button', { name: new RegExp(`^Reply: Bea answers ${tag}`) });
@@ -169,6 +187,7 @@ test('suggestions stay on Ann’s private canvas until she applies selected note
   await expect(bea.getByText('Launch on Friday').first()).toBeVisible({ timeout: 15_000 });
   await openAgents(ann);
   await newChat(ann).click();
+  await expect(ann.getByRole('complementary', { name: 'Assistant' })).toContainText('Team A on ');
   const box = ann.getByLabel(`Message to E2E Suggest ${tag}`);
   await box.fill('Change Friday to Monday and add a reminder');
   await box.press('Enter');

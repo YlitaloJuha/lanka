@@ -89,11 +89,11 @@ async fn stop_asked(inbox: &mut mpsc::Receiver<Value>, watched: bool) {
     tokio::pin!(signal);
     loop {
         tokio::select! {
-            m = inbox.recv() => match m {
+            // An unparented engine has a closed inbox. Keep polling OS signals.
+            m = inbox.recv(), if watched => match m {
                 Some(m) if m["t"] == "stop" => return,
                 Some(_) => {}
-                None if watched => return,
-                None => std::future::pending::<()>().await,
+                None => return,
             },
             _ = &mut signal => return,
         }
