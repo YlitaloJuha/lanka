@@ -188,6 +188,8 @@ test('a note eases behind the pointer and lands exactly where it is saved; other
 });
 
 test('a file card lands where it is dropped, and is still there after a reload', async ({ page, request }) => {
+  // Leave room for the open workspace rail and the full drag outside the auto-pan zone.
+  await page.setViewportSize({ width: 1440, height: 720 });
   const { canvasId, ids, headers } = await canvasWith(page, request, 'E2E Drag file', [['Beside', 0, 0]]);
   const res = await request.post(`/api/v1/canvases/${canvasId}/files`, { headers, data: { name: 'plan.txt', base64: Buffer.from('A plan').toString('base64'), near: ids[0], side: 'right' } });
   const { id } = (await res.json()) as { id: string };
