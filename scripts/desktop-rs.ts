@@ -14,6 +14,7 @@
 import { buildDmg } from './mac-dmg.ts';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -76,7 +77,9 @@ if (command === 'stage') {
   const configs = ['tauri.bundle.conf.json', ...(localMac ? [JSON.stringify({ bundle: { macOS: { signingIdentity: '-' } } })] : []), ...(signing && !dev ? [JSON.stringify(updater)] : []), ...(dev ? [JSON.stringify(devConfig)] : [])];
   // Explicit bundle selections stay with Tauri (including the updater's app-only test).
   const installer = process.platform === 'darwin' && !extra.some((arg) => /^(-b|--bundles|--no-bundle)(=|$)/.test(arg));
-  run(path.join(root, 'node_modules/.bin/tauri'), ['build', ...configs.flatMap((c) => ['--config', c]), ...(debug ? ['--debug'] : []), ...(installer ? ['--bundles', 'app'] : []), ...extra], desktop);
+  // A Windows .cmd shim strips JSON quotes. Run the CLI through Node without a shell.
+  const cli = createRequire(import.meta.url).resolve('@tauri-apps/cli/tauri.js');
+  execFileSync(process.execPath, [cli, 'build', ...configs.flatMap((c) => ['--config', c]), ...(debug ? ['--debug'] : []), ...(installer ? ['--bundles', 'app'] : []), ...extra], { cwd: desktop, stdio: 'inherit', env });
   if (installer) {
     const at = extra.findIndex((a) => a === '--target' || a === '-t');
     const target = at >= 0 ? extra[at + 1] : extra.find((a) => a.startsWith('--target='))?.slice(9);

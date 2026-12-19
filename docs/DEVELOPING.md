@@ -89,6 +89,8 @@ The tag starts `.github/workflows/release.yml`. It checks the source, builds the
 
 For a Developer ID kept in the local Keychain, set the repository variable `LANKA_LOCAL_MAC_TAG` to the exact approved tag before pushing it. For that tag only, Actions runs the checks and builds the Windows updater and installer. Automatic publication is disabled. Build from the same tag on the signing Mac using the same updater key. Notarize and staple the app before packaging, verify codesign, architecture and stapling, then sign, notarize and verify the DMG. Download the Windows artifacts from the successful tag run. Run the same `verify_update` checks for both payloads and generate `latest.json` and SHA256SUMS as in the publish job. Only publish the complete verified set after all checks pass. Remove the variable when finished.
 
+If packaging fails after a tag is public, leave the tag intact. Merge the packaging fix through a PR. Run `gh workflow run release.yml --ref main -f tag=v1.0.0` with the affected version. The retry checks ancestry and rejects application changes, repeats the release checks and produces artifacts for manual verification. It cannot publish automatically.
+
 Installed apps with the updater enabled read the published release’s `latest.json` through Tauri’s updater (`apps/desktop-rs/src/updates.rs`). `node scripts/desktop-rs-update-test.ts` runs an update from a local feed.
 
 ## Claude Code
