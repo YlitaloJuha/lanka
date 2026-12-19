@@ -164,6 +164,10 @@ impl AdminService {
         let h = &self.host;
         let ok = json!({ "ok": true });
         Ok(match op {
+            "requests.list" | "requests.decline" | "requests.approve" | "requests.invite" | "requests.resend" | "requests.revoke" => {
+                crate::access::requests::admin(&h.db, &self.base().0, op, &a).await?
+            }
+            "host.profile" | "host.setProfile" | "teams.brand" | "teams.setBrand" => crate::brand::admin(h, op, &a)?,
             "adminLink" => {
                 let web = h
                     .web_admin

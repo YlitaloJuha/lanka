@@ -516,7 +516,8 @@ table.list td a:hover {
   padding: var(--space-6);
 }
 
-.remote :is(.host-heading, .host-uptime, .host-storage h2, .invite-actions) {
+.remote :is(.host-heading, .host-uptime, .host-storage h2),
+.remote .invite-actions {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -647,7 +648,7 @@ table.list td a:hover {
   .remote .side-rows {
     grid-area: 2 / 1 / 3 / -1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 0;
   }
 
@@ -655,10 +656,6 @@ table.list td a:hover {
     display: none;
   }
 
-  .remote .side-row {
-    gap: var(--space-3);
-    height: var(--control-lg);
-  }
 
   .remote :is(.page-head, .page-body, .overview) {
     padding-inline: var(--space-4);
@@ -686,15 +683,6 @@ table.list td a:hover {
     margin-left: 0;
   }
 
-  .remote .invite-actions {
-    width: 100%;
-  }
-
-  .remote .invite-actions select {
-    flex: 1;
-    max-width: none;
-  }
-
   .remote .facts {
     grid-template-columns: minmax(0, 1fr);
     overflow-wrap: anywhere;
@@ -702,5 +690,133 @@ table.list td a:hover {
 
   .remote .facts dd {
     flex-wrap: wrap;
+  }
+}
+
+/* Access requests and server identity */
+.inbox-count {
+  margin-left: auto;
+  padding: var(--space-1) var(--space-3);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.remote .overview strong,
+.modal-head h2,
+.modal-body .muted,
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.access-summary {
+  margin-block: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.access-summary:hover { text-decoration: underline; }
+
+.access-item,
+.brand-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.access-item {
+  justify-content: space-between;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--line);
+}
+
+.access-item > div:first-child {
+  min-width: 0;
+  flex: 1 1 300px;
+}
+
+.access-item,
+.request-info {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.access-item small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.access-item p,
+.request-info p {
+  margin: var(--space-3) 0 0;
+  color: var(--fg-2);
+  white-space: pre-wrap;
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.host-profile fieldset {
+  display: grid;
+  gap: var(--space-7);
+  grid-template-columns: minmax(0, 1fr);
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  max-width: 500px;
+}
+
+.host-profile .block { gap: var(--space-5); }
+.host-profile button { justify-self: start; }
+
+.brand-preview {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--island-radius);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--accent-strong);
+  font-size: var(--text-h1);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+.brand-preview img {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 720px) {
+  .remote .side-row {
+    justify-content: center;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    text-align: center;
+    height: auto;
+    min-height: var(--control-lg);
+    padding: var(--space-1);
+  }
+
+  .remote .side-row svg { display: none; }
+  .inbox-count { margin-left: 0; }
+
+  .remote .invite-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .remote .invite-actions select {
+    grid-column: span 2;
+    max-width: none;
+    width: 100%;
   }
 }

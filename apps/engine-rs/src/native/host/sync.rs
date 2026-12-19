@@ -891,7 +891,7 @@ impl HostSync {
     /// The access doc's team and this account's role go to project.json.
     fn learn_role(&self, e: &Arc<Engine>, conn: &Arc<Conn>, project: &str) {
         let Some(user) = self.accounts.host_user_of(&conn.account) else { return };
-        let (role, team) = {
+        let (role, team, team_id) = {
             let links = conn.links.lock().expect("links");
             let Some(link) = links.get(&format!("access:{project}")).filter(|l| l.synced) else {
                 return;
@@ -902,19 +902,20 @@ impl HostSync {
                 .and_then(|m| yrs::Map::get(&m, &txn, &user))
                 .map(|v| crate::native::canvas::doc::value_of(&yrs::types::ToJson::to_json(&v, &txn)));
             let role = member.and_then(|m| m["role"].as_str().filter(|r| ["owner", "editor", "viewer"].contains(r)).map(str::to_string));
-            let team = txn
-                .get_map("meta")
-                .and_then(|m| yrs::Map::get(&m, &txn, "team"))
-                .and_then(|v| {
-                    crate::native::canvas::doc::value_of(&yrs::types::ToJson::to_json(&v, &txn))
-                        .as_str()
-                        .map(str::to_string)
-                })
-                .filter(|t| !t.is_empty());
-            (role, team)
+            let meta = |key: &str| {
+                txn.get_map("meta")
+                    .and_then(|m| yrs::Map::get(&m, &txn, key))
+                    .and_then(|v| {
+                        crate::native::canvas::doc::value_of(&yrs::types::ToJson::to_json(&v, &txn))
+                            .as_str()
+                            .map(str::to_string)
+                    })
+                    .filter(|t| !t.is_empty())
+            };
+            (role, meta("team"), meta("teamId"))
         };
         let Some(role) = role else { return };
-        e.set_host_role(project, &role, team.as_deref());
+        e.set_host_role(project, &role, team.as_deref(), team_id.as_deref());
     }
 
     /// Canvases the project doc lists that this library hasn't got: their links open, and once the host's state is here

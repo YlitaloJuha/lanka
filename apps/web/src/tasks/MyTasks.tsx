@@ -1,4 +1,4 @@
-// The My tasks page (`/tasks`): notes and diagram shapes you own across every project, by due date. A tick marks one done (Undo
+// The My tasks page (`/tasks`): notes and diagram shapes you own across this workspace, by due date. A tick marks one done (Undo
 // puts it back); a row opens its canvas with the item in view and spotlit.
 
 import { useEffect, useRef } from 'react';
@@ -10,7 +10,7 @@ import { formatDue, relativeTime } from '../ui/dates.ts';
 import { pop, useArrivals } from '../motion.ts';
 import { BlockedChip, PriorityIcon } from '../ui/StateBadge.tsx';
 import { FOLDED, GROUP_LABELS, groupTasks, isTaskLate, type TaskGroup } from './group.ts';
-import { dropUndo, loadTasks, tick, undoTick, useMyTasks } from './useMyTasks.ts';
+import { dropUndo, loadTasks, tick, undoTick, useMyTasks, type InWorkspace } from './useMyTasks.ts';
 import { loadNeedsMe, seenNeed, useNeedsMe } from './useNeedsMe.ts';
 import { Loading } from '../ui/Throbber.tsx';
 import { Detail, DetailCard } from '../ui/Detail.tsx';
@@ -19,12 +19,12 @@ import { formatFullDateTime } from '../ui/dates.ts';
 
 const NEED_ICONS: Partial<Record<NeedsMeItem['kind'], LucideIcon>> = { mention: AtSign, reply: MessageSquare, assigned: UserPlus };
 
-export default function MyTasks() {
+export default function MyTasks({ includes }: { includes: InWorkspace }) {
   const s = useMyTasks();
   const openCanvas = useCanvasRoute();
   const today = todayIso();
 
-  const needs = useNeedsMe();
+  const needs = useNeedsMe()?.filter(includes);
   // Fresh when it opens, and every 30 s while open
   useEffect(() => {
     void loadTasks();
@@ -44,7 +44,7 @@ export default function MyTasks() {
     return () => clearTimeout(timer);
   }, [s.undo]);
 
-  const groups = groupTasks(s.items ?? [], today);
+  const groups = groupTasks(s.items?.filter(includes) ?? [], today);
   const arrivals = useArrivals<HTMLDivElement>(groups.flatMap(({ group, items }) => items.map((i) => `${group}:${i.canvasId}/${i.nodeId}/${i.key}`)));
   const list = useRef<HTMLDivElement>(null);
 
@@ -161,7 +161,7 @@ export default function MyTasks() {
           {s.error}
         </p>
       )}
-      {s.undo && (
+      {s.undo && includes(s.undo.item) && (
         <div className="lk-undo mt-undo" role="status">
           <span>
             “{s.undo.item.label}” {s.undo.to === 'done' ? 'done' : 'in progress again'}.

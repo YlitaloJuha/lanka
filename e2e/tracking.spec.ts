@@ -33,8 +33,8 @@ test('states, owners and dates on notes and diagram shapes', async ({ page, requ
     return ((await res.json()) as { token: string }).token;
   });
   const auth = { authorization: `Bearer ${token}` };
-  await publishedProject(page, 'E2E Tracking project');
-  await page.goto('/');
+  const projectId = await publishedProject(page, 'E2E Tracking project');
+  await page.goto(`/p/${projectId}/features`);
   await newCanvas(page, 'E2E Tracking', 'E2E Tracking project');
   const canvasId = /\/c\/([^/?#]+)/.exec(page.url())![1]!;
 

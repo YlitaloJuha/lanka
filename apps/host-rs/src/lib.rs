@@ -4,6 +4,7 @@ pub mod access;
 pub mod admin;
 pub mod base;
 pub mod blobs;
+mod brand;
 pub mod ops;
 pub mod sync;
 

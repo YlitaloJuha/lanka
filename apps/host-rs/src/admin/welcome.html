@@ -13,21 +13,15 @@
     <a href="/admin/">Host admin <span aria-hidden="true">→</span></a>
   </header>
   <main>
-    <h1>Join your team</h1>
-    <p>This server keeps your team’s shared canvases in sync. You’ll work on them in the Lanka desktop app.</p>
-    <ol>
-      <li><h2>Get the desktop app</h2>
-        <p>Install Lanka on your Mac or Windows computer.</p>
-        <a class="get" href="{{download}}">Get Lanka <span aria-hidden="true">↗</span></a>
-      </li>
-      <li><h2>Open your invitation</h2>
-        <p>Follow the link your teammate sent you and choose <strong>Open in Lanka</strong>. You can also paste the link in <strong>Settings → Accounts → Join workspace</strong>.</p>
-      </li>
-      <li><h2>Confirm your name</h2>
-        <p>Check the team and project, then enter the invite password and join. Your computer will sign in automatically next time.</p>
-      </li>
-    </ol>
-    <aside>Need an invitation? Ask a team admin for a link and password.</aside>
+    {{logo}}
+    <h1>{{title}}</h1>
+    <p>Join your team on Lanka. Shared projects open in the desktop app on your Mac or Windows computer.</p>
+    {{access}}
+    <section>
+      <h2>Already invited?</h2>
+      <p>Open your invitation link and choose <strong>Open in Lanka</strong>, or paste it into <strong>Join workspace</strong> in the app. Enter the code the sender gave you.</p>
+      <a class="get" href="{{download}}">Get Lanka <span aria-hidden="true">↗</span></a>
+    </section>
   </main>
 </body>
 </html>

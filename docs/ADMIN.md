@@ -19,7 +19,17 @@ On the server, run `docker compose exec lanka lanka-host admin-link` or, for a s
 
 On a new host, enter your name and first team. Save the **setup link and password** for your own desktop app. These connect a computer to your account. Neither an account nor a team role gives someone a dashboard session.
 
-In **Overview**, select a team and choose **Invite people**. Invite someone to just the team or include a project and choose viewer or editor. One use and seven days are the defaults. Send the link and password separately. Ask the person to open the link, or paste it under **Settings → Accounts → Join workspace** in Lanka. They can check what they are joining before entering the password. **Revoke** stops future uses. To remove someone who has already joined, go to **Teams** or **Projects** and change their membership.
+In **Settings**, choose a public server name and logo. The welcome page accepts access requests by default. Choose **Invite only** to close the form while you review any requests already waiting. In **Teams**, set a separate logo for each workspace if you want one. A square PNG, JPEG or WebP up to 5 MB works best. Members see the workspace logo, the server logo or the team's initials in that order.
+
+#### Invite one person
+
+1. Ask the person to open the server address and choose **Request access**. They enter a name, work email and optional message. In **Access requests**, choose **Review** or **Decline**. You can also use **Invite person** in **Overview** without waiting for a request.
+2. Check the person's identity through a channel you already trust. Anyone can enter an email address. Lanka does not verify it or send email.
+3. Choose the team. To share a canvas immediately, include its project and select viewer or editor. A team invitation alone gives no project access.
+4. Send the link yourself and give the one-time code separately, for example by phone. Whoever has both can activate the account. The invitation expires after 72 hours. **Replace** issues a fresh pair and cancels the previous one. **Revoke** cancels a pending invitation.
+5. The person opens the link in Lanka or pastes it under **Settings → Accounts → Join workspace**, checks the details and enters the code. Lanka creates the named account, registers the computer and grants membership together. For someone with an existing account, add that account to the team or project instead.
+
+**Shared link** still lets you create a team or project invitation where the recipient supplies a name or uses an existing account. The defaults are one use and seven days. Send its link and password separately. Revoking a link stops future uses. Change existing membership under **Teams** or **Projects**.
 
 **Refresh** updates the server status, connections, disk space, last backup and active invitations. The dashboard can run a backup. Restoring one requires stopping the host and using the local tools.
 
@@ -39,7 +49,7 @@ The page answers only `127.0.0.1` and `localhost` at its own port, takes changes
 - **People:** everyone with an account, their role, teams, computers and projects. **Add person** (a setup link and password, valid 3 days), a **Recovery link** (the same kind of link for an existing account: adds a new computer, for one lost or replaced), their **Computers** (revoke one: its key stops working and its sessions end at once), make host admin or user, suspend (their sessions end at once), unsuspend, remove. Lanka sends no email: pass each link and its password on yourself, best by two ways (a chat and a call). The last admin can't be suspended, removed or made a user.
 - **Projects:** members and their roles (owner, editor, viewer; add or take off), invite links, delete (hidden from everyone), and under **Deleted**, restore or remove for good (docs, files, members and invites go; backups keep them).
 - **Invite links:** with a role (editor or viewer), the days it works (7 unless said, up to 30) and how many people can use it (1 unless said, up to 100); revoke one. Each comes with its invite password, shown once; the host keeps only a slow hash of it. Ten wrong passwords within 15 minutes lock that link, and the address they came from, for 15 minutes. Project owners make them in the app too.
-- **Backups** lists snapshots and offers **Back up now**. The local page also offers **Restore**. Restore needs the host stopped: stop it (Ctrl-C, or its service), restore from the page or `backup restore`, start it again. The data it replaced moves to `before-restore-<time>/` in the data folder.
+- **Backups** lists snapshots and offers **Back up now**. The local page also offers **Restore**. Restore needs the host stopped: stop it (Ctrl-C, or its service), restore from the page or `backup restore`, start it again. The data it replaced moves to `before-restore-<time>/` in the data folder. Backups omit pending personal invitations so used or revoked invitations stay invalid after a restore. Issue fresh ones as needed. Review restored accounts, devices and shared links for changes since the snapshot.
 - **Health:** whether the host runs, uptime, open connections, docs, files and their size, free disk, the last backup.
 
 **Subcommands, for scripts:** every action is also a command; `--json` prints the answer as data. `lanka-host help` lists them:

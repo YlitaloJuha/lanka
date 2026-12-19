@@ -92,7 +92,7 @@ fn web(host: &Host) -> &WebAdmin {
 pub(crate) fn routes(host: Arc<Host>) -> Router<Arc<Host>> {
     Router::new()
         .route("/admin/api/context", get(context))
-        .route("/admin/api/call", post(call))
+        .route("/admin/api/call", post(call).layer(DefaultBodyLimit::max(128 * 1024)))
         .route("/admin/api/sign-out", post(|| async { Json(json!({"ok":true})) }))
         .route_layer(from_fn_with_state(host.clone(), require_session))
         .route("/admin/api/sign-in", post(sign_in))
@@ -101,6 +101,11 @@ pub(crate) fn routes(host: Arc<Host>) -> Router<Arc<Host>> {
         .route("/admin/admin.js", get(|| async { page::file("text/javascript; charset=utf-8", page::SCRIPT) }))
         .route("/admin/admin.css", get(|| async { page::file("text/css; charset=utf-8", page::STYLE) }))
         .route("/", get(welcome))
+        .route("/api/access-requests", post(request_access).layer(DefaultBodyLimit::max(8 * 1024)))
+        .route(
+            "/request.js",
+            get(|| async { page::file("text/javascript; charset=utf-8", include_str!("request.js")) }),
+        )
         .route(
             "/welcome.css",
             get(|| async { page::file("text/css; charset=utf-8", include_str!("welcome.css")) }),
@@ -114,8 +119,32 @@ async fn index() -> Html<String> {
     Html(page::INDEX.replace("\"/admin.", "\"/admin/admin."))
 }
 
-async fn welcome(State(host): State<Arc<Host>>) -> Html<String> {
-    Html(include_str!("welcome.html").replace("{{download}}", &escape(host.download_url())))
+async fn welcome(State(host): State<Arc<Host>>) -> Result<Html<String>, crate::access::AccessError> {
+    let site = crate::brand::profile(&host)?;
+    let icon = if site.logo.is_empty() {
+        String::new()
+    } else {
+        format!(r#"<img class="logo" width="70" height="70" alt="" src="{}">"#, escape(&site.logo))
+    };
+    let form = if site.requests {
+        include_str!("request.html")
+    } else {
+        "<aside>This server is invite only. Ask your administrator for a personal invitation.</aside>"
+    };
+    Ok(Html(
+        include_str!("welcome.html")
+            .replace("{{logo}}", &icon)
+            .replace("{{access}}", form)
+            .replace("{{download}}", &escape(host.download_url()))
+            .replace("{{title}}", &escape(&site.title)),
+    ))
+}
+
+async fn request_access(State(host): State<Arc<Host>>, req: Request) -> crate::access::http::Answer {
+    if !crate::brand::profile(&host)?.requests {
+        return Err(crate::access::AccessError::status("This server is invite only.", 403));
+    }
+    crate::access::requests::submit(State(host), req).await
 }
 
 async fn check_origin(State(host): State<Arc<Host>>, req: Request, next: Next) -> Response {
@@ -168,6 +197,16 @@ async fn call(State(host): State<Arc<Host>>, headers: HeaderMap, Json(body): Jso
         "status"
             | "firstAdmin"
             | "health"
+            | "host.profile"
+            | "host.setProfile"
+            | "teams.brand"
+            | "teams.setBrand"
+            | "requests.list"
+            | "requests.approve"
+            | "requests.decline"
+            | "requests.invite"
+            | "requests.resend"
+            | "requests.revoke"
             | "teams.list"
             | "teams.create"
             | "teams.rename"

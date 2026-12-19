@@ -109,8 +109,8 @@ test('T7 canvases of a hosted project nest on the other member’s computer too,
   await fillItems(request, auth, kid, 1, 2);
   await arrived(her, kid);
   await quiet(page);
-  await her.goto('/');
-  await expect(treeOf(her).getByRole('link', { name: /^T7 kid/ })).toBeVisible({ timeout: 15_000 });
+  await her.goto(`/p/${project}/features`);
+  await expect(insideOf(her, 'T7 holder').getByRole('link', { name: /^T7 kid/ })).toBeVisible({ timeout: 15_000 });
   await expect(insideOf(her, 'T7 holder').getByRole('img', { name: '1 of 2 done' })).toBeVisible({ timeout: 15_000 });
 });
 

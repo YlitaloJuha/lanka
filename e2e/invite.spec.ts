@@ -146,7 +146,7 @@ test('Bea, new to the host, joins as "Bea" with the invite password and edits th
   const made = await ann.request.post('/api/projects', { data: { name: project } });
   const { id } = (await made.json()) as { id: string };
   expect((await ann.request.post(`/api/projects/${id}/publish`, { data: { host: HOST_VIA.ann } })).status()).toBe(200);
-  await ann.reload();
+  await ann.goto('/p/' + id + '/features');
   await newCanvas(ann, 'E2E Join as board', project);
   await addNote(ann, 'Ann was here');
   const path = new URL(ann.url()).pathname;

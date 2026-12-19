@@ -139,6 +139,7 @@ export interface Person {
   id: string;
   name: string;
   role: 'admin' | 'user';
+  contactEmail?: string;
   suspended?: boolean;
   createdAt: string;
   devices: number;

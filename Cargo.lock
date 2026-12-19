@@ -2936,6 +2936,7 @@ dependencies = [
  "hex",
  "lanka-sync",
  "libc",
+ "png",
  "rusqlite",
  "scrypt",
  "serde",

@@ -180,6 +180,15 @@ async fn join_check(State(e): Shared, req: Request) -> Response<Body> {
         let mut v = json!({ "host": host, "kind": found["kind"] });
         match found["kind"].as_str() {
             Some("device") => {
+                if found["personal"] == true {
+                    v["personal"] = json!(true);
+                    v["team"] = found["team"].clone();
+                    if let Some(id) = found["project"]["id"].as_str() {
+                        invite_target(&e, id, &host)?;
+                        v["project"] = found["project"].clone();
+                        v["role"] = found["role"].clone();
+                    }
+                }
                 v["name"] = found["account"]["name"].as_str().map_or(json!(""), |n| json!(n));
             }
             Some("team") => {
@@ -309,7 +318,8 @@ mod tests {
         assert!(invite_target(&e, &project, "https://other.example").is_err());
         e.set_host(&project, Some(host), None).unwrap();
         assert!(e.project_read_only(&project));
-        e.set_host_role(&project, "editor", None);
+        e.set_host_role(&project, "editor", Some("Harbor"), Some("team-1"));
+        assert_eq!(e.hosted_info(&project).unwrap().1["teamId"], "team-1");
         assert!(!e.project_read_only(&project));
     }
 }

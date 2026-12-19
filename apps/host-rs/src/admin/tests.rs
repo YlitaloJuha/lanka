@@ -505,6 +505,11 @@ fn web_dashboard_requires_a_one_time_operator_link_and_matching_origin() {
     let call = "/admin/api/call";
     let status = Some(json!({"op":"status"}));
     t.rt.block_on(async {
+        let request = "/api/access-requests";
+        let person = Some(json!({"name":"Elli","email":"elli@example.test","message":"Pilot"}));
+        assert_eq!(p.send("POST", request, &[headers[0], ("origin", "")], person.clone()).await.status, 403);
+        assert_eq!(p.send("POST", request, &headers, person.clone()).await.status, 202);
+        assert_eq!(p.send("POST", request, &headers, person.clone()).await.status, 202);
         assert_eq!(p.send("GET", "/admin/", &headers, None).await.status, 200);
         assert_eq!(p.send("GET", "/admin/api/context", &headers, None).await.status, 401);
         assert_eq!(p.send("POST", call, &headers, status.clone()).await.status, 401);
@@ -528,6 +533,13 @@ fn web_dashboard_requires_a_one_time_operator_link_and_matching_origin() {
         assert_eq!(p.send("POST", call, &headers, status.clone()).await.json()["result"]["needsFirstAdmin"], true);
         assert_eq!(p.send("POST", call, &headers, Some(json!({"op":"adminLink"}))).await.status, 403);
         assert_ne!(p.send("POST", "/admin/api/restore", &headers, Some(json!({}))).await.status, 200);
+        let inbox = p.send("POST", call, &headers, Some(json!({"op":"requests.list"}))).await.json();
+        assert_eq!(inbox["result"]["requests"].as_array().unwrap().len(), 1);
+        let policy = json!({"op":"host.setProfile","args":{"title":"<Test>","logo":"","requests":false}});
+        assert_eq!(p.send("POST", call, &headers, Some(policy)).await.json()["ok"], true);
+        assert_eq!(p.send("POST", request, &headers, person).await.status, 403);
+        let html = p.send("GET", "/", &headers, None).await.body;
+        assert!(html.contains("&lt;Test&gt;") && !html.contains("<Test>") && !html.contains("elli@example.test") && !html.contains("Request access"));
         let create = json!({"op":"firstAdmin","args":{"name":"Ann","team":"Pilot"}});
         assert_eq!(p.send("POST", call, &headers, Some(create)).await.json()["ok"], true);
         let invite = json!({"op":"teams.invite","args":{"team":"Pilot"}});
@@ -537,5 +549,29 @@ fn web_dashboard_requires_a_one_time_operator_link_and_matching_origin() {
         assert_eq!(health["result"]["accounts"], 1);
         assert_eq!(p.send("POST", "/admin/api/sign-out", &headers, Some(json!({}))).await.status, 200);
         assert_eq!(p.send("POST", call, &headers, status).await.status, 401);
+    });
+}
+
+#[test]
+fn web_profile_is_explicit_and_never_uses_private_team_names() {
+    let t = TestHost::start();
+    let service = super::AdminService::new(t.host().clone(), true);
+    let args = |v: Value| v.as_object().unwrap().clone();
+    t.host().access.create_team("Private team", Some("tea")).unwrap();
+    t.rt.block_on(async {
+        let profile = service.call("host.profile", Default::default()).await.unwrap();
+        assert_eq!(profile, json!({"title":"Lanka","logo":"","requests":true}));
+        for logo in ["https://tracking.example/a", "data:image/svg+xml;base64,abc", "data:image/png;base64,Zm9v"] {
+            assert!(
+                service
+                    .call("host.setProfile", args(json!({"title":"Test","logo":logo,"requests":true})))
+                    .await
+                    .is_err()
+            );
+        }
+        let updated = json!({"title":"Harbor","logo":"","requests":false});
+        assert_eq!(service.call("host.setProfile", args(updated.clone())).await.unwrap(), updated);
+        assert_eq!(service.call("host.profile", Default::default()).await.unwrap(), updated);
+        assert!(service.call("teams.setBrand", args(json!({"team":"missing","logo":""}))).await.is_err());
     });
 }

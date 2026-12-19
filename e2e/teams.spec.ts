@@ -31,8 +31,13 @@ test('Bea sees Team A’s and Team B’s projects with their teams; Ann can’t 
     .toEqual(['Team A', 'Team B']);
   await bea.reload();
   const sidebar = bea.getByRole('navigation', { name: 'Sidebar' });
+  const rail = bea.getByRole('navigation', { name: 'Workspaces' });
+  await rail.getByRole('button', { name: /^Team A on / }).click();
   await expect(sidebar.locator('.project-head', { hasText: 'E2E Team A project' })).toBeVisible();
+  await expect(sidebar.locator('.project-head', { hasText: 'E2E Team B project' })).toHaveCount(0);
+  await rail.getByRole('button', { name: /^Team B on / }).click();
   await expect(sidebar.locator('.project-head', { hasText: 'E2E Team B project' })).toBeVisible();
+  await expect(sidebar.locator('.project-head', { hasText: 'E2E Team A project' })).toHaveCount(0);
   await bea.goto('/settings/accounts');
   await expect(bea.getByRole('list', { name: 'Accounts' })).toContainText('Team A, Team B (admin)');
 

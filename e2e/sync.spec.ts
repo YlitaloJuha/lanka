@@ -12,8 +12,8 @@ async function together(ann: Page, bea: Page, name: string, title: string, note:
   const project = `${name} ${randomBytes(2).toString('hex')}`;
   await ann.goto('/');
   await bea.goto('/');
-  await hostedProject(ann, bea, project);
-  await ann.reload();
+  const projectId = await hostedProject(ann, bea, project);
+  await ann.goto('/p/' + projectId + '/features');
   await newCanvas(ann, title, project);
   await addNote(ann, note);
   const path = new URL(ann.url()).pathname;

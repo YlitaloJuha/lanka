@@ -77,8 +77,9 @@ export function Palette({ canvases, projects, commands, onClose }: { canvases: C
         ).slice(0, 6)
       : [];
     const commandRows = commands.filter((c) => !q || fits(q, c.label, c.words)).map<Row>((c) => ({ id: `a:${c.id}`, group: 'Actions', label: c.label, hint: c.hint, icon: c.icon, run: c.run }));
+    const available = new Set(canvases.map((c) => c.id));
     const noteRows = (notes ?? [])
-      .filter((h) => h.nodeId)
+      .filter((h) => h.nodeId && available.has(h.canvasId))
       .slice(0, 8)
       .map<Row>((h) => ({ id: `n:${h.canvasId}:${h.nodeId}`, group: 'Notes', label: h.title || 'Untitled', detail: `${h.canvasTitle} · ${plain(h.snippet)}`, icon: Search, run: () => navigate(canvasPath(h.canvasId, h.nodeId)) }));
     return [...canvasRows, ...projectRows, ...commandRows, ...noteRows];

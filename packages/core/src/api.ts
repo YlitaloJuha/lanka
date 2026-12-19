@@ -64,7 +64,7 @@ export interface ProjectInfo {
   /** Who you are in it when it's hosted: your account on its host (local projects: the engine's person). */
   me?: { id: string; name: string };
   /** A hosted project's host (its origin) and its team there. */
-  hosted?: { host: string; team?: string; role?: HostMember['role'] };
+  hosted?: { host: string; team?: string; teamId?: string; role?: HostMember['role'] };
   /** Its linked Git repository, for members who see the board. */
   repo?: RepoSummary;
   /** Its owners turned watching agents off. */
@@ -211,7 +211,7 @@ export interface HostAccountInfo {
   /** This computer's key for the account is here: Sign in needs nothing typed. */
   key: boolean;
   /** The account's teams on the host, as it last said, with its role in each. */
-  teams?: { id: string; name: string; role: 'admin' | 'member' }[];
+  teams?: { id: string; name: string; role: 'admin' | 'member'; logo?: string }[];
   state: 'signed-in' | 'signed-out';
   reason?: 'signed-out' | 'ended' | 'restart';
   /** The last check couldn't reach the host: the session is kept. */
@@ -275,6 +275,7 @@ export interface HostMember {
 export interface JoinCheck {
   host: string;
   kind: 'project' | 'team' | 'device';
+  personal?: boolean;
   /** The team a project or team invite joins. */
   team?: { id: string; name: string };
   project?: { id: string; name: string };

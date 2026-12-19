@@ -26,7 +26,9 @@ test('collapsing the sidebar keeps its shortcuts and restores the project tree',
 
 test('a slower search never leaves the previous note actionable', async ({ page }) => {
   await page.goto('/');
-  await page.route('**/api/search?*', (route) => route.fulfill({ json: { results: [{ title: 'Telemetry', canvasId: 'old', nodeId: 'old', snippet: 'Telemetry', canvasTitle: 'Pilot' }] } }));
+  const { canvases } = await (await page.request.get('/api/canvases')).json();
+  const canvasId = canvases.find((c: { title: string }) => c.title === 'E2E Start').id;
+  await page.route('**/api/search?*', (route) => route.fulfill({ json: { results: [{ title: 'Telemetry', canvasId, nodeId: 'old', snippet: 'Telemetry', canvasTitle: 'Pilot' }] } }));
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('combobox', { name: 'Search' });
   await search.fill('telemetry');

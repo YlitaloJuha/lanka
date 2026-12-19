@@ -66,10 +66,10 @@ export function useLoad<T>(load: () => Promise<T>, key = ''): { data?: T; error?
 
 // --- Routes: #/teams, #/teams/<id>, #/people/<id>, #/projects/<id>, #/backups, #/health ---
 
-export type Section = 'overview' | 'teams' | 'people' | 'projects' | 'backups' | 'health';
+export type Section = 'overview' | 'requests' | 'settings' | 'teams' | 'people' | 'projects' | 'backups' | 'health';
 export const SECTIONS: Section[] = ['teams', 'people', 'projects', 'backups', 'health'];
 
-if (remote) SECTIONS.unshift('overview');
+if (remote) SECTIONS.unshift('overview', 'requests', 'settings');
 
 const decode = (s: string) => {
   try {

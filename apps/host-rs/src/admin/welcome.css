@@ -23,15 +23,29 @@ h1 { font-size: clamp(2rem, 6vw, 2.75rem); letter-spacing: -.05em; }
 h2 { font-size: 1.1rem; letter-spacing: -.02em; }
 p, aside { color: var(--fg-2); margin: .6rem 0 0; }
 strong { font-weight: 600; color: var(--fg); }
-ol { list-style: none; padding: 0; margin: 2rem 0; counter-reset: step; }
-li { position: relative; counter-increment: step; padding: 0 0 1.8rem 2.8rem; }
-li:last-child { padding-bottom: 0; }
-li::before {
-  content: counter(step); position: absolute; left: 0; top: -.25rem;
-  width: 1.9rem; line-height: 1.9rem; text-align: center; border-radius: 50%;
-  font-size: .9rem; font-weight: 700; background: var(--accent-soft); color: var(--accent-strong);
+h1 { overflow-wrap: anywhere; }
+.logo { display: block; border-radius: 22%; margin-bottom: var(--space-6); }
+section { border-top: 1px solid var(--line); margin-top: var(--space-7); padding-top: var(--space-7); }
+.get { display: inline-block; margin-top: var(--space-6); }
+details, aside {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  margin-top: var(--space-7); padding: var(--space-6); font-size: var(--text-note);
 }
-li p { font-size: .95rem; margin-top: .3rem; }
-.get { display: inline-block; color: var(--accent-fg); background: var(--accent-fill); padding: .6rem .95rem; border-radius: var(--button-radius); margin-top: .9rem; }
-.get span { margin-left: .5rem; }
-aside { border-top: 1px solid var(--line); padding-top: 1rem; font-size: .88rem; }
+summary { font-size: var(--text-h2); font-weight: 600; cursor: pointer; color: var(--accent-strong); }
+form, label { display: grid; gap: var(--space-2); }
+form { gap: var(--space-5); margin-top: var(--space-4); }
+label { font-weight: 550; }
+input, textarea {
+  width: 100%; padding: 9px 10px; font: 400 var(--text-h2)/1.4 var(--font); background: var(--bg);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); color: var(--fg); resize: vertical;
+}
+input:focus, textarea:focus { outline: 2px solid var(--accent); }
+form button {
+  justify-self: start; color: var(--accent-fg); font: 600 var(--text-note)/1.5 var(--font);
+  padding: 9px var(--space-6); background: var(--accent-fill); border: 0; border-radius: var(--button-radius);
+  cursor: pointer;
+}
+form button:disabled { opacity: .6; }
+[role=alert] { color: var(--danger); }
+[hidden] { display: none; }
+@media (max-width: 520px) { main { margin: 2rem auto; } body { padding: var(--space-6); } }

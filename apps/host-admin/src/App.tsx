@@ -1,7 +1,7 @@
 // The admin page's frame: signing in with the link's token, the first admin on a new host, then the sidebar and the island.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, Archive, FolderKanban, LayoutDashboard, LogOut, UserRound, Users } from 'lucide-react';
+import { Activity, Archive, FolderKanban, Inbox as InboxIcon, Settings, LayoutDashboard, LogOut, UserRound, Users } from 'lucide-react';
 import { Logo, Wordmark } from '../../web/src/ui/Logo.tsx';
 import { ConfirmHost } from '../../web/src/ui/confirm.tsx';
 import { CopyButton } from '../../web/src/ui/CopyButton.tsx';
@@ -9,6 +9,8 @@ import { Field } from '../../web/src/ui/Field.tsx';
 import { intent } from '../../web/src/motion.ts';
 import { Gone, Replaced, adminToken, call, context, remote, signIn, signedIn, signOut, watchExpiry, type LinkMade, type Status } from './api.ts';
 import { AdminContext, LinkDialog, Notices, fatal, href, useAdmin, useNotices, useRoute, type Admin, type Section, type Shown } from './ui.tsx';
+import { Access, useInbox, type Inbox } from './Access.tsx';
+import { SettingsPage } from './Brand.tsx';
 import { Overview } from './Overview.tsx';
 import { Backups, Health, People, PersonPage, ProjectPage, Projects, TeamPage, Teams } from './sections.tsx';
 
@@ -22,7 +24,10 @@ const NAV: { section: Section; label: string; icon: ReactNode }[] = [
   { section: 'health', label: 'Health', icon: <Activity size={16} /> },
 ];
 
-if (remote) NAV.unshift({ section: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} /> });
+if (remote) {
+  NAV.unshift({ section: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} /> }, { section: 'requests', label: 'Access requests', icon: <InboxIcon size={16} /> });
+  NAV.push({ section: 'settings', label: 'Settings', icon: <Settings size={16} /> });
+}
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' });
@@ -232,6 +237,8 @@ function FirstAdmin({ leave }: { leave(): void }) {
 
 function Frame({ status, data, version, leave }: { status: Status; data: string; version?: string; leave(): void }) {
   const route = useRoute();
+  const inbox = useInbox(route.section === 'requests');
+  const pending = inbox.data?.requests.length ?? 0;
   const { refresh } = useAdmin();
   // The host may start or stop while the page is open
   useEffect(() => {
@@ -250,7 +257,8 @@ function Frame({ status, data, version, leave }: { status: Status; data: string;
           {NAV.map((n) => (
             <a key={n.section} className={`side-row${route.section === n.section ? ' is-on' : ''}`} href={href(n.section)} aria-current={route.section === n.section ? 'page' : undefined}>
               {n.icon}
-              {n.label}
+              <span>{n.label}</span>
+              {n.section === 'requests' && pending > 0 && <small className="inbox-count" aria-hidden>{pending}</small>}
             </a>
           ))}
         </div>
@@ -269,16 +277,20 @@ function Frame({ status, data, version, leave }: { status: Status; data: string;
       </nav>
       <main className="page">
         {!status.urlSet && <p className="banner">{urlNote(status)}</p>}
-        <Screen section={route.section} id={route.id} />
+        <Screen section={route.section} id={route.id} inbox={inbox} />
       </main>
     </div>
   );
 }
 
-function Screen({ section, id }: { section: Section; id?: string }) {
+function Screen({ section, id, inbox }: { section: Section; id?: string; inbox: Inbox }) {
   switch (section) {
     case 'overview':
-      return <Overview />;
+      return <Overview inbox={inbox} />;
+    case 'requests':
+      return <Access inbox={inbox} />;
+    case 'settings':
+      return <SettingsPage />;
     case 'teams':
       return id ? <TeamPage key={id} id={id} /> : <Teams />;
     case 'people':

@@ -312,6 +312,44 @@ fn v5(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch("DROP TABLE IF EXISTS v1_login;")
 }
 
+fn v6(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        r#"
+        CREATE TABLE workspace_brand (
+          team_id TEXT PRIMARY KEY REFERENCES team(id) ON DELETE CASCADE,
+          logo    TEXT NOT NULL
+        );
+        CREATE TABLE host_profile (
+          id       INTEGER PRIMARY KEY CHECK(id=1),
+          title    TEXT NOT NULL,
+          logo     TEXT NOT NULL,
+          requests INTEGER NOT NULL
+        );
+        ALTER TABLE "user" ADD COLUMN contact_email TEXT COLLATE NOCASE;
+        CREATE UNIQUE INDEX contact_email ON "user"(contact_email);
+        CREATE TABLE access_request (
+          id         TEXT NOT NULL PRIMARY KEY,
+          name       TEXT NOT NULL,
+          email      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          message    TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE personal_invite (
+          id            TEXT NOT NULL PRIMARY KEY,
+          name          TEXT NOT NULL,
+          email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          team_id       TEXT NOT NULL REFERENCES team(id) ON DELETE CASCADE,
+          project_id    TEXT REFERENCES project(id) ON DELETE CASCADE,
+          role          TEXT CHECK (role IN ('viewer', 'editor')),
+          token_hash    TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          expires_at    TEXT NOT NULL,
+          CHECK ((role IS NULL) = (project_id IS NULL))
+        );
+        "#,
+    )
+}
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 1,
@@ -338,9 +376,14 @@ pub const MIGRATIONS: &[Migration] = &[
         up: v5,
         rebuilds: false,
     },
+    Migration {
+        version: 6,
+        up: v6,
+        rebuilds: false,
+    },
 ];
 
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 fn version_of(db: &Connection) -> rusqlite::Result<i64> {
     db.query_row("PRAGMA user_version", [], |r| r.get(0))
@@ -433,16 +476,20 @@ mod tests {
         assert_eq!(
             tables(&c),
             [
+                "access_request",
                 "blob",
                 "device",
                 "device_invite",
+                "host_profile",
                 "invite",
                 "member",
+                "personal_invite",
                 "project",
                 "session",
                 "team",
                 "team_member",
                 "user",
+                "workspace_brand",
                 "ydoc"
             ]
         );
@@ -511,14 +558,14 @@ mod tests {
         let err = migrate(
             &db,
             &[Migration {
-                version: 6,
+                version: SCHEMA_VERSION + 1,
                 up: bad,
                 rebuilds: false,
             }],
         )
         .unwrap_err();
-        assert!(err.contains("version 6"));
-        assert_eq!(version_of(&db).unwrap(), 5);
+        assert!(err.contains(&format!("version {}", SCHEMA_VERSION + 1)));
+        assert_eq!(version_of(&db).unwrap(), SCHEMA_VERSION);
         assert!(!tables(&db).contains(&"x".to_string()));
     }
 }

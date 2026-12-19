@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Archive, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserPlus } from 'lucide-react';
+import { TeamLogo } from './Brand.tsx';
 import { Field } from '../../web/src/ui/Field.tsx';
 import { askConfirm } from '../../web/src/ui/confirm.tsx';
 import { intent } from '../../web/src/motion.ts';
@@ -200,7 +201,7 @@ type TeamData = { team: Team; members: Member[]; projects: Project[]; invites: I
 
 export function TeamPage({ id }: { id: string }) {
   const { act, say } = useAdmin();
-  const [dialog, setDialog] = useState<'rename' | 'remove' | 'add' | 'invite'>();
+  const [dialog, setDialog] = useState<'rename' | 'remove' | 'add' | 'invite' | 'logo'>();
   const d = useLoad<TeamData>(async () => {
     const [m, p, i, people] = await Promise.all([
       call<{ members: Member[]; team: Team }>('teams.members', { team: id }),
@@ -229,6 +230,7 @@ export function TeamPage({ id }: { id: string }) {
   return (
     <>
       <PageHead title={team.name} crumb={{ label: 'Teams', to: href('teams') }}>
+        {remote && <button className="btn" onClick={() => setDialog('logo')}>Workspace logo</button>}
         <button className="btn" onClick={() => setDialog('rename')}>
           Rename
         </button>
@@ -306,6 +308,7 @@ export function TeamPage({ id }: { id: string }) {
           onClose={() => setDialog(undefined)}
         />
       )}
+      {dialog === 'logo' && <TeamLogo team={team} onClose={() => setDialog(undefined)} />}
       {dialog === 'remove' && <RemoveTeam team={team} files={projects.length} onClose={() => setDialog(undefined)} />}
       {dialog === 'add' && <AddToTeam team={team} people={people.filter((p) => !members.some((m) => m.id === p.id))} onClose={() => setDialog(undefined)} done={d.reload} />}
       {dialog === 'invite' && <TeamInvite team={team} projects={projects} reload={d.reload} onClose={() => setDialog(undefined)} />}
@@ -477,7 +480,7 @@ function AddPerson({ teams, onClose, done }: { teams: Team[]; onClose(): void; d
       </Field>
       <label className="check">
         <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
-        Host admin: runs this page and makes teams
+        Make host admin. Dashboard sign-in still requires a server operator link.
       </label>
     </FormDialog>
   );
@@ -546,6 +549,12 @@ export function PersonPage({ id }: { id: string }) {
               {p.role === 'admin' ? 'Make user' : 'Make host admin'}
             </button>
           </dd>
+          {p.contactEmail && (
+            <>
+              <dt>Contact email</dt>
+              <dd>{p.contactEmail} <span className="muted">Unverified</span></dd>
+            </>
+          )}
           <dt>Teams</dt>
           <dd>{p.teams.join(', ') || 'None'}</dd>
           <dt>Projects</dt>

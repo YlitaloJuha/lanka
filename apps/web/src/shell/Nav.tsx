@@ -1,7 +1,7 @@
 // The left sidebar: navigation, a scrollable project tree, Deleted and the fixed sidebar actions.
 
 import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Bell, Bot, ListTodo, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Bot, ChevronsRight, House, ListTodo, PanelLeftClose, PanelLeftOpen, Search, Trash2 } from 'lucide-react';
 import type { ProjectInfo } from '@lanka/core';
 import { navigate, useHistoryButtons, usePathname } from '../router.ts';
 import { Logo, Wordmark } from '../ui/Logo.tsx';
@@ -17,7 +17,8 @@ import { useOnboarding, useTourMenu } from './onboarding.ts';
 import type { Badge } from './types.ts';
 
 export interface NavProps extends MenuActions {
-  siteName: string;
+  workspace?: string;
+  showWorkspaces?(): void;
   notes: Notifications;
   projects: ProjectInfo[];
   /** Late tasks and what waits for you. */
@@ -48,16 +49,26 @@ export function Nav(p: NavProps) {
   const toggle = rail ? 'Expand sidebar' : 'Collapse sidebar';
   const titlebar = document.documentElement.hasAttribute('data-titlebar');
   const SidebarIcon = rail ? PanelLeftOpen : PanelLeftClose;
-  const mark = (
+  const mark = p.workspace ? (
+    <button className="nav-mark ws-title" title={p.workspace + ' workspace home'} aria-label={p.workspace + ' workspace home'} onClick={() => navigate('/')}>
+      <House size={16} aria-hidden />
+      <span className="nav-site">{p.workspace}</span>
+    </button>
+  ) : (
     <div className="nav-mark">
       <Logo size={20} />
-      <span className="nav-site">{p.siteName === 'Lanka' ? <Wordmark height={18} /> : p.siteName}</span>
+      <span className="nav-site"><Wordmark height={18} /></span>
     </div>
   );
   return (
     <div className={`shell-side shell-left${rail ? ' is-rail' : ''}`} style={rail ? undefined : { width: shell.frame.size.sidebar }}>
       <div className="nav" role="navigation" aria-label="Sidebar">
         <div className={titlebar ? 'nav-top mac-bar' : 'nav-top'}>
+          {p.showWorkspaces && (
+            <button type="button" className="icon" title="Show workspaces" aria-label="Show workspaces" aria-expanded="false" onClick={p.showWorkspaces}>
+              <ChevronsRight size={16} aria-hidden />
+            </button>
+          )}
           {!titlebar && mark}
           {!touring && (
             <button type="button" className="icon" title={toggle} aria-label={toggle} aria-expanded={!rail} onClick={shell.toggleSidebar}>

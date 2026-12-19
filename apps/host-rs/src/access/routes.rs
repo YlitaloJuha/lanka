@@ -136,6 +136,24 @@ pub async fn join_page_route(State(host): State<Shared>, Path(token): Path<Strin
             ),
         };
     }
+    if let Ok(Some(personal)) = super::requests::find(&host.db, &token) {
+        let target = personal
+            .project
+            .as_ref()
+            .map(|p| format!("{} in {}", p.name, personal.team.name))
+            .unwrap_or(personal.team.name);
+        return html(
+            200,
+            join_page(
+                &format!("Join {target}"),
+                &format!(
+                    "This invitation is for {}. Open Lanka and enter the one-time password from your administrator.",
+                    personal.account.name
+                ),
+                Some(&link),
+            ),
+        );
+    }
     if let Ok(Some(device)) = host.auth.find_device_invite(&token) {
         let name = &device.user.name;
         return html(
@@ -240,6 +258,9 @@ pub async fn join_check(State(host): State<Shared>, mut call: Call) -> Answer {
             None => json!({ "kind": "team", "team": found.team }),
         });
     }
+    if let Some(personal) = super::requests::find(&host.db, token)? {
+        return ok(personal.preview());
+    }
     if let Some(device) = host.auth.find_device_invite(token)? {
         return ok(json!({ "kind": "device", "account": device.user }));
     }
@@ -264,6 +285,12 @@ pub async fn join(State(host): State<Shared>, mut call: Call) -> Answer {
         .await?;
     let token = str_of(&b, "token").unwrap_or("");
     let Some(found) = host.invites.find(token)? else {
+        if let Some(personal) = super::requests::find(&host.db, token)? {
+            if call.user.is_some() {
+                return Err(AccessError::status("This invitation is for a new computer without an account here.", 409));
+            }
+            return ok(super::requests::redeem(&host, personal, &b, &call.caller).await?);
+        }
         if host.auth.find_device_invite(token)?.is_none() {
             return Err(AccessError::status(GONE_LINK, 404));
         }
@@ -377,7 +404,7 @@ pub async fn my_teams(State(host): State<Shared>, mut call: Call) -> Answer {
         .into_iter()
         .map(|t| json!({ "id": t.id, "name": t.name, "role": t.role }))
         .collect();
-    ok(json!({ "teams": teams }))
+    ok(crate::brand::with_logos(&host, json!({ "teams": teams }))?)
 }
 
 pub async fn team_members(State(host): State<Shared>, Path(id): Path<String>, mut call: Call) -> Answer {

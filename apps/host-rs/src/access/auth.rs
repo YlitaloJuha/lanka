@@ -34,6 +34,9 @@ pub struct HostAccount {
     pub suspended: bool,
     pub created_at: String,
     pub devices: i64,
+    /// Unverified delivery address from an operator invitation. Never an authentication factor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contact_email: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -162,7 +165,7 @@ impl HostAuth {
     pub fn list_users(&self) -> Result<Vec<HostAccount>> {
         let c = self.db.lock();
         let mut q = c.prepare(
-            r#"SELECT u.id, u.name, u.role, u.suspended, u.created_at, (SELECT COUNT(*) FROM device d WHERE d.user_id = u.id)
+            r#"SELECT u.id, u.name, u.role, u.suspended, u.created_at, (SELECT COUNT(*) FROM device d WHERE d.user_id = u.id), u.contact_email
                FROM "user" u ORDER BY u.name COLLATE NOCASE, u.id"#,
         )?;
         let rows = q.query_map([], |r| {
@@ -173,6 +176,7 @@ impl HostAuth {
                 suspended: r.get::<_, i64>(3)? != 0,
                 created_at: r.get(4)?,
                 devices: r.get(5)?,
+                contact_email: r.get(6)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -510,20 +514,18 @@ impl HostAuth {
         {
             return Err(AccessError::status("This computer is already registered here: sign in instead", 409));
         }
-        self.db.tx(|c: &Connection| -> Result<Signed> {
-            let id = new_id();
-            c.execute(
-                r#"INSERT INTO "user" (id, name, role, suspended, created_at) VALUES (?, ?, 'user', 0, ?)"#,
-                params![id, name, now_iso()],
-            )?;
-            let device_id = Self::add_device_in(c, &id, Some(&key), device)?;
-            let token = Self::start_session(c, &id, &device_id)?;
-            Ok(Signed {
-                token,
-                user: IdName { id, name: name.clone() },
-                device_id,
-            })
-        })
+        self.db.tx(|c| Self::register_in(c, IdName { id: new_id(), name }, None, Some(&key), device))
+    }
+
+    /// Issue the first session within the same transaction that takes a personal invitation.
+    pub(super) fn register_in(c: &Connection, user: IdName, contact_email: Option<&str>, public_key: Option<&str>, device: Option<&str>) -> Result<Signed> {
+        c.execute(
+            r#"INSERT INTO "user" (id, name, role, suspended, created_at, contact_email) VALUES (?, ?, 'user', 0, ?, ?)"#,
+            params![user.id, user.name, now_iso(), contact_email],
+        )?;
+        let device_id = Self::add_device_in(c, &user.id, public_key, device)?;
+        let token = Self::start_session(c, &user.id, &device_id)?;
+        Ok(Signed { token, user, device_id })
     }
 
     // --- Invite passwords: the lockout per link and per address ---

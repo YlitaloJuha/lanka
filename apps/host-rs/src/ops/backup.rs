@@ -1,6 +1,6 @@
 //! Host backups:
 //! a folder `host-<yyyymmdd>-<hhmmss>` per backup in the backups folder, with `host.sqlite` (VACUUM INTO: accounts, projects,
-//! members, invites, every stored doc), `blobs/` hard-linked from the store (blobs never change) and `backup.json`, written last.
+//! members, shared invites, every stored doc), `blobs/` hard-linked from the store (blobs never change) and `backup.json`, written last.
 //! Each backup is checked as it's made; a restore checks every blob's hash first, with the host stopped.
 //!
 //! `make(&host)` is the one way to back up a running host (the admin's `backups.run` and the nightly schedule).
@@ -373,7 +373,9 @@ async fn make_now(host: &Host, now: DateTime<Utc>) -> Result<BackupInfo, String>
             .map_err(|e| format!("The database couldn't be copied: {e}"))?;
         set_private(&file);
         let mark = {
-            let copy = read_only(&file).map_err(|e| e.to_string())?;
+            let copy = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|e| e.to_string())?;
+            // A restore must not reactivate a personal invitation used or revoked after this snapshot.
+            copy.execute("DELETE FROM personal_invite", []).map_err(|e| e.to_string())?;
             let mut missing = Vec::new();
             let (mut count, mut bytes) = (0, 0);
             for (hash, size) in indexed(&copy).map_err(|e| e.to_string())? {
@@ -481,7 +483,18 @@ mod tests {
             .unwrap();
         host.sync.docs().put("canvas:p1:c1", "p1", &[0, 0]).unwrap();
 
+        let args = serde_json::json!({"team":"team","name":"Bea","email":"bea@example.test"});
+        crate::access::requests::admin(&host.db, "https://example.test", "requests.invite", args.as_object().unwrap())
+            .await
+            .unwrap();
         let first = make(&host).await.unwrap();
+        let pending = |db: &Connection| db.query_row("SELECT COUNT(*) FROM personal_invite", [], |row| row.get::<_, i64>(0)).unwrap();
+        assert_eq!(pending(&host.db.lock()), 1, "the running host keeps a pending personal invitation");
+        assert_eq!(
+            pending(&read_only(&first.path.join(DB)).unwrap()),
+            0,
+            "a restore cannot revive a spent personal invitation"
+        );
         assert_eq!(
             (first.docs, first.blobs, first.bytes, first.schema),
             (2, 1, info.size, SCHEMA_VERSION),

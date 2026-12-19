@@ -1,0 +1,13 @@
+<details id="request">
+  <summary>Request access</summary>
+  <form method="post">
+    <p>Your server administrator will review your request and contact you if approved.</p>
+    <label>Your name<input name="name" required autocomplete="name" maxlength="100"></label>
+    <label>Work email<input name="email" required type="email" autocomplete="email" maxlength="254"></label>
+    <label>Message (optional)<textarea name="message" rows="2" maxlength="500" placeholder="Which team or project would you like to join?"></textarea></label>
+    <span role="alert" hidden></span>
+    <button type="submit">Send request</button>
+  </form>
+  <p role="status" hidden>Request received. If approved, your administrator will send you an invitation.</p>
+</details>
+<script src="/request.js" defer></script>

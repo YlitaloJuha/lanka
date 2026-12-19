@@ -26,9 +26,37 @@ function parseInvite(value: string): Invite | undefined {
   if (token) return { host: url.origin, token };
 }
 
+/** Address only. Opening the form never sends a desktop session to the server. */
+function serverPage(text: string) {
+  const value = text.trim();
+  if (!value || /[?#@\\\s]/.test(value)) return;
+  const url = URL.parse(value.includes('://') ? value : 'https://' + value);
+  if (!url || url.pathname !== '/' || url.username || url.password) return;
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return;
+  return url.origin + '/#request';
+}
+
+function ServerAddress({ back }: { back(): void }) {
+  const [value, setValue] = useState('');
+  const href = serverPage(value);
+  return (
+    <LaunchCard level={2} title="Request access" help="Open your team’s server in your browser. An administrator reviews your request there.">
+      <div className="launch-body">
+        <Field label="Server address" error={value.trim() && !href ? 'Enter a domain such as team.example or its HTTPS address.' : undefined}>
+          <input autoFocus inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="team.example" maxLength={300} value={value} onChange={(e) => setValue(e.target.value)} />
+        </Field>
+        {href && <a className="btn primary large" target="_blank" rel="noopener noreferrer" href={href}>Open server</a>}
+        <button type="button" className="btn large" onClick={back}>I have an invitation</button>
+      </div>
+    </LaunchCard>
+  );
+}
+
 function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
+  const [request, setRequest] = useState(false);
+  if (request) return <ServerAddress back={() => setRequest(false)} />;
   const preview = (e: FormEvent) => {
     e.preventDefault();
     const invite = parseInvite(value.trim());
@@ -57,6 +85,7 @@ function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
         <button className="btn primary large" disabled={!value.trim()}>
           Preview invitation
         </button>
+        <button type="button" className="btn large" onClick={() => setRequest(true)}>Request access</button>
       </form>
     </LaunchCard>
   );
@@ -112,7 +141,9 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   }, [host, token, attempt]);
 
   const device = check?.kind === 'device';
-  const teamOnly = check?.kind === 'team';
+  const personal = check?.personal === true;
+  const teamOnly = check?.kind === 'team' || (personal && !check.project);
+  const alreadyRegistered = personal && !!check.account;
   const asName = check?.account?.name ?? (device ? check.name : name.trim());
 
   const join = async (e: FormEvent) => {
@@ -140,7 +171,7 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   const where = check ? hostName(check.host) : hostName(host);
   const title = !check ? (
     `Invitation on ${where}`
-  ) : device ? (
+  ) : device && !personal ? (
     <>
       Add this computer to <b>{check.name}</b> on <b>{where}</b>
     </>
@@ -165,7 +196,11 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
       level={2}
       title={title}
       help={
-        check && check.kind === 'project' ? (
+        alreadyRegistered ? (
+          <>You already have an account on this server. Ask the administrator to grant access to your existing account.</>
+        ) : personal ? (
+          <><b>{check.name}</b>, you’re invited{check.role ? ' as ' + ROLE[check.role] : ''}. This invitation works once.</>
+        ) : check && check.kind === 'project' ? (
           <>You’re invited as {ROLE[check.role!]}.</>
         ) : teamOnly ? (
           <>Team members can add you to projects once you join.</>
@@ -175,7 +210,7 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
       }
     >
       {!check && !error && <Loading label="Checking the invite…" />}
-      {check &&
+      {check && !alreadyRegistered &&
         (check.here ? (
           <div className="launch-body">
             <button type="button" className="btn primary large" autoFocus onClick={() => replacePath(projectPath(check.project!.id, 'features'))}>
@@ -184,7 +219,10 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
           </div>
         ) : (
           <form className="launch-body" onSubmit={join}>
-            <Field label={device ? 'Password that came with the link' : 'Invite password'} hint="Ask the person who sent you the link for its password.">
+            <Field
+              label={personal ? 'Invitation code' : device ? 'Password that came with the link' : 'Invite password'}
+              hint={personal ? 'Enter the one-time password from your administrator.' : 'Ask the person who sent you the link for its password.'}
+            >
               <input
                 autoFocus
                 value={password}
@@ -212,7 +250,7 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
               </p>
             )}
             <button data-intent="join" className="btn primary large" disabled={busy || !password.trim() || !asName}>
-              {busy ? 'Joining…' : device ? 'Add this computer' : `Join as ${asName || '…'}`}
+              {busy ? 'Joining…' : device && !personal ? 'Add this computer' : `Join as ${asName || '…'}`}
             </button>
           </form>
         ))}
@@ -233,7 +271,7 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
           </button>
         </div>
       )}
-      <button type="button" className="link" disabled={busy} onClick={onReset}>
+      <button type="button" className="btn" disabled={busy} onClick={onReset}>
         Use another link
       </button>
     </LaunchCard>
