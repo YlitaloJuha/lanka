@@ -239,7 +239,20 @@ pub fn health(r: &Value) -> String {
         row("Projects", n(r, "projects").to_string()),
         row("Accounts", n(r, "accounts").to_string()),
         row("Files", format!("{} ({})", n(&blobs, "count"), bytes(n(&blobs, "bytes")))),
-        row("Disk", format!("{} free of {}", bytes(n(&disk, "free")), bytes(n(&disk, "total")))),
+        row(
+            "Disk",
+            match s(&disk, "level") {
+                "unknown" => "unavailable".into(),
+                level => {
+                    let warning = match level {
+                        "critical" => " (CRITICAL)",
+                        "low" => " (low)",
+                        _ => "",
+                    };
+                    format!("{} free of {}{warning}", bytes(n(&disk, "free")), bytes(n(&disk, "total")))
+                }
+            },
+        ),
         row("Last backup", last_backup(r.get("lastBackup").unwrap_or(&Value::Null))),
     ])
 }

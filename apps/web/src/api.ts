@@ -3,6 +3,8 @@ import type {
   HostAccountInfo,
   HostAccountsInfo,
   HostDevice,
+  SshAction,
+  SshStatus,
   TeamMember,
   HostInvite,
   HostInviteMade,
@@ -317,6 +319,7 @@ export const api = {
 
   settings: () => request<EngineSettings>('GET', '/api/settings'),
   saveSettings: (patch: SettingsPatch) => request<EngineSettings>('PUT', '/api/settings', patch),
+  ssh: (action?: SshAction) => request<SshStatus>(action ? 'POST' : 'GET', '/api/ssh', action),
   /** Settings → Accounts (the desktop app): `check` asks each host whether its session still holds. */
   accounts: (check = false) => request<HostAccountsInfo>('GET', `/api/accounts${check ? '?check=1' : ''}`),
   /** An account moved from v1: its email and password once, which registers this computer's key. */

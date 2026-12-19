@@ -8,6 +8,7 @@ pub mod hosting;
 pub mod people;
 pub mod read_only;
 pub mod routes;
+mod ssh;
 pub mod sync;
 pub mod tar;
 pub mod upgrade;
@@ -107,7 +108,13 @@ impl Engine {
         {
             sync.start();
             self.start_backups();
-            tokio::spawn(async move { accounts.resume().await });
+            let enabled = ssh::enabled(self);
+            tokio::spawn(async move {
+                if enabled {
+                    accounts.tunnel.restore(Arc::downgrade(&accounts)).await;
+                }
+                accounts.resume().await
+            });
         }
     }
 

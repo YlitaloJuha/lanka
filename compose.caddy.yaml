@@ -1,0 +1,30 @@
+# Optional HTTPS overlay. Public DNS for LANKA_HOST_URL must point to this server.
+services:
+  lanka:
+    ports: !reset []
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      lanka:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    configs:
+      - source: Caddyfile
+        target: /etc/caddy/Caddyfile
+
+configs:
+  Caddyfile:
+    content: |
+      ${LANKA_HOST_URL:?Set your HTTPS origin} {
+        reverse_proxy lanka:3400
+      }
+
+volumes:
+  caddy-data:
+  caddy-config:

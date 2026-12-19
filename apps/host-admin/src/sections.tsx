@@ -3,11 +3,12 @@
 import { useState, type ReactNode } from 'react';
 import { Archive, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserPlus } from 'lucide-react';
 import { TeamLogo } from './Brand.tsx';
+import { BackupSummary, Storage } from './Storage.tsx';
 import { Updates } from './Updates.tsx';
 import { Field } from '../../web/src/ui/Field.tsx';
 import { askConfirm } from '../../web/src/ui/confirm.tsx';
 import { intent } from '../../web/src/motion.ts';
-import { call, context, remote, restore, type Backup, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
+import { call, context, remote, restore, type Backup, type BackupStatus, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
 import { Block, Empty, FormDialog, Loading, PageHead, bytes, duration, href, plural, roleWord, useAdmin, useLoad, when, type Section as SectionName } from './ui.tsx';
 
 const go = (section: SectionName, id?: string) => (location.hash = href(section, id));
@@ -853,14 +854,14 @@ function AddMember({ project, people, onClose, done }: { project: Project; peopl
 export function Backups() {
   const { act, say, status, refresh } = useAdmin();
   const [busy, setBusy] = useState(false);
-  const d = useLoad(() => Promise.all([call<{ backups: Backup[]; last: LastBackup | null }>('backups.list'), context()]));
+  const d = useLoad(() => Promise.all([call<{ backups: Backup[]; last: LastBackup | null; backup?: BackupStatus }>('backups.list'), context()]));
   const run = async () => {
     setBusy(true);
     await act(async () => {
       const made = await call<Backup>('backups.run');
       say(`Backed up to ${made.name} (${made.docs} docs, ${made.blobs} files, ${bytes(made.bytes)}).`);
-      d.reload();
     });
+    d.reload();
     setBusy(false);
   };
   const back = async (b: Backup) => {
@@ -883,8 +884,8 @@ export function Backups() {
       </PageHead>
       <div className="page-body">
         {remote && <p className="lead muted">Backups are verified when created. To restore one, stop the host and use the local admin tools.</p>}
-        {!remote && d.data && <p className="lead muted">The host backs up every night, to {d.data[1].backups}. Each backup is checked as it is made.</p>}
-        {last && !last.ok && <p className="form-error">The last backup failed {when(last.at)}: {last.error}</p>}
+        {!remote && d.data && <p className="lead muted">Backups go to {d.data[1].backups}. Each backup is checked as it is made.</p>}
+        {d.data && <BackupSummary backup={d.data[0].backup} last={last} running={status.running} />}
         {!remote && status.running && <p className="warn-note">Restoring needs the host stopped: stop it (Ctrl-C where it runs, or stop its service), then restore here and start it again.</p>}
         {!d.data ? (
           <Loading error={d.error} />
@@ -921,10 +922,9 @@ export function Health() {
   const stat = (label: string, value: ReactNode) => (
     <div className="stat" key={label}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd>{value ?? '–'}</dd>
     </div>
   );
-  const last = r?.lastBackup;
   return (
     <>
       <PageHead title="Health">
@@ -937,17 +937,18 @@ export function Health() {
         {!r ? (
           <Loading error={h.error} />
         ) : (
-          <dl className="stats">
-            {stat('Host', r.running ? 'Running' : 'Stopped')}
-            {stat('Up for', r.running ? duration(r.uptimeSeconds) : '–')}
-            {stat('Connections', r.connections)}
-            {stat('Docs', `${r.docsLoaded} loaded, ${r.docsStored} stored`)}
-            {stat('Projects', r.projects)}
-            {stat('Accounts', r.accounts)}
-            {stat('Files', `${r.blobs.count} (${bytes(r.blobs.bytes)})`)}
-            {stat('Disk', `${bytes(r.disk.free)} free of ${bytes(r.disk.total)}`)}
-            {stat('Last backup', !last ? 'None yet' : last.ok ? `${when(last.at)}${last.warning ? ` (${last.warning})` : ''}` : <span className="danger-text">Failed {when(last.at)}: {last.error}</span>)}
-          </dl>
+          <>
+            <Storage health={r} />
+            <dl className="stats">
+              {stat('Host', r.running ? 'Running' : 'Stopped')}
+              {stat('Up for', r.running && Number.isFinite(r.uptimeSeconds) ? duration(r.uptimeSeconds) : '–')}
+              {stat('Connections', r.connections)}
+              {stat('Docs', `${r.docsLoaded ?? '–'} loaded, ${r.docsStored ?? '–'} stored`)}
+              {stat('Projects', r.projects)}
+              {stat('Accounts', r.accounts)}
+              {stat('Files', Number.isFinite(r.blobs?.count) && Number.isFinite(r.blobs?.bytes) ? `${r.blobs.count} (${bytes(r.blobs.bytes)})` : '–')}
+            </dl>
+          </>
         )}
         <Updates />
       </div>

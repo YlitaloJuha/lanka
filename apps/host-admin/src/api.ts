@@ -215,6 +215,13 @@ export interface Restored extends Backup {
   aside: string;
 }
 
+export interface BackupStatus {
+  count: number;
+  keep: number;
+  latest: { at: string; stale: boolean | null; missingFiles: number } | null;
+  nextAt: string | null;
+}
+
 export interface Health {
   running: boolean;
   uptimeSeconds: number;
@@ -224,6 +231,7 @@ export interface Health {
   projects: number;
   accounts: number;
   blobs: { count: number; bytes: number };
-  disk: { free: number; total: number };
+  disk?: { free: number; total: number; level?: 'ok' | 'low' | 'critical' | 'unknown' };
+  backup?: BackupStatus;
   lastBackup: LastBackup | null;
 }

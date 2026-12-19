@@ -270,6 +270,9 @@ impl Engine {
 
     /// A clean stop: the journal checkpointed, the running marker gone.
     pub fn close(&self) {
+        if let Some(a) = self.accounts() {
+            a.tunnel.close();
+        }
         if let Some(sync) = self.host_sync() {
             sync.checkpoint(self);
         }

@@ -33,7 +33,13 @@ In **Settings**, choose a public server name and logo. The welcome page accepts 
 
 **Refresh** updates the server status, connections, disk space, last backup and active invitations. The dashboard can run a backup. Restoring one requires stopping the host and using the local tools.
 
+**Overview** and **Health** show the space available on the host’s data volume, including storage shared with other workloads. Lanka warns below 10% free, with the warning threshold bounded to 1–10 GB. Below 1 GB the warning becomes critical. Free space or extend the volume before another backup or large upload. If the disk reading is unavailable, check free space on the server directly. Check a separately mounted backup destination there too.
+
+**Backups** shows the newest snapshot found, how many snapshots are saved, the retention limit and the next scheduled run in your browser’s time zone. The host schedules runs by its local clock. Set `LANKA_HOST_BACKUP_HOUR` to an hour from 0 to 23 to enable nightly backups. Recreate the service after changing Compose settings. The dashboard warns when the newest snapshot is over 36 hours old, files were missing when it was made, or the latest attempt failed. A failed attempt remains visible until another attempt or a host restart. Snapshot details come from saved backup records. Check free space and write permissions before retrying with **Back up now**. Keep an off-server copy, especially before replacing snapshots or upgrading.
+
 In **Health → Host updates**, choose **Check for updates** to compare the host version with the latest public GitHub release. This sends a request from the host to GitHub without workspace data or credentials. If GitHub is unreachable, hosting continues normally. Follow the [Compose upgrade instructions](INSTALL.md) to back up and apply a release manually.
+
+With the image file saved as `compose.yaml`, save a fresh backup off the server and set `LANKA_HOST_IMAGE` in `.env` to the new release image tag or digest. From the same Compose directory run `docker compose pull lanka` and then `docker compose up -d --wait`. Keep the same project name and any extra Compose files on both commands. If you kept the original filename, select it and any overlays with `COMPOSE_FILE` in `.env`. Sign back in and check **Health**.
 
 #### Recovering an account
 

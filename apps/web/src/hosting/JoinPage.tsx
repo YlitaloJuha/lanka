@@ -1,7 +1,7 @@
 // Paste a server invitation at /join or open a desktop link at /join?host=…&token=….
 // Both preview through the engine before joining a team, a project or an existing account.
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LIMITS, type JoinCheck } from '@lanka/core';
 import { api } from '../api.ts';
 import { projectPath, replacePath, useQueryParam } from '../router.ts';
@@ -10,6 +10,7 @@ import { announce } from '../ui/announce.ts';
 import { Loading } from '../ui/Throbber.tsx';
 import { Field } from '../ui/Field.tsx';
 import { LaunchCard } from '../ui/LaunchCard.tsx';
+import { SshAccess } from './SshAccess.tsx';
 import { hostName } from './host-sync.ts';
 
 const ROLE = { editor: 'an editor', viewer: 'a viewer' } as const;
@@ -97,6 +98,7 @@ function PasswordLogin({ back }: { back(): void }) {
 function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
+  const inviteField = useRef<HTMLInputElement>(null);
   const [request, setRequest] = useState(false);
   const [login, setLogin] = useState(false);
   if (login) return <PasswordLogin back={() => setLogin(false)} />;
@@ -112,6 +114,7 @@ function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
       <form className="launch-body" onSubmit={preview}>
         <Field label="Invitation link" error={error}>
           <input
+            ref={inviteField}
             autoFocus
             inputMode="url"
             value={value}
@@ -132,6 +135,7 @@ function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
         <button type="button" className="btn large" onClick={() => setRequest(true)}>Request access</button>
         <button type="button" className="btn large" onClick={() => setLogin(true)}>Sign in with password</button>
       </form>
+      <SshAccess onInvite={() => requestAnimationFrame(() => inviteField.current?.focus())} />
     </LaunchCard>
   );
 }

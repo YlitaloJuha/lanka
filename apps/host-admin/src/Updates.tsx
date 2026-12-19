@@ -41,9 +41,9 @@ export function Updates() {
             <strong>Lanka {result.latest} is available.</strong> This host runs {result.current}.{' '}
             <a href="https://github.com/YlitaloJuha/lanka/releases/latest" rel="noopener noreferrer" target="_blank">View release on GitHub</a>
             <ol>
-              <li>From your Compose directory, run <code>docker compose exec lanka lanka-host backup run</code> and copy the backup off the server.</li>
-              <li>Check out the release or update both the Compose file and its pinned <code>LANKA_BUILD_CONTEXT</code>.</li>
-              <li>Run <code>docker compose up -d --build --wait</code> with your usual Compose files, including any mail configuration.</li>
+              <li>Back up now under Backups and copy the snapshot off the server. Keep your current project name and directory. Include your usual Compose files on every command, including the SMTP file if enabled.</li>
+              <li>For an image deployment, set <code>LANKA_HOST_IMAGE</code> in <code>.env</code> to the release image tag or digest. Run <code>docker compose pull lanka</code> then <code>docker compose up -d --wait</code>.</li>
+              <li>For a source deployment, check out the release or update the Compose file and its pinned <code>LANKA_BUILD_CONTEXT</code>. Run <code>docker compose up -d --build --wait</code>.</li>
             </ol>
           </>
         )}

@@ -216,6 +216,17 @@ The selected workspace filters the sidebar, search, **My tasks**, **Deleted** an
 - **Sign out** ends the session on the host; **Sign in** signs in again with the key. The trash button removes the account from this computer (and takes this computer off it on the host).
 - An address that doesn't answer, or one that isn't a Lanka host, says so. A host whose certificate this computer doesn't trust can't be reached: hosts use certificates your system trusts.
 
+### Optional SSH tunnel
+
+Use this when your administrator runs Lanka on a private server and provides SSH access. A regular HTTPS invitation works without this step.
+
+1. Choose **Join workspace → SSH tunnel** or **Settings → Accounts → SSH tunnel**. Choose **Create SSH key**. Lanka stores the dedicated private key in a protected file on this computer, separate from the key vault and without a passphrase.
+2. Choose **Copy key** and send the public key to the administrator. Ask them to authorize only forwarding to `127.0.0.1:3400` on the server. They supply the SSH host, port (usually 22), username and the server’s full `ssh-ed25519` public key. Verify that key with them before connecting. A fingerprint alone won’t work.
+3. Enter those details. **Connect when Lanka starts** is checked by default. Clear it for manual startup, then choose **Connect tunnel**. Keep port 3400 free on this computer. The one saved tunnel connects `http://127.0.0.1:3400` here to `127.0.0.1:3400` on the server.
+4. Once the status is **Connected**, choose **Paste an invitation** and paste the link for that local address, or choose **Request access** to open the server in your browser. The workspace still requires a Lanka account. If you already have an account password, use **Sign in with password** with `http://127.0.0.1:3400`.
+
+Lanka retries interrupted connections while the tunnel is active. **Stop tunnel** pauses the connection and disables automatic startup. Use **Reconnect** to resume. To correct a hostname or server key before joining, stop the tunnel, choose **Edit details**, verify the server key with your administrator and choose **Connect tunnel** again. **Forget tunnel…** removes this computer’s SSH profile and dedicated key after confirmation. Ask the administrator to remove the old public key from the server. Lanka protects existing workspace connections against switching the local address to another server.
+
 ### Publish, invite, join
 
 - **Publish:** a project's settings → **Host** → **Publish to <host>…**. Its canvases, comments and files go to the host, and from then on it syncs: what you or others change shows on every member's computer within moments, with each other's cursors. You are its owner. You need an account on that host first.

@@ -148,6 +148,9 @@ impl Blobs {
     fn endpoint(&self, e: &Engine, project: &str) -> Option<(String, String)> {
         let url = e.host_of(project)?.get("url")?.as_str()?.to_string();
         let accounts = e.accounts()?;
+        if !accounts.tunnel.available(&url) {
+            return None;
+        }
         let token = accounts.token_of(&accounts.for_host(&url)?)?;
         Some((url, token))
     }

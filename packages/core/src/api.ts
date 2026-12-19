@@ -199,7 +199,24 @@ export interface EngineSettings {
 
 export type SettingsPatch = Partial<Omit<EngineSettings, 'locked'>>;
 
-/** Where the server runs and keeps its data. */
+/** One desktop SSH profile for a loopback-only Lanka server. The private key stays in the engine. */
+export interface SshProfile {
+  host: string;
+  user: string;
+  port: number;
+  hostKey: string;
+  auto: boolean;
+}
+
+export interface SshStatus {
+  status: 'off' | 'connecting' | 'connected' | 'retrying' | 'paused';
+  message?: string;
+  publicKey?: string;
+  config?: SshProfile;
+}
+
+export type SshAction = { action: 'key' | 'stop' | 'forget' | 'reconnect' } | ({ action: 'connect' } & SshProfile);
+
 /** A host this engine has an account on (Settings → Accounts). `reason` says why it's signed out: you signed out, the host
  *  ended the session (expired, this computer revoked, suspended), or the app couldn't keep its key over a restart. */
 export interface HostAccountInfo {

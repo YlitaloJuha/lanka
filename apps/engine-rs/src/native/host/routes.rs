@@ -333,6 +333,7 @@ async fn password_login(State(e): Shared, req: Request) -> Response<Body> {
 
 pub fn router() -> Router<Arc<Engine>> {
     Router::new()
+        .route("/api/ssh", get(super::ssh::endpoint).post(super::ssh::endpoint))
         .route("/api/accounts", get(list))
         .route("/api/accounts/password", post(password_login))
         .route("/api/accounts/{id}", delete(remove))

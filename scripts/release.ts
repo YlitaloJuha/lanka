@@ -33,6 +33,13 @@ function versions(version: string) {
     files.set(file, updated);
   }
 
+  const compose = read('compose.image.yaml');
+  const pin = /(ghcr\.io\/ylitalojuha\/lanka-host:)([^}\s]+)}/;
+  const current = pin.exec(compose)?.[2];
+  if (!current || !SEMVER.test(current)) fail('Missing or invalid image version in compose.image.yaml');
+  check('compose.image.yaml', current);
+  files.set('compose.image.yaml', compose.replace(pin, (_, prefix: string) => prefix + version + '}'));
+
   const metadata = execFileSync('cargo', ['metadata', '--format-version', '1', '--offline', '--no-deps'], { cwd: root, encoding: 'utf8' });
   const { packages: crates } = JSON.parse(metadata) as { packages: { name: string; version: string; manifest_path: string }[] };
   const local = new Set<string>();

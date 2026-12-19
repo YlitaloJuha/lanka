@@ -425,7 +425,10 @@ impl AdminService {
             }
 
             // --- Backups and health ---
-            "backups.list" => json!({ "backups": h.backups.list(), "last": h.backups.last() }),
+            "backups.list" => {
+                let snapshots = h.backups.list();
+                json!({ "backups": snapshots, "last": h.backups.last(), "backup": crate::ops::backup_report(h, &snapshots) })
+            }
             "backups.run" => to_json(crate::ops::backup::make(h).await.map_err(AccessError::new)?),
             "health" => {
                 let mut out = crate::ops::health_report(h)?;

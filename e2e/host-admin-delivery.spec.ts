@@ -7,11 +7,11 @@ const files = path.join(import.meta.dirname, '../apps/host-rs/assets/admin');
 const recipient = { id: 'r1', name: 'Elli', email: 'elli@example.test' };
 const link = { ...recipient, link: url + '/join/example', password: 'test-code', expiresAt: '2027-03-03T11:00:00Z' };
 
-async function dashboard(page: Page, configured: boolean, passwords = false) {
+async function dashboard(page: Page, configured: boolean, passwords = false, health: Record<string, unknown> = {}) {
   const calls: { op: string; args: Record<string, unknown> }[] = [];
   const results: Record<string, unknown> = {
     status: { running: true, url, urlSet: true },
-    health: { running: true, disk: {}, blobs: {} },
+    health: { running: true, disk: {}, blobs: {}, ...health },
     'mail.status': { configured, passwords },
     'teams.list': { teams: [{ id: 't1', name: 'Harbor' }] },
     'teams.projects': { projects: [] },
@@ -122,8 +122,34 @@ test('Checking GitHub Releases is manual and never upgrades the host', async ({ 
   await check.click();
   await expect(page.getByText('Lanka 1.1.0 is available.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View release on GitHub' })).toHaveAttribute('href', 'https://github.com/YlitaloJuha/lanka/releases/latest');
+  await expect(page.getByText('docker compose pull lanka')).toBeVisible();
   await expect(page.getByText('docker compose up -d --build --wait')).toBeVisible();
   await check.click();
   await expect(page.getByText('Could not reach GitHub.')).toBeVisible();
   expect(calls('host.checkUpdate')).toEqual([{}, {}, {}, {}]);
+});
+
+test('Health separates a failed attempt from the last snapshot and warns about disk space', async ({ page }) => {
+  await dashboard(page, false, false, {
+    disk: { free: 500000000, total: 10000000000, level: 'critical' },
+    lastBackup: { ok: false, at: '2027-01-03T03:00:00Z', error: 'Drive full' },
+    backup: { count: 2, keep: 7, nextAt: null, latest: { at: '2027-01-01T03:00:00Z', stale: true, missingFiles: 2 } },
+  });
+  for (const name of ['Overview', 'Health']) {
+    await page.getByRole('navigation').getByRole('link', { name }).click();
+    await expect(page.getByText('95% used')).toBeVisible();
+    await expect(page.getByText('Critically low disk space')).toBeVisible();
+    await expect(page.getByText('Drive full')).toBeVisible();
+    await expect(page.getByText('over 36 hours old')).toBeVisible();
+    await expect(page.getByText('2 files missing')).toBeVisible();
+    await expect(page.getByText('Nightly backups are off')).toBeVisible();
+  }
+});
+
+test('Missing readings do not imply a full disk or disabled backups', async ({ page }) => {
+  await dashboard(page, false);
+  await page.getByRole('navigation').getByRole('link', { name: 'Health' }).click();
+  await expect(page.getByText('Disk space unavailable')).toBeVisible();
+  await expect(page.getByText('Backup status unavailable')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/NaN|undefined|Nightly backups are off|low disk space/);
 });

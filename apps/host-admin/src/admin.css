@@ -559,7 +559,7 @@ table.list td a:hover {
   margin: 0;
 }
 
-.remote :is(.host-counts, .host-storage) {
+.remote .host-counts, .host-storage {
   display: grid;
   gap: var(--space-4);
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -569,7 +569,7 @@ table.list td a:hover {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.remote :is(.host-counts, .host-storage) a {
+.remote .host-counts a {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -591,13 +591,29 @@ table.list td a:hover {
   font-size: var(--text-h1);
 }
 
-.remote .host-storage a {
+.backup-summary {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.host-storage > :is(a, div) {
+  display: flex;
+  gap: var(--space-3);
+  border-radius: var(--radius);
+  color: var(--fg-2);
+  text-decoration: none;
   flex-direction: column;
   padding: var(--space-6);
   border: 1px solid var(--line);
 }
 
-.remote .host-storage h2 {
+.host-storage h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-h2);
   color: var(--fg);
 }
 
@@ -609,7 +625,7 @@ table.list td a:hover {
   color: inherit;
 }
 
-.remote .host-storage h2 svg:last-child {
+.host-storage a h2 svg:last-child {
   margin-left: auto;
   color: var(--muted);
 }
@@ -618,17 +634,21 @@ table.list td a:hover {
   background: var(--hover);
 }
 
-.remote .host-storage meter {
+.host-storage meter {
+  appearance: none;
   width: 100%;
+  height: var(--space-3);
+  background: var(--line);
+  border: 0;
+  border-radius: var(--radius);
+  --fill: var(--accent);
 }
 
-.remote .host-storage meter::-webkit-meter-optimum-value {
-  background: var(--accent);
-}
-
-.remote .host-storage meter::-moz-meter-bar {
-  background: var(--accent);
-}
+.host-storage meter[data-level="critical"] { --fill: var(--danger); }
+.host-storage meter[data-level="low"] { --fill: var(--warning); }
+.host-storage meter::-webkit-meter-bar { background: var(--line); border: 0; }
+.host-storage meter::-webkit-meter-optimum-value { background: var(--fill); }
+.host-storage meter::-moz-meter-bar { background: var(--fill); }
 
 .remote .invite-actions {
   max-width: 100%;
@@ -680,7 +700,7 @@ table.list td a:hover {
     gap: var(--space-6);
   }
 
-  .remote .host-storage {
+  .host-storage {
     grid-template-columns: minmax(0, 1fr);
   }
 

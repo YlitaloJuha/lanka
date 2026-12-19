@@ -431,9 +431,13 @@ impl HostSync {
             let tls = <rustls::ClientConfig as rustls_platform_verifier::ConfigVerifierExt>::with_platform_verifier()
                 .ok()
                 .map(|c| tokio_tungstenite::Connector::Rustls(Arc::new(c)));
-            let connected = tokio::select! {
-                c = tokio_tungstenite::connect_async_tls_with_config(url.as_str(), None, false, tls) => c.ok(),
-                _ = stopped.changed() => return,
+            let connected = if self.accounts.tunnel.available(&conn.host) {
+                tokio::select! {
+                    c = tokio_tungstenite::connect_async_tls_with_config(url.as_str(), None, false, tls) => c.ok(),
+                    _ = stopped.changed() => return,
+                }
+            } else {
+                None
             };
             if let Some((ws, _)) = connected {
                 delay = Duration::from_secs(1);

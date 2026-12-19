@@ -124,7 +124,7 @@ You can also work from a terminal or [an MCP app](docs/CLAUDE-CODE.md#mcp-app-vi
 
 ## Work offline with your team
 
-A team runs one [Lanka host](docs/INSTALL.md#a-team-host) behind HTTPS. Invite people as editors or viewers. Editors can work on different notes together, and the host coordinates who can edit each note.
+A team runs one [Lanka host](docs/INSTALL.md#a-team-host) using Docker Compose. Connect over HTTPS or choose the [built-in SSH tunnel](docs/INSTALL.md#ssh-only-access) for a private server. Invite people as editors or viewers. Editors can work on different notes together, and the host coordinates who can edit each note.
 
 Imagine you change the field test to Saturday while offline. A teammate moves it to Sunday. When you reconnect, **Review conflicts** shows both versions. Keep either one, merge the text yourself or defer the decision. Your team still sees Sunday until you share a change.
 

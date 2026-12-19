@@ -1,11 +1,12 @@
 // The hosted admin page opens on the server's health and the selected team's invitations.
 
 import { useState } from 'react';
-import { Activity, Archive, ArrowUpRight, FolderKanban, HardDrive, RefreshCw, Server, UserPlus, UserRound, Users } from 'lucide-react';
+import { Activity, FolderKanban, RefreshCw, Server, UserPlus, UserRound, Users } from 'lucide-react';
 import { call, type Health, type Invite, type Project, type Team } from './api.ts';
+import { Storage } from './Storage.tsx';
 import { PersonalInvitation, type Inbox } from './Access.tsx';
 import { TeamInvite, TeamInvites } from './sections.tsx';
-import { Block, Empty, Loading, PageHead, bytes, duration, href, useAdmin, useLoad, when } from './ui.tsx';
+import { Block, Empty, Loading, PageHead, duration, href, useAdmin, useLoad } from './ui.tsx';
 
 export function Overview({ inbox }: { inbox: Inbox }) {
   const [selected, select] = useState('');
@@ -26,12 +27,12 @@ export function Overview({ inbox }: { inbox: Inbox }) {
         {!data ? <Loading error={error} /> : (
           <>
             <Summary health={data.health} teams={data.teams.length} />
+            <Storage health={data.health} overview />
             {team ? (
               <Invitations inbox={inbox} key={team.id} team={team} teams={data.teams} select={select} />
             ) : (
               <Empty><a href={href('teams')}>Create a team</a> to invite people.</Empty>
             )}
-            <Storage health={data.health} />
           </>
         )}
       </div>
@@ -54,14 +55,14 @@ function Summary({ health, teams }: { health: Health; teams: number }) {
         <h2>{status.url.replace(/^https?:\/\//, '')}</h2>
         <span className="host-uptime">
           <span className={health.running ? 'dot is-on' : 'dot'} />
-          {health.running ? `Running · ${health.uptimeSeconds < 60 ? 'Just started' : duration(health.uptimeSeconds)}` : 'Stopped'}
+          {health.running ? `Running · ${!Number.isFinite(health.uptimeSeconds) ? 'uptime unavailable' : health.uptimeSeconds < 60 ? 'Just started' : duration(health.uptimeSeconds)}` : 'Stopped'}
         </span>
       </div>
       <div className="host-counts">
         {stats.map(({ label, count, section, icon: Icon }) => (
           <a key={label} href={href(section)}>
             <Icon size={16} /> {label}
-            <strong>{count}</strong>
+            <strong>{count ?? '–'}</strong>
           </a>
         ))}
       </div>
@@ -102,30 +103,5 @@ function Invitations({ team, teams, select, inbox }: { inbox: Inbox; team: Team;
       {data && dialog === 'shared' && <TeamInvite team={team} projects={data.projects} reload={reload} onClose={() => setDialog(undefined)} />}
       {dialog === 'person' && <PersonalInvitation initialTeam={team.id} canEmail={inbox.canEmail} teams={teams} reload={inbox.reload} onClose={() => setDialog(undefined)} />}
     </Block>
-  );
-}
-
-function Storage({ health: { disk, lastBackup } }: { health: Health }) {
-  return (
-    <div className="host-storage">
-      <a href={href('health')}>
-        <h2><HardDrive size={16} /> Server disk <ArrowUpRight size={14} /></h2>
-        {disk.total ? (
-          <>
-            <span>{bytes(disk.free)} free of {bytes(disk.total)}</span>
-            <meter aria-label="Disk used" min={0} max={disk.total} value={disk.total - disk.free} />
-          </>
-        ) : <span>Disk space unavailable</span>}
-      </a>
-      <a href={href('backups')}>
-        <h2><Archive size={16} /> Last backup <ArrowUpRight size={14} /></h2>
-        {!lastBackup ? <span>No backups yet</span> : lastBackup.ok ? (
-          <>
-            <span>{when(lastBackup.at)}</span>
-            {lastBackup.warning && <span className="warn-note">{lastBackup.warning}</span>}
-          </>
-        ) : <span className="danger-text">Failed {when(lastBackup.at)}. {lastBackup.error}</span>}
-      </a>
-    </div>
   );
 }

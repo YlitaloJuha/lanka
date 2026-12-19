@@ -9,6 +9,7 @@ import { type DeviceLinkMade, type HostAccountInfo, type HostDevice } from '@lan
 import { api } from '../api.ts';
 import { navigate } from '../router.ts';
 import { Detail } from '../ui/Detail.tsx';
+import { SshAccess } from './SshAccess.tsx';
 import { TeamCard } from './HostProject.tsx';
 import { announce } from '../ui/announce.ts';
 import { askConfirm } from '../ui/confirm.tsx';
@@ -192,10 +193,11 @@ export function AccountsSection() {
 
   return (
     <div className="acct">
-      <div>
+      <div className="ssh-actions">
         <button type="button" className="btn" onClick={() => navigate('/join')}>
           <Link2 size={14} aria-hidden /> Join workspace
         </button>
+        <SshAccess onInvite={() => navigate('/join')} />
       </div>
       {!keeps && <p className="h-hint">This computer has no safe storage for keys, so its accounts last until Lanka stops.</p>}
       {error && (

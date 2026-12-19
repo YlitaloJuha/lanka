@@ -106,4 +106,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - run: python3 scripts/compose-check.py
       - run: sh scripts/compose-smoke.sh
+      - name: Validate the Caddy configuration without issuing a certificate
+        env:
+          LANKA_HOST_URL: https://lanka.example.com
+        run: docker compose -f compose.yaml -f compose.caddy.yaml run --rm --no-deps --entrypoint caddy caddy validate --config /etc/caddy/Caddyfile

@@ -22,6 +22,7 @@ beforeEach(() => {
   copyFileSync(path.join(import.meta.dirname, 'release.ts'), path.join(dir, 'scripts/release.ts'));
   copyFileSync(path.join(import.meta.dirname, '../rust-toolchain.toml'), path.join(dir, 'rust-toolchain.toml'));
   put('docs/CHANGELOG.md', '## 1.2.3 — not released yet\n\nExample change.\n\n## 1.2.2\nOld notes.\n');
+  put('compose.image.yaml', '    image: ${LANKA_HOST_IMAGE:-ghcr.io/ylitalojuha/lanka-host:1.2.3}\n');
   for (const file of json) put(file, '{"type": "module", "version": "1.2.3"}\n');
   put('Cargo.toml', '[workspace]\nresolver = "3"\nmembers = ' + JSON.stringify(crates) + '\n');
   const entries = crates.map((folder) => {
@@ -41,7 +42,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 it('reports every mismatched manifest and stale local lock entry without writing', () => {
-  const files = [json[3]!, json[4]!, ...crates.map((c) => c + '/Cargo.toml'), 'Cargo.lock'];
+  const files = ['compose.image.yaml', json[3]!, json[4]!, ...crates.map((c) => c + '/Cargo.toml'), 'Cargo.lock'];
   for (const f of files) put(f, read(f).replace('1.2.3', '1.2.2'));
   const check = run('--check', '1.2.3');
   expect(check.status).toBe(1);
@@ -71,6 +72,7 @@ it('updates versions and only local lock entries in a disposable repository', ()
   const release = run('1.2.4');
   expect(release.status, release.stderr).toBe(0);
   for (const f of [...json, ...crates.map((c) => c + '/Cargo.toml')]) expect(read(f)).toContain('1.2.4');
+  expect(read('compose.image.yaml')).toContain('${LANKA_HOST_IMAGE:-ghcr.io/ylitalojuha/lanka-host:1.2.4}');
   expect(read('Cargo.lock').match(/version = "1\.2\.4"/g)).toHaveLength(4);
   expect(read('Cargo.lock')).toContain('name = "other"\nversion = "1.2.3"');
   expect(read('Cargo.lock')).toContain(external);
