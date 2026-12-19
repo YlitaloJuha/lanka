@@ -11,13 +11,20 @@
 </p>
 
 <p align="center">
+  <strong>Download Lanka 1.0.0</strong><br>
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg">Mac (Apple silicon)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe">Windows (x64)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0">Release notes</a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
     <img alt="A frost alert plan with an illustrated field note, colour swatches, checklist progress, forecast table and two diagrams" src="docs/images/canvas-light.png" width="100%">
   </picture>
 </p>
 
-> **Lanka 1.0** is available as source. [Explore the features](https://ylitalojuha.github.io/lanka/), [build the desktop app for Mac or Windows](docs/INSTALL.md#building-the-app) or [set up a team host](docs/INSTALL.md#a-team-host).
+[Explore the features](https://ylitalojuha.github.io/lanka/) · [Build from source](docs/INSTALL.md#building-the-app) · [Set up a team host](docs/INSTALL.md#a-team-host)
 
 ## Why Lanka
 
@@ -70,7 +77,7 @@ In the frost alert example, **Push alert** is a step in a flowchart. Set it to *
 
 ### Moving from Jira to Lanka
 
-Lanka is free under the MIT licence. [Build the desktop app](docs/INSTALL.md#building-the-app) to work offline on your own computer. To share projects, your team [runs one small server](docs/INSTALL.md#a-team-host).
+Lanka is free under the MIT licence. The desktop app works offline on your own computer. To share projects, your team [runs one small server](docs/INSTALL.md#a-team-host).
 
 Export a few Jira issues as CSV with all fields, then choose **Overview → Import issues** in Lanka. Preview the changes before you import.
 
@@ -139,7 +146,10 @@ If you return with view-only access, you can copy your edits or keep them on you
 
 ## Get Lanka
 
-[Build the desktop app](docs/INSTALL.md#building-the-app) for local work or [set up a host](docs/INSTALL.md#a-team-host) to share projects with a team. If you have an older library, [back it up before opening it with 1.0.0](docs/INSTALL.md#the-desktop-app).
+- **[Download for Mac](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg)** · Apple silicon · Signed and notarized disk image (.dmg)
+- **[Download for Windows](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe)** · x64 · Unsigned installer (.exe). Windows SmartScreen may show a warning.
+
+[Verify the checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS) or [read the installation guide](docs/INSTALL.md). If you have an older library, [back it up before opening it with 1.0.0](docs/INSTALL.md#the-desktop-app).
 
 | Read | For |
 |---|---|

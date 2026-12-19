@@ -354,6 +354,18 @@ code {
   text-wrap: balance;
 }
 
+.download-info {
+  max-width: 42em;
+  color: var(--frame-muted);
+  font-size: var(--t-small);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.hero .download-info {
+  margin-top: 16px;
+}
+
 .hero .actions {
   justify-content: center;
   margin-top: 36px;
@@ -757,6 +769,7 @@ main > .pair {
   }
 
   .btn.large {
+    padding-inline: 12px;
     flex: 1 1 auto;
   }
 
