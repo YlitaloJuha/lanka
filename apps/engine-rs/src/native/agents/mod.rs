@@ -220,6 +220,17 @@ mod tests {
     }
 
     #[test]
+    fn startup_and_both_guides_explain_chat_modes_and_request_ids() {
+        let startup = super::mcp::spec()["initialize"]["instructions"].as_str().expect("instructions");
+        let api = super::routes::guide("http://x");
+        for (name, text) in [("startup", startup), ("MCP", super::mcp::mcp_guide()), ("API", api.as_str())] {
+            for field in ["editMode", "read-only", "suggest", "direct", "messageId"] {
+                assert!(text.contains(field), "{name} is missing {field}");
+            }
+        }
+    }
+
+    #[test]
     fn the_guides_tell_agents_not_to_guess_who_owns_a_task() {
         for g in [super::mcp::mcp_guide().to_string(), super::routes::guide("http://x")] {
             assert!(g.contains("give them to your person"));
