@@ -13,7 +13,7 @@ export const ASK_BACK_RULES =
 /** What else nobody sees in a session nobody watches: its own text, approvals, commands that wait for typing. */
 export const UNWATCHED_RULES = [
   'Text you write outside reply_to_request reaches nobody: every answer, question and "done" goes through it, or your person sees nothing.',
-  'A step that needs approval is asked in Lanka: your person gets Allow and Deny in their chat. If they deny it or don\'t answer in time, say so in your reply and stop; don\'t try another way around it.',
+  'A step that needs approval is asked in Lanka: your person gets Approve once and Decline in their chat. Approval permits only that step and never publishes a suggestion or changes editMode. If they deny it or don\'t answer in time, say so in your reply and stop; don\'t try another way around it.',
   'Never run a command that waits for typing: an editor (git commit without -m, git rebase -i), sudo, a password, a passphrase or a yes/no prompt. Use flags that never ask (-m, --no-edit, -y). If a step needs a password or typing, ask your person in Lanka to do it.',
 ]
   .map((r) => `- ${r}`)
