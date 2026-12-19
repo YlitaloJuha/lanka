@@ -16,11 +16,11 @@ Lanka lives in the menu bar: **Open Lanka**, **Start at login** and **Quit Lanka
 
 **Uninstall:** on a Mac, quit Lanka and drag it to the Bin; its data folder stays. On Windows, uninstall it from **Settings → Apps**: it asks whether to delete Lanka's data too (your canvases, their backups and the app's settings). **No** keeps it for a later install. Claude Code keeps the Lanka plugin and its settings until you remove the plugin there.
 
-**Work with your team:** an invite link and its password from a project's owner bring you onto your team's host. The link opens the host's page: **Open in Lanka** brings up one card in the app, where you type the invite password and **Join as** your name. That makes your account there; your computer then signs in with a key of its own, with no password to remember (**Settings → Accounts**; **Add a device** there brings your other computers). To share a project of yours, open its settings and choose **Publish to <host>…**; then **Invite** (in the canvas header or the project's settings) makes an invite link and password to send. Hosted projects show beside your own and sync through the host, also after time offline; a Mac may ask once for Local Network access: allow it.
+**Work with your team:** an invite link and its password from a project's owner bring you onto your team's host. The link opens the host's page: **Open in Lanka** brings up one card in the app, where you type the invite password and **Join as** your name. That makes your account there; your computer then signs in with a key of its own, with no password to remember (**Settings → Accounts**; **Add a device** there brings your other computers). To share a project of yours, open its settings and choose **Publish to <host>…**; then **Invite** (in the canvas header or the project's settings) makes an invite link and password to send. Hosted projects appear in their team workspace and sync through the host, also after time offline; a Mac may ask once for Local Network access: allow it.
 
 Choose **Connect AI** at the bottom of the sidebar, then **Set up** for Codex CLI or Claude Code. Lanka installs the CLI if needed and guides you through browser sign-in. Keep Lanka running while you use its tools. Open **AI chat** and send a message. Both providers can answer in the background. A terminal session is optional. Both start in **Suggest edits** so you can [review changes privately](MANUAL.md#review-suggestions-in-chat). See the [setup guide](GUIDE.md#connect-ai-claude-code-and-codex-cli).
 
-**Updates.** A build with the updater configured checks for published updates at startup and once a day. When an update is ready, select your initials in the sidebar and choose **Restart to update**. If you see **Download Lanka …**, install the new build manually. For a build from source, pull the changes and rebuild.
+**Updates.** Use **Profile → Check for updates** in the desktop app to compare your version with the latest public GitHub release. This check only reads release information. A build with the updater configured checks for published updates at startup and once a day. When an update is ready, select your initials in the sidebar and choose **Restart to update**. If you see **Download Lanka …**, install the new build manually. For a build from source, pull the changes and rebuild.
 
 ### Building the app
 
@@ -37,7 +37,7 @@ For development on a Mac, use `LANKA_DEV_BUILD=1 node scripts/desktop-rs.ts buil
 
 ## A team host
 
-The host keeps a team's shared projects: accounts (no passwords: each computer signs in with its own key), projects with their members and invite links, each doc's merged state and the files. It shows no canvases itself: everyone uses the desktop app. Run it on a machine everyone can reach, behind an HTTPS proxy.
+The host keeps a team's shared projects: accounts (each computer signs in with its own key), projects with their members and invite links, each doc's merged state and the files. It shows no canvases itself: everyone uses the desktop app. Run it on a machine everyone can reach, behind an HTTPS proxy.
 
 ### Docker Compose on Linux
 
@@ -66,11 +66,26 @@ You need Docker with the Compose plugin, a hostname your team can reach, and an 
 
 Only the loopback port is published. Change `LANKA_HOST_HTTP_PORT` and the proxy target together if port 3400 is taken. For a containerized proxy, join the proxy and Lanka to a private Docker network, remove the Compose `ports` section and proxy to `lanka:3400`. Keep port 3401 private. Exclude invite URLs from proxy access logs. The host trusts forwarded client addresses only from loopback. When Docker presents the bridge gateway as the client, visitors share the access request limit and failed invite passwords can temporarily lock out others using that gateway. To disable web administration, set `LANKA_HOST_WEB_ADMIN=0` and run `docker compose up -d --wait`. The CLI still works.
 
-**Before upgrading an existing host**, save a checked backup off the server. First startup upgrades the database to schema 6 for workspace branding, access requests and personal invitations. An older host needs the pre-upgrade backup to roll back. The new host works without a mail server. Operators deliver personal invitations manually.
+**Before upgrading an existing host**, save a checked backup off the server. First startup upgrades the database to schema 7 for workspace branding, personal invitations and optional password enrollment. An older host needs the pre-upgrade backup to roll back. The new host works without a mail server. Manual invitation delivery works by default.
 
 **Updates.** Run `docker compose exec lanka lanka-host backup run` before updating. Check out the new version or update the Compose file and its pinned build context together. Run `docker compose up -d --build --wait`. Use `docker compose logs --tail=50 lanka` if startup fails. For a restore, stop the service with `docker compose stop lanka`, run `docker compose run --rm lanka backup restore <backup-name>`, then `docker compose up -d --wait`.
 
 **Test on a Docker machine.** Run `sh scripts/compose-smoke.sh` from the checkout. It creates a separate project on an ephemeral loopback port, checks an administrator link, creates a team and invite, makes a backup, recreates the container and checks the volume contents. It removes its own test volume on exit.
+
+### Optional invitation email
+
+The default configuration needs no mail service. For authenticated SMTP, use the [SMTP overlay](../compose.smtp.yaml) with the main Compose file. Store the relay password in a protected file outside the checkout. The container runs as UID and GID 10001, which must be able to read the mounted file. Put only its absolute path in `LANKA_SMTP_SECRET_PATH`. Set `LANKA_HOST_SMTP_HOST`, `LANKA_HOST_SMTP_FROM` and `LANKA_HOST_SMTP_USER` in the operator's private environment. Use a valid HTTPS server address and an implicit TLS relay. The port defaults to 465. STARTTLS is unsupported.
+
+```sh
+docker compose -f compose.yaml -f compose.smtp.yaml config --quiet
+docker compose -f compose.yaml -f compose.smtp.yaml up -d --build --wait
+```
+
+Include the same two files on subsequent Compose commands. With a native host, set `LANKA_HOST_SMTP_PASSWORD_FILE` to the absolute password file path instead. Omit both the user and password file for a trusted relay with no authentication. Keep the password out of the app, the image, command arguments, configuration files and version control. The dashboard can send a personal invitation link on request. The operator provides the code through a separate channel.
+
+### Experimental password sign-in
+
+`LANKA_HOST_PASSWORDS=1` enables password creation for new personal invitations and lets operators issue reset links to active accounts with a contact address. Use current clients for enrollment. Use this only in a test deployment pending review of the pinned prerelease OPAQUE library. Protect the host database and backups. They contain private server setup material. Existing device keys and shared invitations still work. Turning the option off disables password enrollment, login and reset. It preserves saved registration records.
 
 ### Build the host from source
 

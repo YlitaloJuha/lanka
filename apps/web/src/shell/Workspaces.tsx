@@ -1,9 +1,11 @@
 // One workspace per host and team. The local library remains the source of every deep link.
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, ChevronsLeft, Laptop, Layers, Plus } from 'lucide-react';
-import type { AppNotification, CanvasEntry, HostAccountInfo, ProjectInfo } from '@lanka/core';
+import { ChevronRight, ChevronsLeft, Laptop, Layers, Plus, Users } from 'lucide-react';
+import type { AppNotification, CanvasEntry, HostAccountInfo, ProjectInfo, TeamMember } from '@lanka/core';
 import { api } from '../api.ts';
 import { onHint } from '../data/me.ts';
+import { Modal } from '../ui/Modal.tsx';
+import { Loading } from '../ui/Throbber.tsx';
 import { initials } from '../presence.ts';
 import { canvasPath, navigate, projectPath } from '../router.ts';
 import { ShellPortal } from './context.tsx';
@@ -14,6 +16,7 @@ interface Space {
   name: string;
   host?: string;
   logo?: string;
+  directory?: { accountId: string; userId: string; teamId: string };
   projects: ProjectInfo[];
   canvases: CanvasEntry[];
   unread: number;
@@ -23,15 +26,18 @@ const LOCAL = 'local';
 const keyFor = (host: string, team: string) => JSON.stringify([host, team]);
 const address = (host: string) => host.replace(/^https?:\/\//, '');
 
+const nameOf = (s: Space) => s.host ? s.name + ' on ' + address(s.host) : s.name;
+
 function groupSpaces(accounts: HostAccountInfo[], projects: ProjectInfo[], canvases: CanvasEntry[], notifications: AppNotification[]) {
   const local: Space = { key: LOCAL, name: 'Local', projects: [], canvases: [], unread: 0 };
   const spaces = new Map([[LOCAL, local]]);
   const byProject = new Map<string, Space>();
   const byCanvas = new Map<string, Space>();
-  for (const { host, teams } of accounts) {
+  for (const { host, teams, id: accountId, userId } of accounts) {
     for (const team of teams ?? []) {
       const key = keyFor(host, team.id);
-      spaces.set(key, { key, host, name: team.name, logo: team.logo, projects: [], canvases: [], unread: 0 });
+      const directory = { accountId, userId, teamId: team.id };
+      spaces.set(key, { key, host, name: team.name, logo: team.logo, directory, projects: [], canvases: [], unread: 0 });
     }
   }
   for (const project of projects) {
@@ -114,7 +120,12 @@ export function useWorkspaces(user: string, managing: string, projects: ProjectI
   const includes = ({ canvasId, projectId }: { canvasId?: string; projectId?: string }) =>
     (byCanvas.get(canvasId ?? '') ?? byProject.get(projectId ?? '')) === active;
   const restoring = !accounts && !routed && selected !== LOCAL;
-  return { spaces: [...spaces.values()], active, open, hidden, toggle, includes, restoring };
+  const destinations = [...spaces.values()].map((s) => ({ key: s.key, label: nameOf(s), projects: s.projects }));
+  const labelForCanvas = (id: string) => {
+    const space = byCanvas.get(id);
+    return space && spaces.size > 1 ? nameOf(space) : undefined;
+  };
+  return { spaces: [...spaces.values()], active, open, hidden, toggle, includes, restoring, destinations, labelForCanvas };
 }
 
 function WorkspaceIcon({ space }: { space: Space }) {
@@ -130,7 +141,7 @@ export function WorkspaceRail({ spaces, active, open, toggle }: ReturnType<typeo
     <nav className="workspaces" aria-label="Workspaces">
       <div className="ws-list">
         {spaces.map((s) => {
-          const label = s.host ? s.name + ' on ' + address(s.host) : s.name;
+          const label = nameOf(s);
           return (
             <button
               type="button"
@@ -182,5 +193,60 @@ export function WorkspaceHome({ space }: { space: Space }) {
         <p>Ask a teammate to add you to a project, or publish a project from Local.</p>
       )}
     </div>
+  );
+}
+
+export function WorkspacePeople({ space }: { space: Space }) {
+  const [open, setOpen] = useState(false);
+  if (!space.directory) return null;
+  return (
+    <>
+      <button type="button" className="nav-row" aria-label="Workspace members" title="Workspace members" onClick={() => setOpen(true)}>
+        <Users size={15} className="nav-icon" /> <span className="nav-label">Members</span>
+      </button>
+      {open && <MemberDirectory {...space.directory} workspace={nameOf(space)} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function MemberDirectory({ accountId, teamId, userId, workspace, onClose }: NonNullable<Space['directory']> & { workspace: string; onClose(): void }) {
+  const [members, setMembers] = useState<TeamMember[]>();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    let live = true;
+    setError(undefined);
+    void api.teamMembers(accountId, teamId).then(
+      (r) => { if (live) setMembers(r.members); },
+      (e: Error) => { if (live) setError(e.message); },
+    );
+    return () => { live = false; };
+  }, [accountId, teamId, attempt]);
+  const shown = members?.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <Modal title="Workspace members" width={460} onClose={onClose}>
+      <div className="stack">
+        <strong>{workspace}</strong>
+        <input type="search" data-autofocus aria-label="Find a member" placeholder="Find a member" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {error ? (
+          <div>
+            <p className="form-error" role="alert">{error}</p>
+            <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
+        ) : !shown ? <Loading /> : !shown.length ? <p className="muted">No matching members.</p> : (
+          <ul className="ws-people" aria-label="Members">
+            {shown.map((m) => (
+              <li key={m.id}>
+                <span aria-hidden>{initials(m.name)}</span>
+                <span>{m.name}{m.id === userId && ' (you)'}</span>
+                <span className="muted">{m.role === 'admin' ? 'Admin' : 'Member'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <span className="muted small">Project access is managed separately.</span>
+      </div>
+    </Modal>
   );
 }

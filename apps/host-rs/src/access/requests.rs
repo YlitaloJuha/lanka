@@ -180,7 +180,8 @@ fn grant(c: &Connection, op: &str, args: &Args, id: &str) -> Result<Grant> {
     })
 }
 
-pub(crate) async fn admin(db: &Db, base: &str, op: &str, args: &Args) -> Result<Value> {
+pub(crate) async fn admin(host: &Host, base: &str, op: &str, args: &Args) -> Result<Value> {
+    let db = &host.db;
     let id = str_of(args, "id").unwrap_or_default();
     match op {
         "requests.list" => return list(db),
@@ -201,7 +202,7 @@ pub(crate) async fn admin(db: &Db, base: &str, op: &str, args: &Args) -> Result<
     let token = new_token();
     let password = new_code();
     let hash = hash_code(password.clone()).await;
-    db.tx(|c| {
+    let (id, g, expires_at) = db.tx(|c| {
         let now = now_ms();
         c.execute("DELETE FROM personal_invite WHERE expires_at<=?", [iso(now)])?;
         let g = grant(c, op, args, id)?;
@@ -236,8 +237,12 @@ pub(crate) async fn admin(db: &Db, base: &str, op: &str, args: &Args) -> Result<
             return Err(AccessError::status("This person has a pending invitation. Resend it or revoke it first.", 409));
         }
         c.execute("DELETE FROM access_request WHERE email=?", [&g.email])?;
-        Ok(json!({"id":id,"name":g.name,"email":g.email,"link":format!("{base}/join/{token}"),"password":password,"expiresAt":expires_at}))
-    })
+        Ok((id, g, expires_at))
+    })?;
+    let link = format!("{base}/join/{token}");
+    let email_link = args.get("emailLink") == Some(&Value::Bool(true));
+    let delivery = crate::mail::deliver(host.mail.get(), email_link, &g.email, &link).await;
+    Ok(json!({"id":id,"name":g.name,"email":g.email,"link":link,"password":password,"expiresAt":expires_at,"delivery":delivery}))
 }
 
 pub(super) struct Personal {
@@ -245,7 +250,7 @@ pub(super) struct Personal {
     pub team: TeamRef,
     pub project: Option<TeamRef>,
     pub role: Option<String>,
-    hash: String,
+    pub(super) hash: String,
 }
 
 impl Personal {
@@ -303,6 +308,9 @@ pub(super) async fn redeem(h: &Host, p: Personal, body: &Args, caller: &str) -> 
             .optional()?
             .ok_or_else(|| AccessError::status(GONE_LINK, 404))?;
         let signed = HostAuth::register_in(c, p.account, Some(&email), str_of(body, "publicKey"), str_of(body, "deviceName"))?;
+        if h.auth.passwords.enabled() {
+            super::password::store(c, &signed.user.id, body)?;
+        }
         c.execute(
             "INSERT INTO team_member(team_id,user_id,role,added_at) VALUES (?,?,'member',?)",
             params![p.team.id, signed.user.id, now],
@@ -369,8 +377,13 @@ mod tests {
     async fn personal_invitation_lifecycle() {
         let (_dir, host) = setup().await;
         let service = AdminService::new(host.clone(), true);
+        assert_eq!(
+            service.call("mail.status", Args::new()).await.unwrap(),
+            json!({"configured":false,"passwords":false})
+        );
         let direct = args(json!({"name":"Elli","email":"elli@example.org","team":"tea"}));
         let issued = service.call("requests.invite", direct.clone()).await.unwrap();
+        assert_eq!(issued["delivery"], "manual");
         assert!(issued["link"].as_str().unwrap().starts_with("https://lanka.example/join/"));
         assert_eq!(service.call("requests.invite", direct).await.unwrap_err().status, 409);
         let list = service.call("requests.list", Default::default()).await.unwrap();
@@ -378,7 +391,11 @@ mod tests {
         assert_eq!(list["invitations"][0]["team"], "Team");
         assert!(list["invitations"][0].get("password").is_none());
         let pending = find(&host.db, token(&issued)).unwrap().unwrap();
-        let fresh = service.call("requests.resend", args(json!({"id":issued["id"]}))).await.unwrap();
+        let fresh = service
+            .call("requests.resend", args(json!({"id":issued["id"], "emailLink":true})))
+            .await
+            .unwrap();
+        assert_eq!(fresh["delivery"], "failed");
         assert_ne!(issued["link"], fresh["link"]);
         assert!(find(&host.db, token(&issued)).unwrap().is_none());
         assert_eq!(redeem(&host, pending, &credentials(&issued), "test").await.unwrap_err().status, 404);
@@ -387,6 +404,57 @@ mod tests {
         assert!(find(&host.db, token(&fresh)).unwrap().is_none());
         assert_eq!(redeem(&host, replacement, &credentials(&fresh), "test").await.unwrap_err().status, 404);
         assert!(host.auth.list_users().unwrap().is_empty());
+        host.close().await;
+    }
+
+    #[tokio::test]
+    async fn email_only_the_link_to_the_approved_recipient_when_requested() {
+        let (_dir, host) = setup().await;
+        let stub = lettre::transport::stub::AsyncStubTransport::new_ok();
+        assert!(host.mail.set(crate::mail::Mailer::stub(stub.clone())).is_ok());
+        let service = AdminService::new(host.clone(), true);
+        assert_eq!(service.call("mail.status", Args::new()).await.unwrap()["configured"], true);
+        queue(
+            &host,
+            "one",
+            json!({"name":"Elli","email":"elli@example.org","message":"please grant me access"}),
+        )
+        .unwrap();
+        let id = list(&host.db).unwrap()["requests"][0]["id"].clone();
+        let approve = args(json!({"id":id,"team":"tea","email":"other@example.org","emailLink":true}));
+        let issued = service.call("requests.approve", approve.clone()).await.unwrap();
+        assert_eq!(service.call("requests.approve", approve).await.unwrap_err().status, 404);
+        let resend = args(json!({"id":issued["id"],"email":"other@example.org","emailLink":true}));
+        let fresh = service.call("requests.resend", resend).await.unwrap();
+        assert_ne!(issued["link"], fresh["link"]);
+        let manual = args(json!({"id":fresh["id"],"emailLink":"true"}));
+        assert_eq!(service.call("requests.resend", manual).await.unwrap()["delivery"], "manual");
+        let messages = stub.messages().await;
+        assert_eq!(messages.len(), 2);
+        for ((envelope, message), invite) in messages.iter().zip([issued, fresh]) {
+            assert_eq!(invite["delivery"], "sent");
+            assert_eq!(envelope.to().len(), 1);
+            assert_eq!(envelope.to()[0].to_string(), "elli@example.org");
+            assert!(message.contains(invite["link"].as_str().unwrap()));
+            assert!(!message.contains(invite["password"].as_str().unwrap()));
+            assert!(!message.contains("other@example.org"));
+            assert!(!message.contains("please grant me access"));
+        }
+        host.close().await;
+    }
+
+    #[tokio::test]
+    async fn mail_failure_keeps_the_same_invitation_available_for_manual_delivery() {
+        let (_dir, host) = setup().await;
+        let stub = lettre::transport::stub::AsyncStubTransport::new_error();
+        assert!(host.mail.set(crate::mail::Mailer::stub(stub.clone())).is_ok());
+        let service = AdminService::new(host.clone(), true);
+        let direct = args(json!({"name":"Elli","email":"elli@example.org","team":"tea","emailLink":true}));
+        let issued = service.call("requests.invite", direct).await.unwrap();
+        assert_eq!(issued["delivery"], "failed");
+        assert_eq!(stub.messages().await.len(), 1);
+        assert!(issued["password"].is_string());
+        assert!(find(&host.db, token(&issued)).unwrap().is_some());
         host.close().await;
     }
 
@@ -403,8 +471,8 @@ mod tests {
         let inbox = list(&h.db).unwrap();
         assert_eq!(inbox["requests"].as_array().unwrap().len(), 1);
         let mut grant = args(json!({"id":inbox["requests"][0]["id"],"team":"other","project":"p1","role":"viewer","email":"other@example.org"}));
-        let db = &h.db;
-        let approve = |g: Args| async move { admin(db, "https://host.example", "requests.approve", &g).await };
+        let host = &h;
+        let approve = |g: Args| async move { admin(host, "https://host.example", "requests.approve", &g).await };
         assert_eq!(approve(grant.clone()).await.unwrap_err().status, 400);
         grant.insert("team".into(), json!("tea"));
         grant.insert("role".into(), json!("owner"));
@@ -446,7 +514,7 @@ mod tests {
         assert_eq!(h.access.role_of("p1", &user.id).unwrap().as_deref(), Some("viewer"));
         assert_eq!(h.auth.account(&user.id).unwrap().unwrap().contact_email.as_deref(), Some("elli@example.org"));
         let direct = args(json!({"name":"Someone","email":"ELLI@example.org","team":"other"}));
-        assert_eq!(admin(&h.db, "", "requests.invite", &direct).await.unwrap_err().status, 409);
+        assert_eq!(admin(&h, "", "requests.invite", &direct).await.unwrap_err().status, 409);
         queue(&h, "one", submit).unwrap();
         assert_eq!(list(&h.db).unwrap(), json!({"requests":[],"invitations":[]}));
         h.close().await;
@@ -459,7 +527,7 @@ mod tests {
         h.access.set_team_role("tea", "ann", "admin").unwrap();
         h.access.create_project(Some("p1"), "Wood", "ann", "tea").unwrap();
         let direct = args(json!({"name":"Elli","email":"elli@example.org","team":"tea"}));
-        let old = admin(&h.db, "", "requests.invite", &direct).await.unwrap();
+        let old = admin(&h, "", "requests.invite", &direct).await.unwrap();
         let stale = find(&h.db, token(&old)).unwrap().unwrap();
         h.db.lock()
             .execute("UPDATE personal_invite SET expires_at = '2000-01-01T00:00:00.000Z'", [])
@@ -467,7 +535,7 @@ mod tests {
         assert_eq!(list(&h.db).unwrap()["invitations"], json!([]));
         assert!(find(&h.db, token(&old)).unwrap().is_none());
         assert_eq!(redeem(&h, stale, &credentials(&old), "one").await.unwrap_err().status, 404);
-        let fresh = admin(&h.db, "", "requests.invite", &direct).await.unwrap();
+        let fresh = admin(&h, "", "requests.invite", &direct).await.unwrap();
         let pending = find(&h.db, token(&fresh)).unwrap().unwrap();
         let joined = redeem(&h, pending, &credentials(&fresh), "one").await.unwrap();
         let id = joined["user"]["id"].as_str().unwrap();
@@ -497,7 +565,7 @@ mod tests {
         assert_eq!(queue(&h, "a", body.clone()).unwrap_err().status, 429);
         queue(&h, "b", body).unwrap();
         let id = list(&h.db).unwrap()["requests"][0]["id"].clone();
-        admin(&h.db, "", "requests.decline", &args(json!({"id":id}))).await.unwrap();
+        admin(&h, "", "requests.decline", &args(json!({"id":id}))).await.unwrap();
         assert_eq!(list(&h.db).unwrap(), json!({"requests":[],"invitations":[]}));
         h.close().await;
     }

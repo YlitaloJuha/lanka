@@ -74,7 +74,7 @@ test('The admin page makes the first admin, a team and someone in it; its link s
 
 type Dashboard = { url: string; download: string; env: NodeJS.ProcessEnv };
 
-async function withDashboard(run: (info: Dashboard) => Promise<void>) {
+async function withDashboard(run: (info: Dashboard) => Promise<void>, passwords = false) {
   const data = mkdtempSync(path.join(tmpdir(), 'lanka-dashboard-'));
   const port = String(PORT + 3003);
   const url = 'http://127.0.0.1:' + port;
@@ -86,6 +86,7 @@ async function withDashboard(run: (info: Dashboard) => Promise<void>) {
     LANKA_HOST_BIND: '127.0.0.1',
     LANKA_HOST_URL: url,
     LANKA_HOST_WEB_ADMIN: '1',
+    LANKA_HOST_PASSWORDS: passwords ? '1' : '0',
     LANKA_HOST_DOWNLOAD_URL: download,
     LANKA_HOST_BACKUPS: path.join(data, 'backups'),
   };
@@ -244,4 +245,68 @@ test('A colleague starts from a server address and activates a personal invitati
       await Promise.all([owner.stop(), guest.stop()]);
     }
   });
+});
+
+test('personal sign-up, another computer and operator password reset', async ({ browser, page }) => {
+  await withDashboard(async ({ url, env }) => {
+    const cli = (...args: string[]) => JSON.parse(execFileSync(HOST_BIN, [...args, '--json'], { env, encoding: 'utf8' }));
+    cli('first-admin', 'Ann', '--team', 'Harbor');
+    await page.goto(cli('admin-link').link);
+    await page.getByRole('button', { name: 'Invite person' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name', { exact: true }).fill('Elli');
+    const email = 'elli@example.test';
+    await dialog.getByLabel('Email', { exact: true }).fill(email);
+    await dialog.getByRole('button', { name: 'Create invitation' }).click();
+    const readLink = async () => {
+      const link = await dialog.locator('code').first().innerText();
+      const code = await dialog.locator('code').nth(1).innerText();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      return { link, code };
+    };
+    const invite = await readLink();
+    const one = await freshEngine();
+    const two = await freshEngine();
+    const first = await browser.newPage({ baseURL: one.url });
+    const second = await browser.newPage({ baseURL: two.url });
+    try {
+      await firstStart(first, 'Elli');
+      await firstStart(second, 'Elli');
+      const old = 'the first local test phrase';
+      const next = 'a new local test phrase';
+      const enroll = async ({ link, code }: typeof invite, pass: string, reset: boolean) => {
+        await first.goto('/join');
+        await first.getByLabel('Invitation link', { exact: true }).fill(link);
+        await first.getByRole('button', { name: 'Preview invitation' }).click();
+        await first.getByLabel('Invitation code').fill(code);
+        await first.getByLabel('New password', { exact: true }).fill(pass);
+        await first.getByLabel('Confirm password', { exact: true }).fill(pass);
+        await first.getByRole('button', { name: reset ? 'Reset password' : 'Join as Elli' }).click();
+        await expect(first).toHaveURL(/settings\/accounts/);
+        expect((await page.request.get(link)).status()).toBe(404);
+      };
+      await enroll(invite, old, false);
+      await second.goto('/join');
+      await second.getByRole('button', { name: 'Sign in with password' }).click();
+      await second.getByLabel('Server address').fill(url);
+      await second.getByLabel('Email', { exact: true }).fill(email);
+      await second.getByLabel('Password', { exact: true }).fill(old);
+      await second.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(second).toHaveURL(/settings\/accounts/);
+      const accounts = () => second.request.get('/api/accounts?check=1').then((r) => r.json());
+      expect((await accounts()).accounts[0].teams[0].name).toBe('Harbor');
+      await page.getByRole('link', { name: 'People', exact: true }).click();
+      await page.getByText('Elli', { exact: true }).first().click();
+      await page.getByRole('button', { name: 'Reset password' }).click();
+      await page.getByRole('button', { name: 'Create reset link' }).click();
+      await enroll(await readLink(), next, true);
+      await expect.poll(async () => (await accounts()).accounts[0].state).not.toBe('signed-in');
+      const signIn = (password: string) => second.request.post('/api/accounts/password', { data: { host: url, email, password } });
+      expect((await signIn(old)).status()).toBe(422);
+      expect((await signIn(next)).ok()).toBe(true);
+    } finally {
+      await Promise.all([first.close(), second.close()]);
+      await Promise.all([one.stop(), two.stop()]);
+    }
+  }, true);
 });

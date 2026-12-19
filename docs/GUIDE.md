@@ -204,13 +204,14 @@ A team host keeps a team's shared projects and syncs them between the members' L
 
 The leftmost strip opens by default. Choose the laptop for **Local**, or choose a team icon to return to its last canvas. Hover to check the team and server. **Hide workspaces** folds the strip away. Use **Show workspaces** in the sidebar to bring it back. Lanka remembers your choice.
 
-The selected workspace filters the sidebar, search, **My tasks**, **Deleted** and the project choices for new canvases. The Inbox and Assistant still span workspaces. Opening a link to another workspace switches to it. Create a new project in Local and publish it when you want to share it.
+The selected workspace filters the sidebar, search, **My tasks**, **Deleted** and the project choices for new canvases. In a hosted workspace, choose **Members** to search the current team and check roles. The Inbox and **Mark all read** apply to that workspace and to app-wide alerts. Notifications for other workspaces still appear as alerts. Assistant shows the workspace of a canvas, request or report. Chats remain available across workspaces. When importing or duplicating a canvas, check the destination workspace and project before confirming. Opening a link to another workspace switches to it. Create a new project in Local and publish it when you want to share it.
 
 ### Accounts
 
 - **Settings → Accounts** lists the team hosts you have an account on. You can also reach it from **Profile → Accounts**. An account comes from joining: an invite link from a project's owner (below), or a setup link from the host's admin.
-- Your computer keeps its own key for each account, sealed with a key kept in your system's safe storage (the Keychain on a Mac, your Windows account's protection on Windows), never in a plain file. It signs in with it by itself, so there is nothing to type and no password to forget. Where there is no safe storage (some Linux desktops), the key lasts until Lanka stops, and the page says so.
+- Your computer keeps its own key for each account, sealed with a key kept in your system's safe storage (the Keychain on a Mac, your Windows account's protection on Windows), never in a plain file. Lanka signs in automatically with that key. Where there is no safe storage (some Linux desktops), the key lasts until Lanka stops, and the page says so.
 - When a host ends your session (30 days unused, or an admin suspended you for a while), Lanka signs in again with the key. One the host no longer knows (you or an admin revoked this computer) shows **Signed out**; ask for an invite, or use **Add a device** on another of your computers. A host that doesn't answer leaves you signed in and shows **Can't reach host**.
+- **Sign in with password** under **Join workspace** connects another computer if you created a password with a personal invitation. Enter the server address, invited email and account password. If you forget it, request a reset from the operator. Opening a reset link, entering the code and setting a new password revokes all old devices. Use the new password on each other computer.
 - **Add a device…** gives a link and a password, valid 15 minutes, once. Open the link on your other computer's Lanka and type the password: that computer joins the same account and gets your projects. **Devices…** lists the computers on your account and revokes one you lost.
 - **Sign out** ends the session on the host; **Sign in** signs in again with the key. The trash button removes the account from this computer (and takes this computer off it on the host).
 - An address that doesn't answer, or one that isn't a Lanka host, says so. A host whose certificate this computer doesn't trust can't be reached: hosts use certificates your system trusts.
@@ -221,7 +222,7 @@ The selected workspace filters the sidebar, search, **My tasks**, **Deleted** an
 - **Invite:** **Invite** in a hosted project's canvas header, or the Host section of its settings. Pick **Can edit** or **Can view**, then **Make an invite link**. Send the link and its **invite password** (about eight letters and digits, easy to say aloud), best by two ways: the link in a chat, the password in a call. You see them only then. A link lasts 7 days and works once unless you said otherwise; each shows its uses left and when it ends, and the trash button revokes it. Ten wrong passwords lock a link for 15 minutes. Owners make and revoke invites.
 - **Teams:** a host can serve several teams; each hosted project is in one, shown in the project's settings, and Settings → Accounts lists your teams on each host. Publishing on a host where you're in several asks which team. A team's admins invite people to the team or to one of its projects.
 - **Join workspace** is available from the **+** in Workspaces, **Settings → Accounts**, the first New canvas prompt and the empty start page. If you have only an address, choose **Request access**, enter the server domain and open its welcome page. Give your name, work email and the project you need. On an invite-only server, contact the operator directly.
-- **Personal invitation** from the operator establishes a new account. Paste the link into **Join workspace** or choose **Open in Lanka** in the browser. Check the server, your name and project role, then enter the one-time code within 72 hours. The computer uses its own device key for later sign-ins. If you already have an account on this host, ask the operator to add it to the project. Use **Add a device** to connect another computer.
+- **Personal invitation** from the operator establishes a new account. Paste the link into **Join workspace** or choose **Open in Lanka** in the browser. Check the server, your name and project role, then enter the one-time code within 72 hours. If the server asks for a new password, enter a passphrase of at least 15 characters and confirm it. The computer uses its own device key for later sign-ins. If you already have an account on this host, ask the operator to add it to the project. Use **Add a device** to connect another computer.
 - **Shared invitation** links also work in **Join workspace**. Choose **Preview invitation** and check the host, team and project before entering the invite password.
 - **Join** for a shared invitation opens one card in the app showing **Join <project> in <team> on <host>** (a team invite: **Join <team> on <host>**), the invite password, and **Join as** with your name. The first time on a host that makes your account there; on a host where your computer has one already, the project joins that account. The project's canvases come from the host to your computer.
 - **Roles:** an **owner** publishes and invites; an **editor** edits; a **viewer** sees every change but can't edit (the canvas header says **View only**). The host's admins change roles and remove members ([ADMIN.md](ADMIN.md)). Removed from a project, or the project deleted on the host, you keep a read-only copy; delete it when you no longer need it.
@@ -378,7 +379,7 @@ Everything stays on your computer, except hosted projects, which sync through th
 
 Pictures in notes that live on other sites (`![](https://…)`) come through Lanka, so those sites never see who opens a note; the page loads no images from elsewhere. They come only from public addresses: put a picture from your intranet on the canvas instead. PNG, JPEG, GIF and WebP up to 10 MB; SVG and other formats are turned into PNG.
 
-Lanka sends no email.
+A server operator can send personal invitation links by email when the host has a mail relay. The one-time code is delivered separately. Desktop notifications stay in Lanka.
 
 ## Trash and backups
 
@@ -399,6 +400,8 @@ To restore a backup, quit Lanka and put the backup's contents back over the data
 ## Updating
 
 Before opening an existing library with 1.0.0, quit Lanka and [back up the data folder](INSTALL.md#the-desktop-app). The journal upgrade runs on first launch. Returning to an older app requires restoring the older data folder.
+
+Open **Profile → About Lanka** for the version, build, GitHub project, license and third-party notices. On the desktop, **Check for updates** looks for a public GitHub release without installing it. On macOS these commands are also in the **Lanka** menu. On Windows and Linux they are in **Help**.
 
 If you built from source, pull the changes, run `pnpm install --frozen-lockfile` and [rebuild the app](INSTALL.md#building-the-app). If you installed a release with updates enabled, choose **Restart to update** when prompted. **Download Lanka …** means you need to install the new build manually.
 

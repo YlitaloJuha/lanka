@@ -47,12 +47,11 @@ export function navigate(path: string, { still = false } = {}) {
   if (location.pathname + location.search === path) return;
   const to = path.split('?')[0]!;
   const newPage = !still && to !== location.pathname && !inSettings(to) && !inSettings(location.pathname);
-  // Keep the Mac arrows on Lanka pages, even across a reload and with a startup page behind them.
-  const titlebar = document.documentElement.hasAttribute('data-titlebar');
-  if (titlebar) history.replaceState({ ...history.state, lankaForward: true }, '');
+  // Keep the app's arrows on Lanka pages, even across reloads or when the previous page was another site.
+  history.replaceState({ ...history.state, lankaForward: true }, '');
   const previous = inSettings(location.pathname) ? history.state?.workspace : { path: location.pathname, search: location.search, depth: 0 };
   const workspace = inSettings(to) && previous ? { ...previous, depth: previous.depth + 1 } : undefined;
-  history.pushState({ ...(titlebar ? { lankaBack: true } : {}), ...(workspace ? { workspace } : {}) }, '', path);
+  history.pushState({ lankaBack: true, ...(workspace ? { workspace } : {}) }, '', path);
   const draw = () => {
     inNavigate = true;
     window.dispatchEvent(new PopStateEvent('popstate'));

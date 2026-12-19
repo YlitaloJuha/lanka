@@ -1,8 +1,8 @@
-// Access requests and one-person setup links. Operators deliver each link and password themselves.
+// Access requests and one-person setup links. Only the link can be delivered by email.
 import { useState } from 'react';
 import { RefreshCw, UserPlus } from 'lucide-react';
 import { Field } from '../../web/src/ui/Field.tsx';
-import { askConfirm } from '../../web/src/ui/confirm.tsx';
+import { askConfirm, askConfirmWith } from '../../web/src/ui/confirm.tsx';
 import { call, remote, type LinkMade, type Project, type Team } from './api.ts';
 import { Block, Empty, FormDialog, Loading, PageHead, href, roleWord, useAdmin, useLoad, when } from './ui.tsx';
 
@@ -30,31 +30,50 @@ interface InboxData {
 }
 
 export function useInbox(open: boolean) {
-  return useLoad(() => remote ? call<InboxData>('requests.list') : Promise.resolve(undefined), String(open));
+  const list = useLoad(() => remote ? call<InboxData>('requests.list') : Promise.resolve(undefined), String(open));
+  const mail = useLoad(() => remote ? call<{ configured: boolean; passwords: boolean }>('mail.status') : Promise.resolve(undefined));
+  return { ...list, canEmail: mail.data?.configured === true, passwords: mail.data?.passwords === true };
 }
 
 export type Inbox = ReturnType<typeof useInbox>;
 
-function invitation(made: Recipient & LinkMade) {
-  return { title: `Invitation for ${made.name}`, made, what: `Send this link only to ${made.email}. It works once.` };
+type Issued = Recipient & LinkMade & { delivery: 'sent' | 'failed' | 'manual' };
+
+function invitation(made: Issued) {
+  return {
+    title: `Invitation for ${made.name}`,
+    made,
+    code: true,
+    warning: made.delivery === 'failed' ? 'Email delivery could not be confirmed. If the link hasn’t arrived, send this same link manually.' : undefined,
+    what: made.delivery === 'sent'
+      ? `Lanka emailed the link to ${made.email}. Give the code separately, for example by phone.`
+      : `Share the link only with ${made.email}. Give the code separately, for example by phone.`,
+  };
 }
+
+const emailOption = 'Email the link';
 
 export function Access({ inbox }: { inbox: Inbox }) {
   const { act, say, showLink } = useAdmin();
   const [dialog, setDialog] = useState<AccessRequest | 'new'>();
-  const { data, error, reload } = inbox;
+  const { data, error, reload, canEmail } = inbox;
   const teams = useLoad(() => call<{ teams: Team[] }>('teams.list'));
   const [busy, setBusy] = useState(false);
   const change = async (item: Recipient, action: 'Replace' | 'Revoke' | 'Decline') => {
     const message = {
-      Replace: `Make a new link and password for ${item.email}? The current invitation will stop working.`,
-      Revoke: `Revoke the invitation for ${item.email}? Their link and password will stop working.`,
+      Replace: `Replace the invitation for ${item.email}? The current link will stop working. Verify the recipient and give them the new code separately.`,
+      Revoke: `Revoke the invitation for ${item.email}? Their link and code will stop working.`,
       Decline: `Decline the request from ${item.email}? Lanka will delete the request without sending an email.`,
     };
-    if (!(await askConfirm(message[action], { ok: action, danger: action !== 'Replace' }))) return;
+    let emailLink = false;
+    if (action === 'Replace' && canEmail) {
+      const confirmed = await askConfirmWith(message.Replace, { ok: action, check: emailOption });
+      if (!confirmed) return;
+      emailLink = confirmed.checked;
+    } else if (!(await askConfirm(message[action], { ok: action, danger: action !== 'Replace' }))) return;
     setBusy(true);
     await act(async () => {
-      if (action === 'Replace') showLink(invitation(await call('requests.resend', { id: item.id })));
+      if (action === 'Replace') showLink(invitation(await call('requests.resend', { id: item.id, emailLink })));
       else {
         await call(action === 'Decline' ? 'requests.decline' : 'requests.revoke', { id: item.id });
         say(action === 'Decline' ? 'Request declined.' : 'Invitation revoked.');
@@ -116,31 +135,33 @@ export function Access({ inbox }: { inbox: Inbox }) {
         )}
       </div>
       {choices?.length && dialog ? (
-        <PersonalInvitation teams={choices} request={dialog === 'new' ? undefined : dialog} onClose={() => setDialog(undefined)} reload={reload} />
+        <PersonalInvitation teams={choices} canEmail={canEmail} request={dialog === 'new' ? undefined : dialog} onClose={() => setDialog(undefined)} reload={reload} />
       ) : null}
     </>
   );
 }
 
-export function PersonalInvitation({ teams, request, initialTeam, onClose, reload }: {
+export function PersonalInvitation({ teams, request, initialTeam, canEmail, onClose, reload }: {
   teams: Team[];
   request?: AccessRequest;
   initialTeam?: string;
+  canEmail: boolean;
   onClose(): void;
   reload(): void;
 }) {
   const { showLink } = useAdmin();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailLink, setEmailLink] = useState(false);
   const [team, setTeam] = useState(initialTeam ?? teams[0]!.id);
   const [project, setProject] = useState('');
   const [role, setRole] = useState('viewer');
   const { data, error } = useLoad(() => call<{ projects: Project[] }>('teams.projects', { team }), team);
   const submit = async () => {
-    const access = project ? { team, project, role } : { team };
+    const access = { team, ...(project ? { project, role } : {}), emailLink: canEmail && emailLink };
     const made = request
-      ? await call<Recipient & LinkMade>('requests.approve', { id: request.id, ...access })
-      : await call<Recipient & LinkMade>('requests.invite', { name: name.trim(), email: email.trim(), ...access });
+      ? await call<Issued>('requests.approve', { id: request.id, ...access })
+      : await call<Issued>('requests.invite', { name: name.trim(), email: email.trim(), ...access });
     showLink(invitation(made));
     reload();
   };
@@ -159,7 +180,7 @@ export function PersonalInvitation({ teams, request, initialTeam, onClose, reloa
             <input data-autofocus value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
           </Field>
           <Field label="Email">
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
+            <input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setEmailLink(false); }} maxLength={254} />
           </Field>
         </>
       )}
@@ -182,7 +203,16 @@ export function PersonalInvitation({ teams, request, initialTeam, onClose, reloa
           </select>
         </Field>
       )}
-      <p className="warn-note">Verify the recipient first. Lanka does not check the email address. You’ll get a single-use link and password to send separately.</p>
+      {canEmail && (
+        <label className="check">
+          <input type="checkbox" checked={emailLink} onChange={(e) => setEmailLink(e.target.checked)} />
+          {emailOption}
+        </label>
+      )}
+      <p className="warn-note">
+        Verify the recipient first. Lanka does not check the email address.{' '}
+        {canEmail && emailLink ? 'Lanka will email only the link. Give the code separately.' : 'Send the single-use link and code separately.'}
+      </p>
     </FormDialog>
   );
 }

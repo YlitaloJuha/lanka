@@ -9,11 +9,11 @@ import { Detail } from '../ui/Detail.tsx';
 import { Submenu } from '../ui/Submenu.tsx';
 import { useMenuKeys, usePopover } from '../ui/usePopover.ts';
 import { setTheme, THEMES, useTheme } from './theme.ts';
-import { restartToUpdate, useAppUpdate } from '../desktop.ts';
+import { showAbout } from './AboutDialog.tsx';
+import { isApp, restartToUpdate, useAppUpdate } from '../desktop.ts';
 
 export interface MenuActions {
   me: AppUser;
-  onAbout(): void;
   onPersonalize(): void;
   onHelp(): void;
 }
@@ -52,7 +52,7 @@ function Item({ icon, label, onClick, title }: { icon: ReactNode; label: string;
   );
 }
 
-function ProfileMenu({ me, onPersonalize, onAbout }: MenuActions) {
+function ProfileMenu({ me, onPersonalize }: MenuActions) {
   const [open, setOpen] = useState(false);
   const box = usePopover(open, setOpen);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -95,7 +95,8 @@ function ProfileMenu({ me, onPersonalize, onAbout }: MenuActions) {
           </Submenu>
           <Item icon={<Users size={15} />} label="Accounts" onClick={item(() => navigate('/settings/accounts'))} />
           <div className="menu-sep" />
-          <Item icon={<Info size={15} />} label="About Lanka…" onClick={item(onAbout)} />
+          <Item icon={<Info size={15} />} label="About Lanka…" onClick={item(() => showAbout())} />
+          {isApp() && <Item icon={<RotateCw size={15} />} label="Check for updates" onClick={item(() => showAbout(true))} />}
           {update.phase === 'ready' && <Item icon={<RotateCw size={15} />} label="Restart to update" title={`Lanka ${update.version} is ready`} onClick={item(restartToUpdate)} />}
           {update.phase === 'available' && <Item icon={<Download size={15} />} label={`Download Lanka ${update.version}`} onClick={item(() => window.open(update.url, '_blank', 'noreferrer'))} />}
         </div>

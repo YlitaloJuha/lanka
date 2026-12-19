@@ -33,6 +33,7 @@ export const OPEN_LICENCES = new Set([
 /** Packages whose licence field isn't an SPDX id but whose licence was read and found open: name → why. */
 export const REVIEWED: Record<string, string> = {
   // Mozilla's CA roots as data, through rustls-platform-verifier (the engine's TLS and Tauri's, for systems without a verifier of their own)
+  'webpki-roots (crate)': 'CDLA-Permissive-2.0 permits sharing the trust anchors with the agreement included in host notices',
   'webpki-root-certs (crate)': 'CDLA-Permissive-2.0: a permissive open data licence, keep the notice; no commercial conditions',
 };
 

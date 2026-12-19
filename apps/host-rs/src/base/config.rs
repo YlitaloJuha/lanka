@@ -32,7 +32,7 @@ pub fn process_env() -> Env {
     std::env::vars().collect()
 }
 
-fn set<'a>(env: &'a Env, k: &str) -> Option<&'a str> {
+pub(crate) fn set<'a>(env: &'a Env, k: &str) -> Option<&'a str> {
     env.get(k).map(|v| v.trim()).filter(|v| !v.is_empty())
 }
 
@@ -97,6 +97,11 @@ pub(crate) fn admin_origin(url: &str) -> bool {
 
 pub fn env_problems(env: &Env) -> Vec<String> {
     let mut out = Vec::new();
+    if let Some(value) = set(env, "LANKA_HOST_PASSWORDS")
+        && (!matches!(value, "0" | "1") || (value == "1" && !set(env, "LANKA_HOST_URL").is_some_and(admin_origin)))
+    {
+        out.push("LANKA_HOST_PASSWORDS needs 0 or 1 and an HTTPS host URL when enabled (loopback HTTP for testing)".into());
+    }
     if let Some(port) = set(env, "LANKA_HOST_PORT").filter(|p| !whole(p, 1, 65535)) {
         out.push(format!("LANKA_HOST_PORT={port}: use a whole number from 1 to 65535"));
     }

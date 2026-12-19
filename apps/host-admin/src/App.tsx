@@ -294,7 +294,7 @@ function Screen({ section, id, inbox }: { section: Section; id?: string; inbox: 
     case 'teams':
       return id ? <TeamPage key={id} id={id} /> : <Teams />;
     case 'people':
-      return id ? <PersonPage key={id} id={id} /> : <People />;
+      return id ? <PersonPage key={id} id={id} passwords={inbox.passwords} /> : <People />;
     case 'projects':
       return id ? <ProjectPage key={id} id={id} /> : <Projects />;
     case 'backups':

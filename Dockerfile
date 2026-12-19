@@ -4,6 +4,8 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY apps/desktop-rs/Cargo.toml apps/desktop-rs/
 COPY apps/engine-rs/Cargo.toml apps/engine-rs/
+COPY crates/lanka-releases crates/lanka-releases
+COPY crates/lanka-password crates/lanka-password
 COPY crates/lanka-sync crates/lanka-sync
 COPY apps/host-rs apps/host-rs
 RUN cargo build --locked --release -p lanka-host
@@ -12,7 +14,7 @@ FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0
 LABEL org.opencontainers.image.title="Lanka Host" \
       org.opencontainers.image.source="https://github.com/YlitaloJuha/lanka" \
       org.opencontainers.image.licenses="MIT"
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 -m 0700 /var/lib/lanka/data /var/lib/lanka/backups
 COPY LICENSE apps/host-rs/third-party-notices.txt /usr/share/doc/lanka-host/

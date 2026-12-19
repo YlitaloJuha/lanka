@@ -18,6 +18,7 @@ import type { Badge } from './types.ts';
 
 export interface NavProps extends MenuActions {
   workspace?: string;
+  members?: ReactNode;
   showWorkspaces?(): void;
   notes: Notifications;
   projects: ProjectInfo[];
@@ -69,7 +70,7 @@ export function Nav(p: NavProps) {
               <ChevronsRight size={16} aria-hidden />
             </button>
           )}
-          {!titlebar && mark}
+          {!titlebar && (rail || p.workspace ? mark : <div className="nav-brand-tools">{mark}<HistoryButtons /></div>)}
           {!touring && (
             <button type="button" className="icon" title={toggle} aria-label={toggle} aria-expanded={!rail} onClick={shell.toggleSidebar}>
               <SidebarIcon size={16} aria-hidden />
@@ -110,6 +111,7 @@ export function Nav(p: NavProps) {
             <Bot size={15} className="nav-icon" /> <span className="nav-label">Assistant</span>
             <BadgeMark badge={agents} />
           </button>
+          {p.members}
         </div>
         <section className="nav-projects" aria-label="Projects" data-tour="projects">
           <div className="nav-head">

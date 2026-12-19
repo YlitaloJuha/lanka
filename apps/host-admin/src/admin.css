@@ -313,6 +313,20 @@ table.list td a:hover {
   margin: 0;
 }
 
+.update-result {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.update-result ol {
+  margin: var(--space-3) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+.update-result a {
+  text-decoration: underline;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -705,6 +719,7 @@ table.list td a:hover {
 }
 
 .remote .overview strong,
+.modal.confirm p,
 .modal-head h2,
 .modal-body .muted,
 .facts dd {

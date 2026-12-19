@@ -220,6 +220,13 @@ export interface HostAccountInfo {
   checkedAt?: string;
 }
 
+/** A team directory entry. Team roles are separate from project access. */
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: 'admin' | 'member';
+}
+
 /** `GET /api/accounts`: `keeps` is false where sessions can't be kept over a restart (no safe storage). */
 export interface HostAccountsInfo {
   accounts: HostAccountInfo[];
@@ -276,6 +283,8 @@ export interface JoinCheck {
   host: string;
   kind: 'project' | 'team' | 'device';
   personal?: boolean;
+  enroll?: boolean;
+  reset?: boolean;
   /** The team a project or team invite joins. */
   team?: { id: string; name: string };
   project?: { id: string; name: string };

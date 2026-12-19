@@ -350,6 +350,26 @@ fn v6(db: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+fn v7(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        r#"
+        CREATE TABLE password_setup (id INTEGER PRIMARY KEY CHECK(id=1), setup BLOB NOT NULL);
+        CREATE TABLE password_record (
+            user_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+            record BLOB NOT NULL,
+            revision TEXT NOT NULL
+        );
+        CREATE TABLE password_reset (
+            user_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+            id TEXT NOT NULL UNIQUE,
+            token_hash TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+    "#,
+    )
+}
+
 pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 1,
@@ -381,9 +401,14 @@ pub const MIGRATIONS: &[Migration] = &[
         up: v6,
         rebuilds: false,
     },
+    Migration {
+        version: 7,
+        up: v7,
+        rebuilds: false,
+    },
 ];
 
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 fn version_of(db: &Connection) -> rusqlite::Result<i64> {
     db.query_row("PRAGMA user_version", [], |r| r.get(0))
@@ -483,6 +508,9 @@ mod tests {
                 "host_profile",
                 "invite",
                 "member",
+                "password_record",
+                "password_reset",
+                "password_setup",
                 "personal_invite",
                 "project",
                 "session",

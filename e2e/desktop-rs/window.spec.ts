@@ -105,8 +105,12 @@ test('the updater on a feed: a newer release where the app can’t replace itsel
   let version = '99.0.0';
   let missing = false;
   const asked: string[] = [];
-  const server = createServer((req, res) => {
+  // Hold the first reply until the initial menu has been observed, even on a slow cold start.
+  let respond!: () => void;
+  const initialMenu = new Promise<void>((ready) => { respond = ready; });
+  const server = createServer(async (req, res) => {
     asked.push(req.url ?? '');
+    await initialMenu;
     if (missing || req.url !== '/latest.json') return void res.writeHead(404).end();
     res.writeHead(200, { 'content-type': 'application/json' });
     const platform = { signature: 'x', url: `http://127.0.0.1/Lanka_${version}.app.tar.gz` };
@@ -115,11 +119,12 @@ test('the updater on a feed: a newer release where the app can’t replace itsel
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const feed = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
   const env = { LANKA_UPDATE_FEED: feed, LANKA_UPDATER_PUBKEY: TEST_PUBKEY };
-  const helpItems = async (run: AppRun) => ((await run.win.state()).menu.Help ?? []).map((i) => i.label);
+  const helpItems = async (run: AppRun) => ((await run.win.state()).menu.Help ?? []).filter((i) => i.id !== 'about-lanka' && i.id !== 'update-check').map((i) => i.label);
 
   const run = await startApp(undefined, env);
   const page = await ownPage(run);
   expect(await helpItems(run)).toEqual([]);
+  respond();
   await expect.poll(() => helpItems(run), { timeout: 30_000 }).toEqual(['Download Lanka 99.0.0']);
   await page.menu('update-download');
   expect((await page.state()).opened).toEqual(['https://github.com/YlitaloJuha/lanka/releases/tag/v99.0.0']);
@@ -245,4 +250,27 @@ test('the frame is frosted where the system blurs the window: see-through, with 
   });
   expect(paper).toMatchObject({ shell: 0, page: 0, canvas: paper.reduced ? 100 : 30, header: 100 });
   await quit(run);
+});
+
+test('About and Check for Updates use the same branded dialog', async () => {
+  const run = await startApp();
+  try {
+    const page = await ownPage(run);
+    await page.firstStart();
+    const commands = Object.values((await page.state()).menu).flat().map((i) => i.id);
+    expect(commands).toContain('about-lanka');
+    expect(commands).toContain('update-check');
+    await page.menu('about-lanka');
+    await page.until(() => !!document.querySelector('.about-legal')?.textContent?.includes('Juha Ylitalo'));
+    await page.eval(() => {
+      const original = window.fetch;
+      window.fetch = (input, init) => input === '/api/updates/check'
+        ? Promise.resolve(Response.json({ status: 'current', current: '1.0.0' }))
+        : original(input, init);
+    });
+    await page.menu('update-check');
+    await page.until(() => !!document.querySelector('.about [role=status]')?.textContent?.includes('up to date'));
+  } finally {
+    await quit(run);
+  }
 });

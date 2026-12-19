@@ -6,6 +6,37 @@ import { addNote, newCanvas, panelTab, stateOf } from './people.ts';
 
 test.use({ storageState: stateOf('ann') });
 
+test('Local shows the KA tile, wordmark and navigation arrows when they fit', async ({ page }) => {
+  await page.goto('/');
+  const bar = page.locator('.nav-top');
+  const back = bar.getByRole('button', { name: 'Go back' });
+  const forward = bar.getByRole('button', { name: 'Go forward' });
+  const tile = bar.locator('.brand-mark');
+  const word = bar.locator('.brand-word');
+  await expect(tile).toBeVisible();
+  await expect(word).toBeVisible();
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
+  await page.getByRole('link', { name: /^My tasks/ }).click();
+  await back.click();
+  await expect(page).toHaveURL(/\/$/);
+  await forward.click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await bar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(tile).toBeVisible();
+  await expect(word).toBeHidden();
+  await expect(back).toBeHidden();
+  await bar.getByRole('button', { name: 'Expand sidebar' }).click();
+  await page.evaluate(() => localStorage.setItem('lanka.frame', JSON.stringify({ size: { sidebar: 200 } })));
+  await page.reload();
+  await page.getByRole('button', { name: 'Hide workspaces' }).click();
+  await expect(tile).toBeVisible();
+  await expect(word).toBeVisible();
+  await expect(back).toBeHidden();
+  await expect(bar.locator('.nav-site')).toBeVisible();
+  expect(await bar.locator('.nav-site').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
 test('collapsing the sidebar keeps its shortcuts and restores the project tree', async ({ page }) => {
   await page.goto('/');
   await newCanvas(page, 'E2E Wide canvas');

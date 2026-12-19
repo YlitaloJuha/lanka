@@ -1,6 +1,6 @@
 // "About Lanka": the app, its engine's build and where it runs (like macOS "About This Mac").
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { APP_NAME, type AboutInfo } from '@lanka/core';
 import { api } from '../api.ts';
@@ -13,7 +13,42 @@ import { Loading } from '../ui/Throbber.tsx';
 const day = (iso: string) => formatDate(iso, true);
 const since = (iso: string) => `${isToday(iso) ? 'today' : day(iso)}, ${formatTime(iso)}`;
 
-export function AboutDialog({ onSettings, onClose }: { onSettings(): void; onClose(): void }) {
+const repo = 'https://github.com/YlitaloJuha/lanka';
+type ReleaseCheck = Awaited<ReturnType<typeof api.checkUpdates>> | 'checking' | 'error';
+
+export function showAbout(check = false) {
+  window.dispatchEvent(new CustomEvent('lanka-about', { detail: check }));
+}
+
+/** Both native and Profile menu commands open this dialog without replacing an editor underneath it. */
+export function AboutHost({ onSettings }: { onSettings?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<ReleaseCheck>();
+  const pending = useRef(false);
+  const check = () => {
+    if (pending.current) return;
+    pending.current = true;
+    setResult('checking');
+    void api.checkUpdates().then(setResult, () => setResult('error')).finally(() => { pending.current = false; });
+  };
+  useEffect(() => {
+    const show = (event: Event) => {
+      event.preventDefault();
+      setOpen(true);
+      if ((event as CustomEvent).detail === true && isApp()) check();
+    };
+    window.addEventListener('lanka-about', show);
+    return () => window.removeEventListener('lanka-about', show);
+  }, []);
+  return open ? <AboutDialog onSettings={onSettings} onClose={() => setOpen(false)} check={check} result={result} /> : null;
+}
+
+function AboutDialog({ onSettings, onClose, check, result }: {
+  onSettings?: () => void;
+  onClose(): void;
+  check(): void;
+  result?: ReleaseCheck;
+}) {
   const [about, setAbout] = useState<AboutInfo>();
   const [error, setError] = useState<string>();
   const update = useAppUpdate();
@@ -57,48 +92,38 @@ export function AboutDialog({ onSettings, onClose }: { onSettings(): void; onClo
       {update.phase === 'ready' ? (
         <p className="about-update">
           Lanka {update.version} is ready.{' '}
-          <button className="btn small" onClick={restartToUpdate}>
-            Restart to update
-          </button>
-        </p>
-      ) : update.phase === 'available' ? (
-        <p className="about-update">
-          <a href={update.url} target="_blank" rel="noreferrer">
-            Download Lanka {update.version}
-          </a>
+          <button className="btn small" onClick={restartToUpdate}>Restart to update</button>
         </p>
       ) : update.phase === 'downloading' ? (
         <p className="about-update muted">Downloading Lanka {update.version}…</p>
-      ) : (
-        isApp() && (
-          <p className="about-update muted">
-            Newer versions:{' '}
-            <a href={APP_DOWNLOAD} target="_blank" rel="noreferrer">
-              the download page
-            </a>
-          </p>
-        )
+      ) : isApp() && (
+        <div className="about-update">
+          <button type="button" className="btn" disabled={result === 'checking'} onClick={check}>Check for updates</button>
+          <div className="muted" role="status">
+            {result === 'checking' ? 'Checking GitHub Releases…' : result === 'error' ? (
+              <>Couldn’t check for updates. <a href={APP_DOWNLOAD} target="_blank" rel="noreferrer">Open GitHub Releases</a></>
+            ) : result?.status === 'available' ? (
+              <a href={APP_DOWNLOAD} target="_blank" rel="noreferrer">View Lanka {result.latest} on GitHub</a>
+            ) : result?.status === 'current' ? (
+              <>Lanka {result.current} is up to date.</>
+            ) : result?.status === 'empty' ? 'No public release found on GitHub.' : update.phase === 'available' ? (
+              <a href={update.url} target="_blank" rel="noreferrer">Download Lanka {update.version}</a>
+            ) : (
+              <>View releases on <a href={APP_DOWNLOAD} target="_blank" rel="noreferrer">the download page</a>.</>
+            )}
+          </div>
+        </div>
       )}
-      <button
-        className="btn"
-        onClick={() => {
-          onClose();
-          onSettings();
-        }}
-      >
-        Settings…
-      </button>
-      <p className="about-legal">
-        Copyright 2026 Juha Ylitalo. Open source under the{' '}
-        <a href="https://opensource.org/license/mit" target="_blank" rel="noreferrer">
-          MIT License
-        </a>
-        , provided as is, without warranty. Built with open-source software:{' '}
-        <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">
-          third-party notices
-        </a>
-        .
-      </p>
+      {onSettings && <button className="btn" onClick={() => { onClose(); onSettings(); }}>Settings…</button>}
+      <footer className="about-legal">
+        <p>© 2026 Juha Ylitalo</p>
+        <div>
+          <a href={repo} target="_blank" rel="noreferrer">GitHub</a>
+          <a href={repo + '/blob/main/LICENSE'} target="_blank" rel="noreferrer">MIT License</a>
+          <a href={repo + '/blob/main/docs/THIRD_PARTY_NOTICES.md'} target="_blank" rel="noreferrer">Third-party notices</a>
+        </div>
+        <p>Provided as is, without warranty. <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">Bundled web notices</a></p>
+      </footer>
     </Modal>
   );
 }

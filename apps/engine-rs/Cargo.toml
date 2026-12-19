@@ -54,6 +54,8 @@ unicode-normalization = "0.1"
 serde_json = { version = "1", features = ["preserve_order"] }
 subtle = "2"
 getrandom = "0.4"
+lanka-releases = { path = "../../crates/lanka-releases" }
+lanka-password = { path = "../../crates/lanka-password" }
 lanka-sync = { path = "../../crates/lanka-sync" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 tower = { version = "0.5", features = ["util"] }

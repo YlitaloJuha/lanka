@@ -2,6 +2,8 @@
 //! Ed25519 key answering the host's nonce. The key and the session are sealed with the vault's key (AES-256-GCM, the
 //! same `v1.iv.tag.body` texts), so `accounts.json` reads alike in either engine; without a vault they last until the stop.
 
+mod password;
+
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine as _;
@@ -503,6 +505,13 @@ impl AccountStore {
         i.saved.retain(|a| s(a, "id") != id);
         self.save(&i);
         Ok(())
+    }
+
+    /// A live directory, using the saved account's origin. The host checks membership for every read.
+    pub async fn team_members(&self, id: &str, team: &str) -> Result<Value> {
+        let host = self.host_of(id)?;
+        let got = self.request(&host, &format!("/api/teams/{}/members", encode(team)), "GET", None, true).await?;
+        Ok(got["members"].clone())
     }
 
     // --- Devices ---

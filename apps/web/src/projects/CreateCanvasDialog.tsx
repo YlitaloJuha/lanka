@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { CanvasEntry, ProjectInfo, TemplateInfo } from '@lanka/core';
 import { api } from '../api.ts';
 import { Modal } from '../ui/Modal.tsx';
+import { DestinationPicker, type Destination } from './DestinationPicker.tsx';
 import { TemplatePicker } from './TemplatePicker.tsx';
 import { LIMITS, copyTitle } from '@lanka/core';
 
@@ -15,6 +16,7 @@ export function CreateCanvasDialog({
   projects,
   projectId: initial,
   duplicate,
+  destinations,
   onClose,
   onCreated,
   onImport,
@@ -23,6 +25,7 @@ export function CreateCanvasDialog({
   projects: ProjectInfo[];
   projectId?: string;
   duplicate?: CanvasEntry;
+  destinations?: Destination[];
   onClose(): void;
   onCreated(entry: CanvasEntry): void;
   onImport(projectId?: string): void;
@@ -31,7 +34,7 @@ export function CreateCanvasDialog({
   const choices = projects.filter((p) => p.canCreate);
   const first = initial ?? duplicate?.projectId;
   const [title, setTitle] = useState(duplicate ? copyTitle(duplicate.title, LIMITS.title) : '');
-  const [projectId, setProjectId] = useState(first && choices.some((p) => p.id === first) ? first : choices[0]?.id);
+  const [projectId, setProjectId] = useState(first && choices.some((p) => p.id === first) ? first : duplicate ? undefined : choices[0]?.id);
   const [templates, setTemplates] = useState<TemplateInfo[]>();
   const [template, setTemplate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,23 +45,24 @@ export function CreateCanvasDialog({
   }, [duplicate]);
 
   const project = choices.find((p) => p.id === projectId);
-  const chosen = templates?.find((t) => t.id === template);
+  const available = templates?.filter((t) => t.kind === 'builtin' || projects.some((p) => p.id === t.projectId));
+  const chosen = available?.find((t) => t.id === template);
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (busy) return;
+    if (busy || !project) return;
     setBusy(true);
     setError(undefined);
     const body = { title: title.trim() || undefined, projectId };
     try {
-      onCreated(duplicate ? await api.duplicateCanvas(duplicate.id, body) : await api.createCanvas({ ...body, ...(template ? { template } : {}) }));
+      onCreated(duplicate ? await api.duplicateCanvas(duplicate.id, body) : await api.createCanvas({ ...body, ...(chosen ? { template } : {}) }));
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
 
-  if (!project) {
+  if (!choices.length) {
     return (
       <Modal title={duplicate ? 'Duplicate canvas' : 'New canvas'} onClose={onClose} width={420}>
         <p className="muted">There's no project to put it in yet. Make one in the sidebar.</p>
@@ -68,7 +72,7 @@ export function CreateCanvasDialog({
   return (
     <Modal title={duplicate ? 'Duplicate canvas' : 'New canvas'} onClose={onClose} width={duplicate ? 480 : 664} className="create-canvas">
       <form className="stack" onSubmit={submit}>
-        {!duplicate && <TemplatePicker templates={templates} value={template} onChange={setTemplate} onPick={() => void submit()} />}
+        {!duplicate && <TemplatePicker templates={available} value={template} onChange={setTemplate} onPick={() => void submit()} />}
         <label className="entry-box">
           <LayoutGrid size={16} aria-hidden />
           <input
@@ -83,7 +87,9 @@ export function CreateCanvasDialog({
         </label>
         {duplicate && <p className="field-hint">{COPY_HINT}</p>}
         {chosen?.kind === 'team' && <p className="field-hint">A canvas from a team template starts clean: owners and dates cleared, work Planned.</p>}
-        {choices.length > 1 && (
+        {duplicate && destinations ? (
+          <DestinationPicker spaces={destinations} source={duplicate.projectId} choices={choices} value={project?.id} onChange={setProjectId} disabled={busy} />
+        ) : choices.length > 1 && (
           <label className="field">
             Project
             <span className="entry-box">
@@ -101,7 +107,7 @@ export function CreateCanvasDialog({
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         {duplicate ? (
-          <button data-intent="create" className="btn primary" disabled={busy}>
+          <button data-intent="create" className="btn primary" disabled={busy || !project}>
             Duplicate canvas
           </button>
         ) : (
@@ -114,7 +120,7 @@ export function CreateCanvasDialog({
             <button type="button" className="link import-link" onClick={() => onImport(projectId)}>
               Import…
             </button>
-            <button data-intent="create" className="btn primary" disabled={busy}>
+            <button data-intent="create" className="btn primary" disabled={busy || !project}>
               Create canvas
             </button>
           </div>

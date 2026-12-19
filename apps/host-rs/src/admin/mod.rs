@@ -164,8 +164,12 @@ impl AdminService {
         let h = &self.host;
         let ok = json!({ "ok": true });
         Ok(match op {
+            "host.checkUpdate" => lanka_releases::check(env!("CARGO_PKG_VERSION"))
+                .await
+                .map_err(|e| AccessError::status(e, 502))?,
+            "mail.status" => json!({"configured": h.mail.get().is_some(), "passwords": h.auth.passwords.enabled()}),
             "requests.list" | "requests.decline" | "requests.approve" | "requests.invite" | "requests.resend" | "requests.revoke" => {
-                crate::access::requests::admin(&h.db, &self.base().0, op, &a).await?
+                crate::access::requests::admin(h, &self.base().0, op, &a).await?
             }
             "host.profile" | "host.setProfile" | "teams.brand" | "teams.setBrand" => crate::brand::admin(h, op, &a)?,
             "adminLink" => {
@@ -312,6 +316,7 @@ impl AdminService {
                 merge(&mut out, self.link(&made.id, hours).await?);
                 out
             }
+            "people.resetPassword" => crate::access::password::issue(h, &str_arg(&a, "user")?, &self.base().0).await?,
             "people.recover" => {
                 let who = self.account(&a)?;
                 self.link(&who, Self::hours(&a)?).await?

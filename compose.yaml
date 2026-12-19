@@ -12,6 +12,7 @@ services:
       - no-new-privileges:true
     environment:
       LANKA_HOST_URL: ${LANKA_HOST_URL:?Set LANKA_HOST_URL to the HTTPS address of your Lanka host}
+      LANKA_HOST_PASSWORDS: "${LANKA_HOST_PASSWORDS:-0}"
       LANKA_HOST_WEB_ADMIN: "${LANKA_HOST_WEB_ADMIN:-1}"
       LANKA_HOST_DOWNLOAD_URL: "${LANKA_HOST_DOWNLOAD_URL:-}"
       LANKA_HOST_BACKUP_HOUR: "${LANKA_HOST_BACKUP_HOUR:-3}"

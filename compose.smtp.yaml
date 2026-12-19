@@ -1,0 +1,15 @@
+# Optional authenticated SMTP relay. Use alongside compose.yaml for every Compose command.
+services:
+  lanka:
+    environment:
+      LANKA_HOST_SMTP_HOST: ${LANKA_HOST_SMTP_HOST:?Set an SMTP hostname}
+      LANKA_HOST_SMTP_PORT: "${LANKA_HOST_SMTP_PORT:-465}"
+      LANKA_HOST_SMTP_FROM: ${LANKA_HOST_SMTP_FROM:?Set a sender address}
+      LANKA_HOST_SMTP_USER: ${LANKA_HOST_SMTP_USER:?Set the relay username}
+      LANKA_HOST_SMTP_PASSWORD_FILE: /run/secrets/lanka_smtp_password
+    secrets:
+      - lanka_smtp_password
+
+secrets:
+  lanka_smtp_password:
+    file: ${LANKA_SMTP_SECRET_PATH:?Set the path to the SMTP password file}

@@ -844,3 +844,11 @@
   min-width: 0;
   height: var(--control-sm);
 }
+
+.chat-workspace {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

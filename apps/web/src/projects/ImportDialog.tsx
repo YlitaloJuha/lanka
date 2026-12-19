@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 import { FileArchive, FolderOpen } from 'lucide-react';
-import type { CanvasEntry, ProjectInfo } from '@lanka/core';
+import type { CanvasEntry } from '@lanka/core';
+import { DestinationPicker, type Destination } from './DestinationPicker.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { Tabs } from '../ui/Tabs.tsx';
 import { postWithProgress } from '../api.ts';
@@ -45,7 +46,7 @@ export const useImportRequest = () =>
 /** Import a folder of Markdown files (an Obsidian vault works) or a Lanka canvas zip as a new private canvas, or issues
  *  from another tracker (`TrackerImport`). */
 export function ImportDialog({
-  projects,
+  destinations,
   canvases,
   projectId: initial,
   canvasId,
@@ -53,7 +54,7 @@ export function ImportDialog({
   onClose,
   onDone,
 }: {
-  projects: ProjectInfo[];
+  destinations: Destination[];
   canvases: CanvasEntry[];
   projectId?: string;
   canvasId?: string;
@@ -62,8 +63,8 @@ export function ImportDialog({
   onDone(id: string): void;
 }) {
   const [tab, setTab] = useState<ImportTab>(firstTab);
-  const choices = projects.filter((p) => p.canCreate || (canvasId && p.id === initial));
-  const [projectId, setProjectId] = useState(initial && choices.some((p) => p.id === initial) ? initial : choices[0]?.id);
+  const choices = destinations.flatMap((s) => s.projects).filter((p) => p.canCreate || (tab === 'tracker' && canvasId && p.id === initial));
+  const [projectId, setProjectId] = useState(initial ?? choices[0]?.id);
   const project = choices.find((p) => p.id === projectId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -72,7 +73,8 @@ export function ImportDialog({
   const zip = useRef<HTMLInputElement>(null);
 
   const send = async (form: FormData) => {
-    if (projectId) form.append('projectId', projectId);
+    if (!project || busy) return;
+    form.append('projectId', project.id);
     setBusy(true);
     setError(undefined);
     try {
@@ -105,17 +107,8 @@ export function ImportDialog({
     void send(form);
   };
 
-  const projectPicker = choices.length > 1 && !result && (
-    <label className="field">
-      Project
-      <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-        {choices.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-    </label>
+  const projectPicker = !result && (
+    <DestinationPicker spaces={destinations} source={initial} choices={choices} value={project?.id} onChange={setProjectId} disabled={busy} />
   );
 
   return (
@@ -139,7 +132,7 @@ export function ImportDialog({
               <Suspense fallback={<p className="muted small"><Loading /></p>}>
                 <TrackerImport key={project.id} project={project} canvases={canvases} canvasId={project.id === initial ? canvasId : undefined} onDone={onDone} />
               </Suspense>
-            ) : (
+            ) : !choices.length && (
               <p className="form-error" role="alert">
                 Join or create a project first.
               </p>
@@ -149,7 +142,7 @@ export function ImportDialog({
           <>
             <p>
               <b>{result.title}</b>: {result.notes} note{result.notes === 1 ? '' : 's'}
-              {result.files ? `, ${result.files} file${result.files === 1 ? '' : 's'}` : ''}.{result.skipped ? ` ${result.skipped} other file${result.skipped === 1 ? ' was' : 's were'} skipped.` : ''} It's private to you; use Share to open it up.
+              {result.files ? `, ${result.files} file${result.files === 1 ? '' : 's'}` : ''}.{result.skipped ? ` ${result.skipped} other file${result.skipped === 1 ? ' was' : 's were'} skipped.` : ''} Saved to {project?.name ?? 'your project'}.
             </p>
             <button className="btn primary" onClick={() => onDone(result.id)}>
               Open it
@@ -160,17 +153,17 @@ export function ImportDialog({
             <p className="muted small">A folder of Markdown files becomes a canvas with a note per file and a group per subfolder; its images come along, long files become pages, and links between the files stay as written. Obsidian vaults work. A zip exported from Lanka comes back as it was.</p>
             {projectPicker}
             <div className="picker">
-              <button className="btn" disabled={busy || !projectId} onClick={() => folder.current?.click()}>
+              <button className="btn" disabled={busy || !project} onClick={() => folder.current?.click()}>
                 <FolderOpen size={14} /> A folder…
               </button>
-              <button className="btn" disabled={busy || !projectId} onClick={() => zip.current?.click()}>
+              <button className="btn" disabled={busy || !project} onClick={() => zip.current?.click()}>
                 <FileArchive size={14} /> A zip…
               </button>
             </div>
             <input ref={folder} type="file" hidden multiple {...{ webkitdirectory: '' }} onChange={(e) => fromFolder(e.target.files)} />
             <input ref={zip} type="file" hidden accept=".zip,application/zip" onChange={(e) => fromZip(e.target.files)} />
             {busy && <p className="muted small">Importing…</p>}
-            {!projectId && <p className="form-error" role="alert">Join or create a project first.</p>}
+            {!choices.length && <p className="form-error" role="alert">Join or create a project first.</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
           </>
         )}

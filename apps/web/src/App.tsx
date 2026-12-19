@@ -19,7 +19,7 @@ import { asIn, purgeCanvas, refreshLibrary, refreshLibrarySoon, renameCanvas, re
 import { AgentsWindow } from './agents/AgentsWindow.tsx';
 import { openAsk, openChat, openReport } from './agents/useReports.ts';
 import { TourHost } from './onboarding/Tour.tsx';
-import { Toasts, useNotifications } from './notifications/Bell.tsx';
+import { Toasts, useNotifications, workspaceInbox } from './notifications/Bell.tsx';
 import { CreateCanvasDialog } from './projects/CreateCanvasDialog.tsx';
 import { closeImport, ImportDialog, useImportRequest } from './projects/ImportDialog.tsx';
 import { TemplateDialog } from './projects/TemplateDialog.tsx';
@@ -29,11 +29,11 @@ import { JoinPage } from './hosting/JoinPage.tsx';
 import { SyncConflicts } from './hosting/SyncConflicts.tsx';
 import { TokensDialog } from './agents/TokensDialog.tsx';
 import { HelpDialog } from './shell/HelpDialog.tsx';
-import { AboutDialog } from './shell/AboutDialog.tsx';
+import { AboutHost, showAbout } from './shell/AboutDialog.tsx';
 import { LookDialog } from './shell/LookDialog.tsx';
 import { ProjectsTree, TrashList, useSidebarPrefs, ViewOptions } from './projects/Sidebar.tsx';
 import { ShellPortal, ShellProvider, useShell } from './shell/context.tsx';
-import { useWorkspaces, WorkspaceRail, WorkspaceHome } from './shell/Workspaces.tsx';
+import { useWorkspaces, WorkspaceRail, WorkspaceHome, WorkspacePeople } from './shell/Workspaces.tsx';
 import { Nav } from './shell/Nav.tsx';
 import { Palette, type Command } from './shell/Palette.tsx';
 import { modKey } from './shell/PageHead.tsx';
@@ -83,14 +83,18 @@ export function App() {
   useEffect(() => loadSession(), [loadSession]);
 
   if (!session) return <main className="auth">{error ? <p className="form-error" role="alert">{error}</p> : <p className="muted"><Loading /></p>}</main>;
-  if (session.firstStart) return (
-    <FirstStart onDone={loadSession} providers={(clis) => (
-      <Suspense fallback={<Loading />}>
-        <ProviderSetup initial={clis} onStart={loadSession} />
-      </Suspense>
-    )} />
+  return (
+    <>
+      {session.firstStart ? (
+        <FirstStart onDone={loadSession} providers={(clis) => (
+          <Suspense fallback={<Loading />}>
+            <ProviderSetup initial={clis} onStart={loadSession} />
+          </Suspense>
+        )} />
+      ) : <Workspace key={session.user.id} me={session.user} />}
+      <AboutHost onSettings={session.firstStart ? undefined : () => navigate('/settings')} />
+    </>
   );
-  return <Workspace key={session.user.id} me={session.user} />;
 }
 
 function Workspace({ me }: { me: AppUser }) {
@@ -127,7 +131,6 @@ function Workspace({ me }: { me: AppUser }) {
   const [error, setError] = useState<string>();
   useEffect(() => setError(shared.error), [shared.error]);
   const [dialog, setDialog] = useState<
-    | 'about'
     | 'look'
     | 'help'
     | 'tokens'
@@ -294,7 +297,6 @@ function Workspace({ me }: { me: AppUser }) {
           }}
         />
       )}
-      {dialog === 'about' && <AboutDialog onSettings={() => navigate('/settings')} onClose={() => setDialog(undefined)} />}
       {typeof dialog === 'object' && 'issue' in dialog && (
         <IssueDialog
           issue={dialog.issue}
@@ -329,6 +331,7 @@ function Workspace({ me }: { me: AppUser }) {
         <CreateCanvasDialog
           projects={library.projects}
           duplicate={dialog.duplicate}
+          destinations={workspaces.destinations}
           onClose={() => setDialog(undefined)}
           onCreated={(entry) => {
             setDialog(undefined);
@@ -350,7 +353,7 @@ function Workspace({ me }: { me: AppUser }) {
       )}
       {typeof dialog === 'object' && 'import' in dialog && (
         <ImportDialog
-          projects={library.projects}
+          destinations={workspaces.destinations}
           canvases={library.canvases}
           projectId={dialog.import}
           onClose={() => setDialog(undefined)}
@@ -362,7 +365,7 @@ function Workspace({ me }: { me: AppUser }) {
       )}
       {importAsked && (
         <ImportDialog
-          projects={library.projects}
+          destinations={workspaces.destinations}
           canvases={library.canvases}
           projectId={importAsked.projectId}
           canvasId={importAsked.canvasId}
@@ -431,12 +434,12 @@ function Workspace({ me }: { me: AppUser }) {
   const nav = (
     <Nav
       workspace={scope.host ? scope.name : undefined}
+      members={<WorkspacePeople key={scope.key} space={scope} />}
       showWorkspaces={workspaces.hidden ? workspaces.toggle : undefined}
       me={me}
-      notes={notes}
+      notes={workspaceInbox(notes, workspaces.includes)}
       projects={scope.projects}
       tasksBadge={tasksBadge}
-      onAbout={() => setDialog('about')}
       onPersonalize={() => setDialog('look')}
       onHelp={() => setDialog('help')}
       onDeleted={() => setDialog('deleted')}
@@ -533,7 +536,13 @@ function Workspace({ me }: { me: AppUser }) {
           onNewProject={scope.host ? undefined : newProject}
           onDialog={(d) => setDialog(d)}
         />
-        <AgentsWindow me={me} projects={library.projects} onOpenCanvas={(id, node) => navigate(canvasPath(id, node))} onTokens={() => setDialog('tokens')} />
+        <AgentsWindow
+          me={me}
+          projects={library.projects}
+          workspaceForCanvas={workspaces.labelForCanvas}
+          onOpenCanvas={(id, node) => navigate(canvasPath(id, node))}
+          onTokens={() => setDialog('tokens')}
+        />
         <Personal me={me} />
         <TourHost onConnect={() => navigate('/settings/ai')} />
         </RepoContext.Provider>
@@ -552,7 +561,7 @@ function PaletteHost({
   projects: ProjectInfo[];
   onNewCanvas?(): void;
   onNewProject?(): void;
-  onDialog(d: 'about' | 'look' | 'help' | 'tokens' | 'deleted'): void;
+  onDialog(d: 'look' | 'help' | 'tokens' | 'deleted'): void;
 }) {
   const shell = useShell();
   if (!shell.palette) return null;
@@ -570,7 +579,7 @@ function PaletteHost({
     { id: 'usage', label: 'Usage', icon: ChartNoAxesColumn, words: 'assistant cost activity tokens', run: () => navigate('/settings/usage') },
     { id: 'tokens', label: 'API tokens…', icon: KeyRound, words: 'advanced settings', run: () => navigate('/settings/advanced') },
     { id: 'settings', label: 'Settings…', icon: Settings, words: 'backups updates accounts hosts git', run: () => navigate('/settings') },
-    { id: 'about', label: 'About Lanka…', icon: Info, words: 'version licence', run: () => onDialog('about') },
+    { id: 'about', label: 'About Lanka…', icon: Info, words: 'version licence', run: () => showAbout() },
   ];
   return <Palette {...lists} commands={commands} onClose={() => shell.setPalette(false)} />;
 }

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Archive, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserPlus } from 'lucide-react';
 import { TeamLogo } from './Brand.tsx';
+import { Updates } from './Updates.tsx';
 import { Field } from '../../web/src/ui/Field.tsx';
 import { askConfirm } from '../../web/src/ui/confirm.tsx';
 import { intent } from '../../web/src/motion.ts';
@@ -413,7 +414,7 @@ export function People() {
         </button>
       </PageHead>
       <div className="page-body">
-        <p className="lead muted">Everyone with an account on this host. Nobody has a password: each computer signs in with its own key.</p>
+        <p className="lead muted">Everyone with an account on this host. Each registered computer signs in with its own key.</p>
         {!people.data ? (
           <Loading error={people.error} />
         ) : people.data[0].people.length === 0 ? (
@@ -486,8 +487,9 @@ function AddPerson({ teams, onClose, done }: { teams: Team[]; onClose(): void; d
   );
 }
 
-export function PersonPage({ id }: { id: string }) {
+export function PersonPage({ id, passwords }: { id: string; passwords: boolean }) {
   const { act, say, showLink } = useAdmin();
+  const [resetting, setResetting] = useState(false);
   const d = useLoad(async () => {
     const [list, devices] = await Promise.all([call<{ people: Person[] }>('people.list'), call<{ devices: Device[] }>('people.devices', { person: id })]);
     const person = list.people.find((p) => p.id === id);
@@ -502,11 +504,28 @@ export function PersonPage({ id }: { id: string }) {
       say(said);
       d.reload();
     });
-  const recover = () =>
-    act(async () => {
+  const reset = async () => {
+    const question = `Verify ${p.name}’s identity independently before sharing a reset link for ${p.contactEmail}. Once they use it, all existing devices will be revoked. Create a reset link?`;
+    if (!(await askConfirm(question, { ok: 'Create reset link', danger: true }))) return;
+    setResetting(true);
+    await act(async () => {
+      const made = await call<LinkMade>('people.resetPassword', { user: id });
+      showLink({
+        title: `Password reset for ${p.name}`,
+        made,
+        code: true,
+        what: 'Send the link and code separately to the verified account holder. Using the link and code to set a new password revokes all existing devices.',
+      });
+    });
+    setResetting(false);
+  };
+  const recover = async () => {
+    if (!(await askConfirm(`Verify ${p.name}’s identity first. Anyone with this link and password can add a computer to their account. Existing devices stay signed in.`, { ok: 'Create recovery link' }))) return;
+    await act(async () => {
       const made = await call<LinkMade>('people.recover', { person: id });
       showLink({ title: `Recovery link for ${p.name}`, made, what: `Open the link in Lanka on ${p.name}’s new computer and type the password: it signs in to their account with a key of its own.` });
     });
+  };
   const remove = async () => {
     if (!(await askConfirm(`Remove ${p.name}’s account, its computers and memberships? This can’t be undone.`, { ok: 'Remove', danger: true }))) return;
     if (await change('people.remove', `${p.name} is removed.`)) go('people');
@@ -522,6 +541,9 @@ export function PersonPage({ id }: { id: string }) {
   return (
     <>
       <PageHead title={p.name} crumb={{ label: 'People', to: href('people') }}>
+        {passwords && p.contactEmail && (
+          <button className="btn" disabled={resetting || p.suspended} onClick={() => void reset()}>Reset password</button>
+        )}
         <button className="btn" onClick={() => void recover()}>
           <Link2 size={14} />
           Recovery link
@@ -927,6 +949,7 @@ export function Health() {
             {stat('Last backup', !last ? 'None yet' : last.ok ? `${when(last.at)}${last.warning ? ` (${last.warning})` : ''}` : <span className="danger-text">Failed {when(last.at)}: {last.error}</span>)}
           </dl>
         )}
+        <Updates />
       </div>
     </>
   );

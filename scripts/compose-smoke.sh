@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 temporary=$(mktemp -d /tmp/lanka-smoke-XXXXXXXX)
 project=$(basename "$temporary" | tr A-Z a-z)
 export LANKA_HOST_URL=https://lanka.example.com LANKA_HOST_WEB_ADMIN=1 LANKA_HOST_DOWNLOAD_URL=
+export LANKA_HOST_PASSWORDS=1
 export LANKA_HOST_HTTP_PORT=0 LANKA_BUILD_CONTEXT=.
 compose() { docker compose --env-file /dev/null -p "$project" -f compose.yaml "$@"; }
 cleanup() {
@@ -23,6 +24,9 @@ admin_page() {
 }
 test "$(admin_page '')" = 200
 test "$(admin_page api/context)" = 401
+compose exec -T lanka curl -fsS --noproxy '*' -H 'Host: lanka.example.com' http://127.0.0.1:3400/ | grep -q 'Request access'
+compose exec -T lanka curl -fsS --noproxy '*' -H 'Host: lanka.example.com' -H 'Origin: https://lanka.example.com' \
+  -H 'Content-Type: application/json' --data '{"name":"Test","email":"test@example.test"}' http://127.0.0.1:3400/api/access-requests | grep -q '"ok":true'
 compose exec -T lanka lanka-host admin-link >/dev/null
 compose exec -T lanka lanka-host first-admin Ann --team Pilot >/dev/null
 compose exec -T lanka lanka-host teams invite Pilot --uses 1 >/dev/null

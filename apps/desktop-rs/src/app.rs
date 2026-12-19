@@ -391,7 +391,8 @@ fn app_menu(app: &AppHandle, state: &UpdateState) -> tauri::Result<Menu<Wry>> {
         "Lanka",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some("About Lanka"), None)?,
+            &MenuItem::with_id(app, "about-lanka", "About Lanka…", true, None::<&str>)?,
+            &MenuItem::with_id(app, "update-check", "Check for Updates…", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, None)?,
             &PredefinedMenuItem::separator(app)?,
@@ -454,8 +455,13 @@ fn app_menu(app: &AppHandle, state: &UpdateState) -> tauri::Result<Menu<Wry>> {
     ])?;
     menu.append(&window)?;
     let updates = update_items(app, state)?;
-    if !updates.is_empty() {
+    if !updates.is_empty() || !cfg!(target_os = "macos") {
         let help = Submenu::new(app, "Help", true)?;
+        #[cfg(not(target_os = "macos"))]
+        help.append_items(&[
+            &MenuItem::with_id(app, "about-lanka", "About Lanka…", true, None::<&str>)?,
+            &MenuItem::with_id(app, "update-check", "Check for Updates…", true, None::<&str>)?,
+        ])?;
         for item in &updates {
             help.append(item)?;
         }
@@ -500,6 +506,12 @@ pub fn menu_action(shell: &Arc<Shell>, id: &str) {
             let auto = shell.app.autolaunch();
             let _ = if auto.is_enabled().unwrap_or(false) { auto.disable() } else { auto.enable() };
             shell.refresh_menus();
+        }
+        "about-lanka" | "update-check" => {
+            shell.show();
+            let check = id == "update-check";
+            let page = if check { "releases/latest" } else { "" };
+            shell.go(&format!("if(window.dispatchEvent(new CustomEvent('lanka-about',{{detail:{check},cancelable:true}}))) window.open('https://github.com/YlitaloJuha/lanka/{page}','_blank','noreferrer')"));
         }
         "update-restart" => shell.restart_to_update(),
         "update-download" => {

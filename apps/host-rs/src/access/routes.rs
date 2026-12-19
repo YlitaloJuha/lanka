@@ -136,6 +136,16 @@ pub async fn join_page_route(State(host): State<Shared>, Path(token): Path<Strin
             ),
         };
     }
+    if let Ok(Some(r)) = super::password::reset(&host, &token) {
+        return html(
+            200,
+            join_page(
+                "Reset password",
+                &format!("Open Lanka to reset the password for {}. This signs out all computers.", r.user.name),
+                Some(&link),
+            ),
+        );
+    }
     if let Ok(Some(personal)) = super::requests::find(&host.db, &token) {
         let target = personal
             .project
@@ -225,15 +235,14 @@ pub async fn add_device(State(host): State<Shared>, mut call: Call) -> Answer {
     open(&host, &mut call)?;
     let u = call.user()?.clone();
     let b = call.json(&[("publicKey", KEY), ("deviceName", DEVICE_NAME)], &["publicKey"]).await?;
-    let device_id = host.auth.add_device(&u.id, str_of(&b, "publicKey"), str_of(&b, "deviceName"))?;
-    host.auth.bind_session(&u.session, &device_id)?;
+    let device_id = host.auth.register_device(&u, str_of(&b, "publicKey"), str_of(&b, "deviceName"))?;
     created(json!({ "deviceId": device_id }))
 }
 
 pub async fn device_invite(State(host): State<Shared>, mut call: Call) -> Answer {
     open(&host, &mut call)?;
     let u = call.user()?.clone();
-    created(to_json(host.auth.device_invite(&u.id, "device", None).await?))
+    created(to_json(host.auth.invite_from_session(&u).await?))
 }
 
 pub async fn revoke_device(State(host): State<Shared>, Path(id): Path<String>, mut call: Call) -> Answer {
@@ -259,7 +268,12 @@ pub async fn join_check(State(host): State<Shared>, mut call: Call) -> Answer {
         });
     }
     if let Some(personal) = super::requests::find(&host.db, token)? {
-        return ok(personal.preview());
+        let mut preview = personal.preview();
+        preview["enroll"] = json!(host.auth.passwords.enabled());
+        return ok(preview);
+    }
+    if let Some(r) = super::password::reset(&host, token)? {
+        return ok(json!({"kind":"device","account":r.user,"enroll":true,"reset":true}));
     }
     if let Some(device) = host.auth.find_device_invite(token)? {
         return ok(json!({ "kind": "device", "account": device.user }));
@@ -276,6 +290,7 @@ pub async fn join(State(host): State<Shared>, mut call: Call) -> Answer {
             &[
                 ("token", TOKEN),
                 ("password", CODE),
+                ("registration", text(1, 1024)),
                 ("name", NAME),
                 ("publicKey", KEY),
                 ("deviceName", DEVICE_NAME),
@@ -290,6 +305,9 @@ pub async fn join(State(host): State<Shared>, mut call: Call) -> Answer {
                 return Err(AccessError::status("This invitation is for a new computer without an account here.", 409));
             }
             return ok(super::requests::redeem(&host, personal, &b, &call.caller).await?);
+        }
+        if let Some(r) = super::password::reset(&host, token)? {
+            return ok(to_json(super::password::redeem(&host, r, &b, &call.caller).await?));
         }
         if host.auth.find_device_invite(token)?.is_none() {
             return Err(AccessError::status(GONE_LINK, 404));

@@ -52,10 +52,54 @@ function ServerAddress({ back }: { back(): void }) {
   );
 }
 
+function PasswordLogin({ back }: { back(): void }) {
+  const [address, setAddress] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const href = serverPage(address);
+  const login = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!href || busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const account = await api.passwordLogin(new URL(href).origin, email.trim(), password);
+      announce(`Signed in as ${account.name}`);
+      replacePath('/settings/accounts');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <LaunchCard level={2} title="Sign in with password" help="Connect this computer to a server where you’ve already created a password.">
+      <form className="launch-body" onSubmit={login}>
+        <Field label="Server address" error={address.trim() && !href ? 'Enter a domain or HTTPS address.' : undefined}>
+          <input autoFocus required inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="team.example" maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} />
+        </Field>
+        <Field label="Email">
+          <input required type="email" autoComplete="username" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Password" hint="Forgot your password? Ask the server administrator for a reset link.">
+          <input required type="password" autoComplete="current-password" maxLength={256} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button data-intent="join" disabled={busy || !href || !email || !password} className="btn primary large">{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="button" className="btn large" disabled={busy} onClick={back}>I have a link</button>
+      </form>
+    </LaunchCard>
+  );
+}
+
 function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
   const [request, setRequest] = useState(false);
+  const [login, setLogin] = useState(false);
+  if (login) return <PasswordLogin back={() => setLogin(false)} />;
   if (request) return <ServerAddress back={() => setRequest(false)} />;
   const preview = (e: FormEvent) => {
     e.preventDefault();
@@ -86,6 +130,7 @@ function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
           Preview invitation
         </button>
         <button type="button" className="btn large" onClick={() => setRequest(true)}>Request access</button>
+        <button type="button" className="btn large" onClick={() => setLogin(true)}>Sign in with password</button>
       </form>
     </LaunchCard>
   );
@@ -121,6 +166,8 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   const [check, setCheck] = useState<JoinCheck>();
   const [error, setError] = useState<string>();
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [name, setName] = useState(me.name);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -149,10 +196,14 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   const join = async (e: FormEvent) => {
     e.preventDefault();
     if (!check || busy) return;
+    if (check.enroll && newPassword !== confirmation) {
+      setError('The passwords don’t match.');
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
-      const joined = await api.join({ host: check.host, token, password: password.trim(), ...(check.account || device ? {} : { name: name.trim() }) });
+      const joined = await api.join({ host: check.host, token, password: password.trim(), ...(check.enroll ? { newPassword } : {}), ...(check.account || device ? {} : { name: name.trim() }) });
       // Closing Settings or going back must not restore a used invitation.
       if (joined.projectId) {
         announce(`You joined ${joined.name}`);
@@ -171,6 +222,8 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   const where = check ? hostName(check.host) : hostName(host);
   const title = !check ? (
     `Invitation on ${where}`
+  ) : check.reset ? (
+    <>Reset password for <b>{check.name}</b> on <b>{where}</b></>
   ) : device && !personal ? (
     <>
       Add this computer to <b>{check.name}</b> on <b>{where}</b>
@@ -198,6 +251,8 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
       help={
         alreadyRegistered ? (
           <>You already have an account on this server. Ask the administrator to grant access to your existing account.</>
+        ) : check?.reset ? (
+          <>This signs out all computers and reconnects only this one. Your administrator cannot read the password you choose here.</>
         ) : personal ? (
           <><b>{check.name}</b>, you’re invited{check.role ? ' as ' + ROLE[check.role] : ''}. This invitation works once.</>
         ) : check && check.kind === 'project' ? (
@@ -220,8 +275,8 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
         ) : (
           <form className="launch-body" onSubmit={join}>
             <Field
-              label={personal ? 'Invitation code' : device ? 'Password that came with the link' : 'Invite password'}
-              hint={personal ? 'Enter the one-time password from your administrator.' : 'Ask the person who sent you the link for its password.'}
+              label={personal || check.enroll ? 'Invitation code' : device ? 'Password that came with the link' : 'Invite password'}
+              hint={personal || check.enroll ? 'Enter the one-time password from your administrator.' : 'Ask the person who sent you the link for its password.'}
             >
               <input
                 autoFocus
@@ -235,6 +290,16 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
                 placeholder="abcd-efgh"
               />
             </Field>
+            {check.enroll && (
+              <>
+                <Field label="New password" hint="Use at least 15 characters. Your password stays on this computer.">
+                  <input required type="password" autoComplete="new-password" minLength={15} maxLength={256} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                </Field>
+                <Field label="Confirm password">
+                  <input required type="password" autoComplete="new-password" maxLength={256} value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+                </Field>
+              </>
+            )}
             {device ? null : check.account ? (
               <p className="launch-note">
                 You join as <b>{check.account.name}</b>, your account on {where}.
@@ -250,7 +315,7 @@ function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
               </p>
             )}
             <button data-intent="join" className="btn primary large" disabled={busy || !password.trim() || !asName}>
-              {busy ? 'Joining…' : device && !personal ? 'Add this computer' : `Join as ${asName || '…'}`}
+              {busy ? 'Connecting…' : check.reset ? 'Reset password' : device && !personal ? 'Add this computer' : `Join as ${asName || '…'}`}
             </button>
           </form>
         ))}

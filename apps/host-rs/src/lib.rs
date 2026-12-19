@@ -5,6 +5,7 @@ pub mod admin;
 pub mod base;
 pub mod blobs;
 mod brand;
+mod mail;
 pub mod ops;
 pub mod sync;
 
@@ -55,6 +56,7 @@ pub struct Host {
     pub data: PathBuf,
     pub started: Instant,
     pub(crate) web_admin: OnceLock<admin::web::WebAdmin>,
+    mail: OnceLock<mail::Mailer>,
     download_url: OnceLock<String>,
     listened: OnceLock<String>,
     admin: Mutex<Option<admin::socket::AdminSocket>>,
@@ -128,6 +130,7 @@ pub async fn create_host(opts: HostOptions) -> Result<Arc<Host>, String> {
         data: opts.data.clone(),
         started: Instant::now(),
         web_admin: OnceLock::new(),
+        mail: OnceLock::new(),
         download_url: OnceLock::new(),
         listened: OnceLock::new(),
         admin: Mutex::new(None),
@@ -176,6 +179,9 @@ pub fn router(host: Arc<Host>) -> Router {
         .route("/api/devices", get(r::devices).post(r::add_device))
         .route("/api/devices/invite", post(r::device_invite))
         .route("/api/devices/{id}", delete(r::revoke_device))
+        .route("/api/password/register", post(access::password::register))
+        .route("/api/password/start", post(access::password::start))
+        .route("/api/password/finish", post(access::password::finish))
         .route("/api/join/check", post(r::join_check))
         .route("/api/join", post(r::join))
         .route("/api/projects", get(r::my_projects).post(r::create_project))

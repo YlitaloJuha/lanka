@@ -138,8 +138,18 @@
   color: var(--accent-strong);
 }
 
-.shell-left:not(.is-rail) .nav-top:not(.mac-bar) .nav-mark:has(.brand-word) .brand-mark {
-  display: none;
+/* Let the arrows yield to the brand when the sidebar narrows or the workspaces toggle appears. */
+.nav-brand-tools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  container: brand-tools / inline-size;
+}
+.nav-brand-tools .nav-history { display: flex; }
+.nav-brand-tools .brand-word { max-width: 100%; }
+@container brand-tools (max-width: 146px) {
+  .nav-brand-tools .nav-history { display: none; }
 }
 
 .shell-left:not(.is-rail) .nav-top {
@@ -488,8 +498,8 @@
   padding: 0 var(--space-3);
   gap: var(--space-3);
 }
-.mac-bar .nav-site .brand-word { height: 14px; width: auto; color: var(--fg); }
-.mac-bar .brand-mark { flex: none; width: 18px; height: 18px; }
+:is(.mac-bar, .nav-brand-tools) .nav-site .brand-word { height: 14px; width: auto; color: var(--fg); }
+:is(.mac-bar, .nav-brand-tools) .brand-mark { flex: none; width: 18px; height: 18px; }
 .mac-bar .nav-history { display: flex; }
 .nav-top .icon { width: var(--control); height: var(--control); color: var(--button-muted); }
 .mac-bar .icon:hover:not(:disabled) { background: var(--frame-hover); color: var(--fg); }
@@ -1766,3 +1776,29 @@ html.is-look-change::view-transition-new(lk-page) {
 }
 .ws-title svg { flex: none; }
 .ws-title:hover { background: var(--frame-hover); }
+
+.ws-people {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  max-height: 48vh;
+}
+.ws-people li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.ws-people li + li { border-top: 1px solid var(--line); }
+.ws-people li > span:first-child {
+  display: grid;
+  place-items: center;
+  width: var(--control-lg);
+  aspect-ratio: 1;
+  background: var(--frame-active);
+  border-radius: 50%;
+  font-size: var(--text-small);
+}

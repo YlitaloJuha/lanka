@@ -375,7 +375,8 @@ async fn make_now(host: &Host, now: DateTime<Utc>) -> Result<BackupInfo, String>
         let mark = {
             let copy = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|e| e.to_string())?;
             // A restore must not reactivate a personal invitation used or revoked after this snapshot.
-            copy.execute("DELETE FROM personal_invite", []).map_err(|e| e.to_string())?;
+            copy.execute_batch("DELETE FROM personal_invite; DELETE FROM password_reset;")
+                .map_err(|e| e.to_string())?;
             let mut missing = Vec::new();
             let (mut count, mut bytes) = (0, 0);
             for (hash, size) in indexed(&copy).map_err(|e| e.to_string())? {
@@ -484,7 +485,7 @@ mod tests {
         host.sync.docs().put("canvas:p1:c1", "p1", &[0, 0]).unwrap();
 
         let args = serde_json::json!({"team":"team","name":"Bea","email":"bea@example.test"});
-        crate::access::requests::admin(&host.db, "https://example.test", "requests.invite", args.as_object().unwrap())
+        crate::access::requests::admin(&host, "https://example.test", "requests.invite", args.as_object().unwrap())
             .await
             .unwrap();
         let first = make(&host).await.unwrap();

@@ -100,7 +100,7 @@ function Invitations({ team, teams, select, inbox }: { inbox: Inbox; team: Team;
       {(!data || error) && <Loading error={error} />}
       {data && <TeamInvites team={team} {...data} reload={reload} />}
       {data && dialog === 'shared' && <TeamInvite team={team} projects={data.projects} reload={reload} onClose={() => setDialog(undefined)} />}
-      {dialog === 'person' && <PersonalInvitation initialTeam={team.id} teams={teams} reload={inbox.reload} onClose={() => setDialog(undefined)} />}
+      {dialog === 'person' && <PersonalInvitation initialTeam={team.id} canEmail={inbox.canEmail} teams={teams} reload={inbox.reload} onClose={() => setDialog(undefined)} />}
     </Block>
   );
 }

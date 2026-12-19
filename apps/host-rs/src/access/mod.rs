@@ -5,6 +5,7 @@ pub mod auth;
 pub mod codes;
 pub mod http;
 pub mod invites;
+pub mod password;
 pub mod requests;
 pub mod routes;
 pub mod store;
