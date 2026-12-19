@@ -260,6 +260,6 @@ mod tests {
             json!(["## Requirements\nUse steel"])
         );
         assert_eq!(result["unreadable"], json!([]));
-        e.close();
+        e.close().unwrap();
     }
 }

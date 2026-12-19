@@ -4,11 +4,11 @@
 
 ## The desktop app
 
-**Lanka 1.0.0 is available as source.** [Build the desktop app](#building-the-app) for your computer. When installers are published, they will appear on the [GitHub releases page](https://github.com/YlitaloJuha/lanka/releases). The Apple silicon build uses a disk image (`.dmg`) and the Windows x64 build uses an installer (`-setup.exe`). Check the notes for that build’s signing status.
+Choose the [Lanka 1.0.0 release](https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0) for installers or [build the desktop app](#building-the-app) from source. On Apple silicon, open the disk image and drag Lanka to Applications. The Windows x64 installer lacks a publisher signature and may trigger a SmartScreen warning. Check the source and verify the download against the release checksum before running it.
 
 **Install on a Mac.** Open the disk image, drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
 
-**Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.0. This version upgrades the journal to schema 55 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
+**Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.0. This version upgrades the journal to schema 56 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
 
 On first launch, enter your name and choose Mouse or Trackpad. You can start working locally without creating a team account.
 

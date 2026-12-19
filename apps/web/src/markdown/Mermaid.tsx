@@ -148,8 +148,8 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
   const dark = useDark();
   const layout = useDiagramLayout();
   const ownFlow = useMemo(() => !!ownFlowchart(code), [code]);
-  const flowPlaces = useFlowPlaces(ownFlow ? place : undefined, !!diagram);
-  const free = ownFlow && flowPlaces.places ? JSON.stringify(flowPlaces.places) : '';
+  const { places: manualPlaces, set: setPlaces } = useFlowPlaces(ownFlow ? place : undefined, !!diagram);
+  const free = ownFlow && manualPlaces ? JSON.stringify(manualPlaces) : '';
   // The picture on screen and the text it came from; a new one replaces it only once it has rendered
   const [shown, setShown] = useState<Picture | undefined>(() => firstPicture(code, dark, layout, place, free));
   const svg = shown?.svg;
@@ -174,6 +174,14 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
   const pendingNew = useRef<{ before: Set<string>; groups: Set<string>; at: number; spot?: { x: number; y: number }; placed?: string } | undefined>(undefined);
   const model = useMemo(() => (diagram ? diagramModel(diagram.block) : undefined), [diagram]);
   const byMermaidId = useMemo(() => new Map([...(model?.mermaidIds ?? [])].map(([id, mid]) => [mid, id])), [model]);
+
+  // Flowchart shapes are `…-flowchart-<id>-<n>`
+  const nodeAt = useCallback((el: Element) => {
+    const g = el.closest(SHAPE_G);
+    const mid = g && /-flowchart-(.+)-\d+$/.exec(g.id)?.[1];
+    const id = mid ? byMermaidId.get(mid) : undefined;
+    return g && id ? { g, id } : undefined;
+  }, [byMermaidId]);
 
   useLayoutEffect(() => {
     shownRef.current = shown;
@@ -296,7 +304,7 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
         g.append(handle);
       }
     }
-  }, [svg, editable]);
+  }, [svg, editable, nodeAt]);
 
   // Spec tracking: states, owners and votes, for viewers too
   const votesApi = useContext(VotesContext);
@@ -392,7 +400,7 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
     if (!diagram) return;
     if (edit.op === 'add' || edit.op === 'addNode' || edit.op === 'addGroup') {
       const from = (edit.op === 'addNode' && pop?.kind === 'empty') || (edit.op === 'add' && pop?.kind === 'connect') ? pop.anchor : undefined;
-      const spot = from && flowPlaces.places && flowPlaces.set ? spotAt(from.left, from.top) : undefined;
+      const spot = from && manualPlaces && setPlaces ? spotAt(from.left, from.top) : undefined;
       pendingNew.current = { before: new Set(ids()), groups: new Set(model?.groups?.map((g) => g.id)), at: Date.now(), ...(spot ? { spot } : {}) };
     }
     diagram.apply(edit);
@@ -400,7 +408,8 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
 
   useEffect(() => {
     const p = pendingNew.current;
-    if (!p || !box.current) return;
+    // The model can advance before the asynchronous SVG render finishes.
+    if (!p || !box.current || shownCode !== code) return;
     if (Date.now() - p.at > 5000) {
       pendingNew.current = undefined;
       return;
@@ -412,17 +421,18 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
       setPop({ kind: 'group', id: group.id, anchor: cluster.getBoundingClientRect() });
       return;
     }
-    const id = ids().find((x) => !p.before.has(x));
+    const id = model?.nodes.find((x) => !p.before.has(x.id))?.id;
     if (!id) return;
-    if (p.spot && p.placed !== id && flowPlaces.places && flowPlaces.set) {
+    if (p.spot && p.placed !== id && manualPlaces && setPlaces) {
       p.placed = id;
-      flowPlaces.set({ ...flowPlaces.places, [id]: p.spot });
+      setPlaces({ ...manualPlaces, [id]: p.spot });
       return;
     }
-    pendingNew.current = undefined;
     const el = [...box.current.querySelectorAll(SHAPE_G)].find((g) => nodeAt(g)?.id === id);
-    if (el) setPop({ kind: 'node', id, anchor: el.getBoundingClientRect(), fresh: true });
-  }, [svg]);
+    if (!el) return;
+    pendingNew.current = undefined;
+    setPop({ kind: 'node', id, anchor: el.getBoundingClientRect(), fresh: true });
+  }, [svg, shownCode, code, model, nodeAt, manualPlaces, setPlaces]);
 
   /** The subgraph (with an id) whose box holds `el`, innermost first. */
   const groupAt = (el: Element | null) => {
@@ -430,14 +440,6 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
     const id = g && box.current?.contains(g) ? /^lk-mermaid-[a-z0-9]+-(.+)$/.exec(g.id)?.[1] : undefined;
     // A subgraph named only by its title has no id an edit could use
     return g && id && model?.groups?.some((x) => x.id === id && !x.anon) ? { g, id } : undefined;
-  };
-
-  // Flowchart shapes are `…-flowchart-<id>-<n>`
-  const nodeAt = (el: Element) => {
-    const g = el.closest(SHAPE_G);
-    const mid = g && /-flowchart-(.+)-\d+$/.exec(g.id)?.[1];
-    const id = mid ? byMermaidId.get(mid) : undefined;
-    return g && id ? { g, id } : undefined;
   };
 
   /** A shape within SNAP px of the pointer, so a drop needn't land exactly on it. */
@@ -472,7 +474,7 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
     // Freeflow: the shape itself moves; its handles still connect
     const drawn = box.current?.querySelector<SVGSVGElement>(':scope > svg');
     const flow = flowOf(drawn);
-    if (flow && drawn && flowPlaces.places && flowPlaces.set && !(e.target as Element).closest('.lk-node-handle')) return moveShape(e, source.g as SVGGElement, drawn, flow, flowPlaces.set);
+    if (flow && drawn && manualPlaces && setPlaces && !(e.target as Element).closest('.lk-node-handle')) return moveShape(e, source.g as SVGGElement, drawn, flow, setPlaces);
     const r = source.g.getBoundingClientRect();
     const [x1, y1] = [r.left + r.width / 2, r.top + r.height / 2];
     const [sx, sy] = [e.clientX, e.clientY];
@@ -599,8 +601,8 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
 
   /** Ordered → Freeflow keeps the picture as it is; back to Ordered lays it out again, after a word (undo brings the places back). */
   const setMode = async (mode: 'ordered' | 'free') => {
-    const set = flowPlaces.set;
-    if (!set || (mode === 'free') === !!flowPlaces.places) return;
+    const set = setPlaces;
+    if (!set || (mode === 'free') === !!manualPlaces) return;
     if (mode === 'free') {
       const flow = flowOf(box.current?.querySelector(':scope > svg'));
       if (flow) set(placesOf(flow.layout));
@@ -771,7 +773,7 @@ export function MermaidBlock({ code: text, diagram, place }: { code: string; dia
             apply(e);
           }}
           onPickTarget={(i) => (setPop(undefined), setPicking(i))}
-          {...(ownFlow && flowPlaces.set ? { layout: { free: !!flowPlaces.places, onPick: (m: 'ordered' | 'free') => (setPop(undefined), void setMode(m)) } } : {})}
+          {...(ownFlow && setPlaces ? { layout: { free: !!manualPlaces, onPick: (m: 'ordered' | 'free') => (setPop(undefined), void setMode(m)) } } : {})}
           onClose={close}
         />
       )}

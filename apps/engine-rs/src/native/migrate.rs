@@ -656,7 +656,7 @@ fn converge(db: &Connection) -> R {
 }
 
 /// Before step 48 drops `canvas_state`: its rows become files in `ydocs/` (a file already there is newer and stays), set-aside ones go to `.bad/`.
-fn adopt_canvas_states(db: &Connection, store: &super::ydocs::YdocStore) -> Result<usize, rusqlite::Error> {
+fn adopt_canvas_states(db: &Connection, store: &super::ydocs::YdocStore) -> Result<usize, Box<dyn std::error::Error>> {
     let mut moved = 0;
     let read = |sql: &str| -> Result<Vec<(String, Vec<u8>, String)>, rusqlite::Error> {
         let mut st = db.prepare(sql)?;
@@ -673,22 +673,32 @@ fn adopt_canvas_states(db: &Connection, store: &super::ydocs::YdocStore) -> Resu
     if has(db, "canvas_state") {
         for (id, state, fingerprint) in read("SELECT canvas_id, state, fingerprint FROM canvas_state")? {
             let name = format!("canvas:{id}");
-            if !safe(&id) || store.get(&name).is_some() {
+            if !safe(&id) {
+                return Err("Invalid legacy canvas ID".into());
+            }
+            if let Some((_, existing)) = store.get(&name) {
+                if existing != state {
+                    store.put_aside(&name, &state)?;
+                }
                 continue;
             }
-            if store.put(&name, &state, Some(&fingerprint)).is_ok() {
-                moved += 1;
+            store.put(&name, &state, Some(&fingerprint))?;
+            if !store
+                .get(&name)
+                .is_some_and(|(header, bytes)| bytes == state && header["fingerprint"] == fingerprint)
+            {
+                return Err(format!("Could not verify migrated canvas {id}").into());
             }
+            moved += 1;
         }
-        db.execute_batch("DELETE FROM canvas_state")?;
     }
     if has(db, "canvas_state_bad") {
         for (id, state, _) in read("SELECT canvas_id, state, canvas_id FROM canvas_state_bad")? {
-            if safe(&id) {
-                store.put_aside(&format!("canvas:{id}"), &state);
+            if !safe(&id) {
+                return Err("Invalid legacy quarantine ID".into());
             }
+            store.put_aside(&format!("canvas:{id}"), &state)?;
         }
-        db.execute_batch("DELETE FROM canvas_state_bad")?;
     }
     Ok(moved)
 }
@@ -780,5 +790,39 @@ mod tests {
         assert!(!has(&db, "node_height"));
         assert_eq!(db.query_row("SELECT h FROM idx.node_height", [], |r| r.get::<_, i64>(0)).unwrap(), 5);
         assert!(has(&db, "milestone") && has(&db, "index_stamp") && has(&db, "ask_own") && has(&db, "agent_usage") && !has(&db, "contract_index"));
+    }
+
+    #[test]
+    fn blocked_transfer_keeps_legacy_rows_for_retry() {
+        let d = tempfile::tempdir().unwrap();
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE canvas_state(canvas_id TEXT,state BLOB,fingerprint TEXT);
+            INSERT INTO canvas_state VALUES ('first',X'0102','before'),('sample',X'0000','audit');",
+        )
+        .unwrap();
+        let file = d.path().join("canvas.sample.bin");
+        std::fs::create_dir(&file).unwrap();
+        let store = super::super::ydocs::YdocStore::new(d.path());
+        assert!(adopt_canvas_states(&db, &store).is_err());
+        assert_eq!(db.query_row("SELECT count(*) FROM canvas_state", [], |r| r.get::<_, i64>(0)).unwrap(), 2);
+        assert!(
+            std::fs::read_dir(d.path())
+                .unwrap()
+                .all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".tmp"))
+        );
+        std::fs::remove_dir(file).unwrap();
+        assert_eq!(adopt_canvas_states(&db, &store).unwrap(), 1);
+        assert_eq!(adopt_canvas_states(&db, &store).unwrap(), 0);
+        assert_eq!(store.get("canvas:first").unwrap().1, vec![1, 2]);
+        assert_eq!(store.get("canvas:sample").unwrap().1, vec![0, 0]);
+        store.put("canvas:first", b"newer", None).unwrap();
+        for _ in 0..2 {
+            assert_eq!(adopt_canvas_states(&db, &store).unwrap(), 0);
+        }
+        assert_eq!(store.get("canvas:first").unwrap().1, b"newer");
+        let copies: Vec<_> = std::fs::read_dir(d.path().join(".bad")).unwrap().collect();
+        assert_eq!(copies.len(), 1);
+        assert_eq!(std::fs::read(copies[0].as_ref().unwrap().path()).unwrap(), [1, 2]);
     }
 }

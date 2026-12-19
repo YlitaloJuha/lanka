@@ -74,6 +74,31 @@ function serve(dir: string): Promise<{ url: string; close(): void; asked: string
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Require a new engine session and a working workspace, even when engine.json survived Quit. */
+async function workspace(data: string, child: ReturnType<typeof spawn>, previousKey?: string) {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
+    try {
+      const { port, key } = JSON.parse(readFileSync(path.join(data, 'engine.json'), 'utf8'));
+      if (typeof key === 'string' && key.length >= 16 && key !== previousKey && Number.isInteger(port) && port > 0 && port <= 65535) {
+        const request = (body?: object) => fetch(`http://127.0.0.1:${port}/api/canvases`, {
+          method: body ? 'POST' : 'GET', headers: { cookie: `lanka-engine=${key}`, 'content-type': 'application/json' },
+          body: body && JSON.stringify(body), signal: AbortSignal.timeout(2000), redirect: 'error',
+        });
+        const response = await request();
+        if (response.ok) {
+          const { canvases } = await response.json() as { canvases: { id: string; title: string }[] };
+          if (Array.isArray(canvases)) return { key, request, canvases };
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+    }
+    await wait(200);
+  }
+  throw new Error('No fresh engine served the workspace after launch');
+}
+
 async function main() {
   if (!process.argv.includes('--no-bundle')) {
     step('Staging the engine and its resources');
@@ -84,6 +109,7 @@ async function main() {
   step(`Building ${OLD} and ${NEW}`);
   const oldBuild = buildApp(OLD, keys);
   const newBuild = buildApp(NEW, keys);
+  run('cargo', ['run', '--locked', '-p', 'lanka-releases', '--example', 'verify_update', '--', path.join(newBuild, 'Lanka.app.tar.gz')], root, { LANKA_UPDATER_PUBKEY: keys.pubkey });
   const installed = path.join(tmp, 'Applications', 'Lanka.app');
   mkdirSync(path.dirname(installed));
   cpSync(path.join(oldBuild, 'Lanka.app'), installed, { recursive: true, verbatimSymlinks: true });
@@ -101,6 +127,12 @@ async function main() {
   child.stderr.on('data', (d: Buffer) => (out += d.toString()));
   const exited = new Promise<void>((r) => child.on('exit', () => r()));
   try {
+    const before = await workspace(env.LANKA_DESKTOP_DATA, child);
+    const title = 'Update rehearsal';
+    const created = await before.request({ title });
+    if (created.status !== 201) throw new Error(`Seed canvas failed (${created.status})`);
+    const { id } = await created.json() as { id: string };
+    if (!id) throw new Error('No seed canvas ID');
     for (let t = 0; !out.includes(`update: ready ${NEW}`); t++) {
       if (t > 240) throw new Error(`No update after 4 minutes. The app said:\n${out}`);
       if (child.exitCode !== null) throw new Error(`The app stopped. It said:\n${out}`);
@@ -115,15 +147,15 @@ async function main() {
     step(`Starting ${NEW}`);
     const again = spawn(exe, ['--background'], { env, stdio: 'ignore' });
     try {
-      for (let t = 0; !existsSync(path.join(tmp, 'data', 'engine.json')) || again.exitCode !== null; t++) {
-        if (t > 60 || again.exitCode !== null) throw new Error('The updated app did not start its engine');
-        await wait(1000);
-      }
+      const after = await workspace(env.LANKA_DESKTOP_DATA, again, before.key);
+      if (!after.canvases.some((c) => c.id === id && c.title === title)) throw new Error('Updated workspace lost the seed canvas');
+      step('Fresh engine returned the original canvas');
       run(exe, ['--quit'], root, env);
     } finally {
       await Promise.race([new Promise((r) => again.once('exit', r)), wait(30_000)]);
       if (again.exitCode === null && again.signalCode === null) again.kill('SIGKILL');
     }
+    if (again.exitCode !== 0) throw new Error('Updated app failed to exit cleanly');
     console.log(`\n✓ ${OLD} updated itself to ${plistVersion(installed)} from the test feed, and starts`);
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');

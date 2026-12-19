@@ -17,6 +17,7 @@ import {
   displayTitle,
   findDiagramBlocks,
   nodePages,
+  nodesMap,
   parseRepoRef,
   prepareBody,
   quotableText,
@@ -58,16 +59,55 @@ let readyEditor: typeof import('../editor/MarkdownEditor.tsx').MarkdownEditor | 
 /** Fetches the editor's code (every page is drawn by it) as a canvas opens. */
 export const preloadEditor = () => void loadEditor().then((m) => { readyEditor = m.MarkdownEditor; }).catch(() => {});
 /** Once every page in `root` is drawn by the editor (no stand-in left while its code loads), at most `ms` later. */
-export async function editorsDrawn(root: HTMLElement | null, ms: number) {
+export async function editorsDrawn(root: HTMLElement | null, ms: number, live: () => boolean) {
   const end = Date.now() + ms;
-  await loadEditor().catch(() => {});
-  while (root?.querySelector('.lk-page-loading') && Date.now() < end) await new Promise((r) => setTimeout(r, 16));
+  preloadEditor();
+  while (live() && root?.isConnected && Date.now() < end && root.querySelector('.lk-page-deferred, .lk-page-loading')) await new Promise((r) => setTimeout(r, 16));
 }
 
 /** A page while the editor's code loads: its words, and keys typed meanwhile held for it when it is being edited. */
 function PageLoading({ text, hold }: { text: string; hold?: string }) {
   useLayoutEffect(() => (hold ? holdKeys(hold) : undefined), [hold]);
   return text.trim() ? <div className="lk-page-plain lk-page-loading">{text}</div> : <div className="lk-muted lk-page-loading"><Loading label="Loading…" /></div>;
+}
+
+// On large canvases, paint every note's words first and mount editors in small batches.
+const editorQueue = new Set<() => void>();
+let editorTimer: ReturnType<typeof setTimeout> | undefined;
+function mountEditors() {
+  editorTimer = undefined;
+  let left = 12;
+  for (const mount of editorQueue) {
+    editorQueue.delete(mount);
+    mount();
+    if (!--left) break;
+  }
+  if (editorQueue.size) editorTimer = setTimeout(mountEditors, 16);
+}
+
+function useEditorReady(doc: Y.Doc, active: boolean, body: RefObject<HTMLDivElement | null>) {
+  const [ready, setReady] = useState(() => nodesMap(doc).size < 80);
+  useEffect(() => {
+    if (ready) return;
+    if (active) {
+      setReady(true);
+      return;
+    }
+    const mount = () => setReady(true);
+    editorQueue.add(mount);
+    if (!editorTimer) editorTimer = setTimeout(mountEditors, 16);
+    const el = body.current;
+    el?.addEventListener('pointerenter', mount, { once: true });
+    return () => {
+      el?.removeEventListener('pointerenter', mount);
+      editorQueue.delete(mount);
+      if (!editorQueue.size) {
+        clearTimeout(editorTimer);
+        editorTimer = undefined;
+      }
+    };
+  }, [ready, active, body]);
+  return ready || active;
 }
 
 const NO_VARS: ReadonlyMap<string, number> = new Map();
@@ -89,15 +129,15 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   const count = pages?.length ?? 1;
   const index = Math.min(pageOf(id), count - 1);
   const page = pages?.get(index);
-  const pageTexts = pages?.toArray().map((p) => p.toString()) ?? [''];
-  const pagesKey = pageTexts.join('\u0000');
-  const prepared = useMemo(() => prepareBody(pageTexts, { degrees }), [pagesKey, degrees]);
+  const pagesKey = JSON.stringify(pages?.toArray().map((p) => p.toString()) ?? ['']);
+  const pageTexts = useMemo(() => JSON.parse(pagesKey) as string[], [pagesKey]);
+  const prepared = useMemo(() => prepareBody(pageTexts, { degrees }), [pageTexts, degrees]);
   const title = (node.get('text') as TextMeta | undefined)?.title;
   const editing = editingId === id && !!page;
   const focused = focus?.id === id;
   const first = pageTexts[0]?.split('\n', 1)[0] ?? '';
   const image = useMemo(() => leadingImage(first), [first]);
-  const { done, total } = useMemo(() => checklist(pageTexts), [pagesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { done, total } = useMemo(() => checklist(pageTexts), [pageTexts]);
   const toggleCover = () => {
     const body = pages?.get(0);
     if (!body || !image || body.toString().split('\n', 1)[0] !== first) return;
@@ -178,9 +218,10 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
   const only = useOnlySelected(id);
   const selectable = !editing && (only || focused || readOnly);
   const body = useRef<HTMLDivElement>(null);
+  const editorReady = useEditorReady(doc, editing || selected || focused, body);
   // Each page: its quoted words, what its math sees where it starts, its pictures and its flowcharts and cards
-  const quoted = usePageQuotes(pageTexts, pagesKey, quotes.get(id), useNoteDraft(canvasId, id), useShownQuote());
-  const scopes = useMemo(() => pageTexts.map((_, i) => (i ? prepareBody(pageTexts.slice(0, i), { degrees }).scope : NO_VARS)), [pagesKey, degrees]); // eslint-disable-line react-hooks/exhaustive-deps
+  const quoted = usePageQuotes(pageTexts, quotes.get(id), useNoteDraft(canvasId, id), useShownQuote());
+  const scopes = useMemo(() => pageTexts.map((_, i) => (i ? prepareBody(pageTexts.slice(0, i), { degrees }).scope : NO_VARS)), [pageTexts, degrees]);
   /** A click on a page not being edited: editing starts there (someone else's note asks for it and says who has it). */
   const press = (no: number, pos: number) => {
     if (readOnly) return;
@@ -265,7 +306,9 @@ export const TextNode = memo(function TextNode({ id, data, selected }: NodeProps
           return (
             <div key={i} className={`lk-page ${here ? 'is-editing' : ''}`}>
               {i > 0 && <PageBreak no={i + 1} />}
-              {ytext ? (
+              {!editorReady ? (
+                <div className="lk-page-plain lk-page-deferred">{pageTexts[i]}</div>
+              ) : ytext ? (
                 <ErrorBoundary resetKey={pageTexts[i]} fallback={(e) => <p className="lk-muted">This page couldn't be shown: {e.message}</p>}>
                   <Suspense fallback={<PageLoading text={pageTexts[i] ?? ''} {...(here ? { hold: id } : {})} />}>
                     <DiagramContext.Provider value={diagramCtx[i]!}>

@@ -57,7 +57,7 @@ export function useCanvasFiles({
     [setStatus],
   );
 
-  const track = async (text: string, fn: () => Promise<void>) => {
+  const track = useCallback(async (text: string, fn: () => Promise<void>) => {
     const sid = newId();
     setStatus((s) => [...s, { id: sid, text }]);
     try {
@@ -66,7 +66,7 @@ export function useCanvasFiles({
     } catch (e) {
       setStatus((s) => s.map((x) => (x.id === sid ? { ...x, text: `${text.replace(/…$/, '')} failed: ${(e as Error).message}`, error: true } : x)));
     }
-  };
+  }, [setStatus]);
 
   /** Files in a row from `at`, each as its upload ends. */
   const uploadFiles = (files: File[], at: { x: number; y: number }) => {
@@ -88,7 +88,7 @@ export function useCanvasFiles({
       path = (await api.uploadFile(canvasId, newId(), file, { inline: true })).content;
     });
     return path;
-  }, [canvasId]);
+  }, [canvasId, track]);
 
   /** Dropped Markdown files become notes; images they show are uploaded into the note. */
   const addMarkdownFiles = async (notes: File[], others: File[], at: { x: number; y: number }) => {

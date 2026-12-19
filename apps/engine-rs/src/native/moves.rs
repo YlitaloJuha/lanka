@@ -610,7 +610,7 @@ impl Engine {
             self.move_notifications();
             self.move_chats();
             self.move_prefs();
-            self.docs.flush();
+            self.save_all()?;
             self.mark(C5);
         }
         Ok(())

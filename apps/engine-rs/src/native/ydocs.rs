@@ -51,26 +51,32 @@ impl YdocStore {
             let _ = std::fs::set_permissions(&self.dir, std::fs::Permissions::from_mode(0o700));
         }
         let file = self.file(name);
-        let tmp = file.with_file_name(format!("{}.{}.tmp", file.file_name().expect("a name").to_string_lossy(), std::process::id()));
+        let tmp = file.with_file_name(format!("{}.{}.tmp", file.file_name().expect("a name").to_string_lossy(), uuid::Uuid::new_v4()));
         let header = match fingerprint {
             Some(f) => serde_json::json!({ "fingerprint": f }),
             None => serde_json::json!({}),
         };
         let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
+        opts.write(true).create_new(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o600);
         }
         let mut f = opts.open(&tmp)?;
-        f.write_all(MAGIC)?;
-        f.write_all(header.to_string().as_bytes())?;
-        f.write_all(b"\n")?;
-        f.write_all(state)?;
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, &file)
+        let result = (|| {
+            f.write_all(MAGIC)?;
+            f.write_all(header.to_string().as_bytes())?;
+            f.write_all(b"\n")?;
+            f.write_all(state)?;
+            f.sync_all()?;
+            drop(f);
+            std::fs::rename(&tmp, &file)
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        result
     }
 
     pub fn delete(&self, name: &str) {
@@ -89,18 +95,39 @@ impl YdocStore {
     }
 
     /// A state set aside earlier (the old `canvas_state_bad`), raw.
-    pub fn put_aside(&self, name: &str, state: &[u8]) {
+    pub fn put_aside(&self, name: &str, state: &[u8]) -> std::io::Result<()> {
         let bad = self.dir.join(".bad");
-        let _ = std::fs::create_dir_all(&bad);
-        let n = self.aside.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-        let stamp = super::db::iso_now().replace([':', '.'], "-");
-        let file = bad.join(format!("{}.{stamp}-{n}", self.file(name).file_name().expect("a name").to_string_lossy()));
-        let _ = std::fs::write(&file, state);
+        super::data::private_dir(&bad)?;
+        // A failed migration can be retried before the source table is dropped.
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(state);
+        let file = bad.join(format!("{}.legacy-{digest:x}", self.file(name).file_name().expect("a name").to_string_lossy()));
+        if std::fs::read(&file).is_ok_and(|bytes| bytes == state) {
+            return Ok(());
+        }
+        let tmp = bad.join(format!("{}.tmp", uuid::Uuid::new_v4()));
+        let mut opts = std::fs::OpenOptions::new();
+        opts.write(true).create_new(true);
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
         }
+        use std::io::Write;
+        let mut out = opts.open(&tmp)?;
+        let result = (|| {
+            out.write_all(state)?;
+            out.sync_all()?;
+            drop(out);
+            if std::fs::read(&tmp)? != state {
+                return Err(std::io::Error::other("Quarantine verification failed"));
+            }
+            std::fs::rename(&tmp, &file)
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        result
     }
 
     /// A damaged state goes to `.bad/<file>.<time>-<n>`.

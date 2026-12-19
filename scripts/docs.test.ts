@@ -69,3 +69,9 @@ describe('docs name files that exist', () => {
     expect(namedPaths('see `apps/host-rs/src/admin/page.rs` and `Nav.tsx`, [x](INSTALL.md#a), `/api/x`, `data/library`, `<p>/x.ts`')).toEqual(['apps/host-rs/src/admin/page.rs', 'Nav.tsx', './INSTALL.md']);
   });
 });
+
+it('documents the journal schema used on first launch', () => {
+  const version = /^-- user_version (\d+)$/m.exec(readFileSync(path.join(REPO, 'apps/engine-rs/assets/journal.sql'), 'utf8'))?.[1];
+  expect(version).toBeDefined();
+  expect(readFileSync(path.join(REPO, 'docs/INSTALL.md'), 'utf8')).toContain(`upgrades the journal to schema ${version} on first open`);
+});

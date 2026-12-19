@@ -111,6 +111,12 @@ A person is named by their name, or by their account id when two share a name (`
 | A deleted canvas or note | **Deleted** at the bottom of the sidebar (canvases and projects), or the panel's **Changes** → ⋯ → **Recently deleted** (notes), for 30 days. |
 | The Git board says "GitHub refused the token" (or another host's name) | The token expired or was deleted: **Git → Paste a new token**, or replace the host's token on **Settings → Git**. |
 
+## If a local save fails
+
+If a canvas says **Not saved yet**, restore write access and check free space. Wait for the warning to clear before requesting a fresh backup. A failed manual backup does not replace the last successful copy.
+
+On quit, Lanka tries to keep outstanding edits in the local journal. If the journal also cannot be written, keep the app running while you correct the storage problem. It retries automatically. If startup reports a recovery conflict, preserve a copy of the complete data directory, including the journal and library, before changing anything. Keep any outside edits separately. Restore the affected canvas folder to its state at shutdown, restart, verify the recovered notes and reconcile outside edits before making another backup.
+
 ## A copy on another machine
 
 Backups live on the computer's own disk. If that disk dies, so do they. Keep a copy elsewhere:

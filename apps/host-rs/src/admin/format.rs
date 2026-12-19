@@ -1,7 +1,7 @@
 //! Plain-text views of admin answers, shared by the subcommands and the TUI. They read the
 //! answers as JSON, so they show either host's.
 
-use chrono::{DateTime, Local};
+use jiff::{Timestamp, tz::TimeZone};
 use serde_json::Value;
 
 pub fn bytes(n: u64) -> String {
@@ -25,8 +25,8 @@ pub fn bytes(n: u64) -> String {
 
 /// Local time, minutes.
 pub fn when(iso: &str) -> String {
-    match DateTime::parse_from_rfc3339(iso) {
-        Ok(d) => d.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string(),
+    match iso.parse::<Timestamp>() {
+        Ok(d) => d.to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string(),
         Err(_) => iso.to_string(),
     }
 }

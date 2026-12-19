@@ -292,7 +292,7 @@ impl Engine {
         let root = backups_dir(&self.config.data);
         let name = format!("{kind}-{}", crate::native::db::iso_now().replace([':', '.'], "-"));
         let dir = root.join(&name);
-        self.save_all();
+        self.save_all()?;
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
         let prev = list(&root)
             .into_iter()

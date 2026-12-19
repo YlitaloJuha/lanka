@@ -40,9 +40,11 @@ export function ColourPicker({ value, onChange, label, swatches = SWATCHES }: { 
   const square = useRef<HTMLDivElement>(null);
   // Another source changed the colour: follow it, but keep the hue a grey has lost
   useEffect(() => {
-    if (hsvToHex(hsv).toLowerCase() === value.toLowerCase()) return;
-    const next = hexToHsv(value);
-    setHsv(next[1] === 0 || next[2] === 0 ? [hsv[0], next[1], next[2]] : next);
+    setHsv((current) => {
+      if (hsvToHex(current).toLowerCase() === value.toLowerCase()) return current;
+      const next = hexToHsv(value);
+      return next[1] === 0 || next[2] === 0 ? [current[0], next[1], next[2]] : next;
+    });
   }, [value]);
   const move = (next: Hsv) => {
     setHsv(next);

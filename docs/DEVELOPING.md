@@ -85,7 +85,7 @@ With the owner’s approval, start from a clean, up-to-date public `main` with p
 2. Push only the release commit with `git push --no-follow-tags origin HEAD:refs/heads/codex/release-<version>`. Open a pull request into `main`. Once checks pass, use **Create a merge commit** so the tagged commit stays in the history.
 3. Run `git fetch origin` and verify `git merge-base --is-ancestor v<version> origin/main` succeeds. Confirm the release is approved before running `git push origin refs/tags/v<version>`.
 
-The tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Signing, notarization and updater files depend on the configuration listed at the top of the workflow.
+The tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Tag releases require both updater keys, Developer ID and notarization credentials listed in the workflow. Both jobs verify the updater payload signatures. Local builds still support ad hoc signing.
 
 Installed apps with the updater enabled read the published release’s `latest.json` through Tauri’s updater (`apps/desktop-rs/src/updates.rs`). `node scripts/desktop-rs-update-test.ts` runs an update from a local feed.
 

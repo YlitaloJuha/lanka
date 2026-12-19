@@ -196,12 +196,112 @@ impl Engine {
     }
 
     /// Every unsaved doc saved, each canvas in its turn (a stop, a backup).
-    pub fn save_all(&self) {
+    pub fn save_all(&self) -> Result<(), String> {
+        let _turn = self.canvas_turns.lock().expect("turns");
+        let mut errors = Vec::new();
         for name in self.docs.flush() {
-            if let Some(id) = name.strip_prefix("canvas:") {
-                let _ = self.write_out_now(id);
+            if let Some(id) = name.strip_prefix("canvas:")
+                && let Err(error) = self.write_out(id)
+            {
+                errors.push(format!("{name}: {error}"));
             }
         }
+        for d in self.docs.all() {
+            let live = d.lock().expect("doc");
+            if live.is_dirty() {
+                errors.push(format!("{} has pending changes", live.name));
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(format!("Could not save {}. Check storage and retry.", errors.join(", ")))
+        }
+    }
+
+    /// Keep a full update in the journal if the library cannot be written at shutdown.
+    pub(crate) fn checkpoint_pending(&self) -> Result<(), String> {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        let _turn = self.canvas_turns.lock().expect("turns");
+        let mut pending = serde_json::Map::new();
+        for d in self.docs.all() {
+            let (name, state) = {
+                let live = d.lock().expect("doc");
+                if !live.is_dirty() {
+                    continue;
+                }
+                (live.name.clone(), STANDARD.encode(live.state()))
+            };
+            let base = if let Some(id) = name.strip_prefix("canvas:") {
+                let folder = self.canvas_folder(id).ok_or_else(|| not_found(id))?;
+                Some(format::fingerprint(&self.folders.lock().expect("folders").read(&folder)?))
+            } else {
+                None
+            };
+            pending.insert(name, json!({"state":state,"base":base}));
+        }
+        if pending.is_empty() {
+            return Ok(());
+        }
+        crate::native::db::set_setting(&self.db.lock().expect("db"), "pending_shutdown", &Value::Object(pending).to_string()).map_err(|e| e.to_string())
+    }
+
+    /// Replay before opening documents. Keep the journal entry until every write has succeeded.
+    pub(crate) fn recover_pending(&self) -> Result<(), String> {
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        use rusqlite::OptionalExtension;
+        use yrs::Transact;
+        let saved: Option<String> = self
+            .db
+            .lock()
+            .expect("db")
+            .query_row("SELECT value FROM app_setting WHERE key='pending_shutdown'", [], |r| r.get(0))
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some(saved) = saved else { return Ok(()) };
+        let pending: serde_json::Map<String, Value> = serde_json::from_str(&saved).map_err(|e| e.to_string())?;
+        for (name, item) in pending {
+            if !crate::native::ydocs::kept_name(&name) {
+                return Err("Invalid recovery document".into());
+            }
+            let state = STANDARD
+                .decode(item["state"].as_str().ok_or("Missing recovery state")?)
+                .map_err(|e| e.to_string())?;
+            let restored = doc::new_doc();
+            restored
+                .transact_mut()
+                .apply_update(yrs::Update::decode_v1(&state).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+            let fingerprint = if let Some(id) = name.strip_prefix("canvas:") {
+                let folder = self.canvas_folder(id).ok_or_else(|| not_found(id))?;
+                let mut folders = self.folders.lock().expect("folders");
+                let disk = folders.read(&folder)?;
+                let next = doc::folder_doc_from_ydoc(&restored, &format::iso_now_s());
+                let target = format::fingerprint(&next);
+                let current = format::fingerprint(&disk);
+                if next.manifest["id"] != id || (current != target && item["base"] != current) {
+                    return Err(format!(
+                        "Recovery paused for {name}. The folder changed after shutdown. Preserve the journal and folder before reconciling them."
+                    ));
+                }
+                folders
+                    .write(&folder, &next, Some(&disk))
+                    .map_err(|e| e.err().unwrap_or_else(|| not_found(id)))?;
+                Some(target)
+            } else {
+                None
+            };
+            self.docs
+                .store
+                .put(&name, &state, fingerprint.as_deref())
+                .map_err(|e| format!("Cannot recover {name}: {e}. Check permissions and free space, then retry."))?;
+        }
+        self.db
+            .lock()
+            .expect("db")
+            .execute("DELETE FROM app_setting WHERE key='pending_shutdown'", [])
+            .map_err(|e| e.to_string())?;
+        Ok(())
     }
 
     fn write_out_once(&self, id: &str) -> Result<(), String> {
@@ -628,7 +728,82 @@ mod tests {
         e.tend_canvases(vec![format!("canvas:{id}")]);
         assert!(d.lock().expect("doc").is_dirty());
         std::fs::remove_dir(&saved).expect("out of the way");
-        e.close();
+        e.close().unwrap();
         assert!(e.docs.store.get(&format!("canvas:{id}")).is_some());
+    }
+
+    #[tokio::test]
+    async fn blocked_canvas_refuses_backup_and_recovers_on_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = open(dir.path());
+        let project = e.create_project("Plan");
+        let id = canvas_in(&e, &project, "Plan", "Pay");
+        let d = e.open_canvas(&id).unwrap();
+        let file = e.config.data.join("ydocs").join(format!("canvas.{id}.bin"));
+        std::fs::create_dir(&file).unwrap();
+        d.lock().unwrap().touch();
+        assert!(e.run_backup("manual").is_err());
+        assert!(d.lock().unwrap().is_dirty());
+        // A second failure in the fallback journal must leave the live edit available for retry.
+        e.db.lock()
+            .unwrap()
+            .execute_batch(
+                "CREATE TEMP TRIGGER block_checkpoint BEFORE INSERT ON app_setting
+             WHEN NEW.key = 'pending_shutdown' BEGIN SELECT RAISE(ABORT, 'journal unavailable'); END;",
+            )
+            .unwrap();
+        assert!(e.close().unwrap_err().contains("journal unavailable"));
+        assert!(d.lock().unwrap().is_dirty());
+        e.db.lock().unwrap().execute_batch("DROP TRIGGER block_checkpoint").unwrap();
+        e.close().unwrap();
+        drop(e);
+        std::fs::remove_dir(&file).unwrap();
+        let e = open(dir.path());
+        assert!(file.is_file());
+        assert!(e.run_backup("manual").is_ok());
+    }
+
+    #[tokio::test]
+    async fn unwritable_note_recovers_once_without_overwriting_an_outside_edit() {
+        use super::{doc, format};
+        let dir = tempfile::tempdir().unwrap();
+        let e = open(dir.path());
+        let project = e.create_project("Plan");
+        let id = canvas_in(&e, &project, "Plan", "Pay");
+        let folder = e.config.library.join(e.canvas_folder(&id).unwrap());
+        let file = folder.join("text/N1.md");
+        let manifest = folder.join("canvas.json");
+        let original = std::fs::read(&manifest).unwrap();
+        std::fs::create_dir_all(&file).unwrap();
+        let d = e.open_canvas(&id).unwrap();
+        {
+            let mut live = d.lock().unwrap();
+            let raw = serde_json::json!({"id":"N1", "text":{"title":"First"}});
+            let block = format::decode_block(raw.as_object().unwrap(), &format::iso_now_s());
+            doc::insert_node(&live.doc, &block, "Pending note");
+            live.changed();
+        }
+        assert!(e.run_backup("manual").unwrap_err().contains(&id));
+        e.close().unwrap();
+        drop(e);
+        std::fs::remove_dir(&file).unwrap();
+        let changed = String::from_utf8(original.clone()).unwrap().replace("Pay", "Outside");
+        std::fs::write(&manifest, &changed).unwrap();
+        let env: crate::config::Env = [("LANKA_DB", dir.path().join("journal.sqlite")), ("LANKA_LIBRARY", dir.path().join("library"))]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.display().to_string()))
+            .collect();
+        let error = crate::native::Engine::open(&crate::config::engine_config(&env), &env).err().unwrap();
+        assert!(error.contains("Recovery paused"), "{error}");
+        assert_eq!(std::fs::read_to_string(&manifest).unwrap(), changed);
+        std::fs::write(&manifest, original).unwrap();
+        for _ in 0..2 {
+            let e = open(dir.path());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "Pending note");
+            let contents: serde_json::Value = serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+            assert_eq!(contents["blocks"].as_array().unwrap().len(), 1);
+            e.run_backup("manual").unwrap();
+            e.close().unwrap();
+        }
     }
 }

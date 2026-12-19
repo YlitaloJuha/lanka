@@ -7,7 +7,7 @@ use crate::access::Result;
 use crate::access::http::{Shared, json_response};
 use axum::extract::State;
 use axum::response::Response;
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -48,9 +48,11 @@ fn disk_report(free: u64, total: u64) -> Value {
 
 pub fn backup_report(h: &Host, snapshots: &[backup::BackupInfo]) -> Value {
     let latest = snapshots.first().map(|b| {
-        let stale = DateTime::parse_from_rfc3339(&b.created_at)
+        let stale = b
+            .created_at
+            .parse::<Timestamp>()
             .ok()
-            .map(|at| Utc::now().signed_duration_since(at) > Duration::hours(36));
+            .map(|at| Timestamp::now().duration_since(at) > SignedDuration::from_hours(36));
         json!({"at": b.created_at, "stale": stale, "missingFiles": b.missing_blobs.len()})
     });
     json!({"count": snapshots.len(), "keep": h.backups.keep, "latest": latest, "nextAt": h.backups.next_at()})
