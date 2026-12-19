@@ -7,7 +7,7 @@ import { Modal } from '../../web/src/ui/Modal.tsx';
 import { announce } from '../../web/src/ui/announce.ts';
 import { formatDateTime } from '../../web/src/ui/dates.ts';
 import { intent, type Intent } from '../../web/src/motion.ts';
-import { Gone, SignedOut, type LinkMade, type Status } from './api.ts';
+import { Gone, remote, SignedOut, type LinkMade, type Status } from './api.ts';
 
 // --- The app ---
 
@@ -66,8 +66,10 @@ export function useLoad<T>(load: () => Promise<T>, key = ''): { data?: T; error?
 
 // --- Routes: #/teams, #/teams/<id>, #/people/<id>, #/projects/<id>, #/backups, #/health ---
 
-export type Section = 'teams' | 'people' | 'projects' | 'backups' | 'health';
+export type Section = 'overview' | 'teams' | 'people' | 'projects' | 'backups' | 'health';
 export const SECTIONS: Section[] = ['teams', 'people', 'projects', 'backups', 'health'];
+
+if (remote) SECTIONS.unshift('overview');
 
 const decode = (s: string) => {
   try {
@@ -80,7 +82,7 @@ const decode = (s: string) => {
 export function useRoute(): { section: Section; id?: string } {
   const read = () => {
     const [section, id] = location.hash.replace(/^#\/?/, '').split('/').map(decode);
-    return { section: SECTIONS.includes(section as Section) ? (section as Section) : 'teams', id: id || undefined };
+    return { section: SECTIONS.includes(section as Section) ? (section as Section) : SECTIONS[0]!, id: id || undefined };
   };
   const [route, setRoute] = useState(read);
   useEffect(() => {
@@ -212,7 +214,7 @@ export function LinkDialog({ shown, urlNote, onClose }: { shown: Shown; urlNote?
         <CopyButton text={shown.made.password} name="Copy the password" />
       </div>
       <p className="muted">
-        {shown.what} Valid until {formatDateTime(shown.made.expiresAt)}. Pass both on yourself, best by two ways (a chat and a call): Lanka sends no email, and the password isn’t shown again.
+        {shown.what} Valid until {formatDateTime(shown.made.expiresAt)}. Share the link and password separately, for example by chat and phone. Lanka doesn’t email them or show the password again.
       </p>
       {urlNote && <p className="warn-note">{urlNote}</p>}
       <footer className="modal-foot">

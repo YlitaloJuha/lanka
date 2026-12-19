@@ -1,0 +1,32 @@
+#!/bin/sh
+# A separate Compose project and a fresh named volume, even in a checkout with a live .env.
+set -eu
+cd "$(dirname "$0")/.."
+temporary=$(mktemp -d /tmp/lanka-smoke-XXXXXXXX)
+project=$(basename "$temporary" | tr A-Z a-z)
+export LANKA_HOST_URL=https://lanka.example.com LANKA_HOST_WEB_ADMIN=1 LANKA_HOST_DOWNLOAD_URL=
+export LANKA_HOST_HTTP_PORT=0 LANKA_BUILD_CONTEXT=.
+compose() { docker compose --env-file /dev/null -p "$project" -f compose.yaml "$@"; }
+cleanup() {
+  compose down --volumes --rmi local
+  rmdir "$temporary"
+}
+trap cleanup EXIT
+compose up --build --wait --wait-timeout 90
+test "$(compose exec -T lanka id -u)" = 10001
+case "$(compose port lanka 3400)" in
+  127.0.0.1:*) ;;
+  *) echo 'Expected a loopback-only host port' >&2; exit 1 ;;
+esac
+admin_page() {
+  compose exec -T lanka curl -sS --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: lanka.example.com' -H 'Origin: https://lanka.example.com' "http://127.0.0.1:3400/admin/$1"
+}
+test "$(admin_page '')" = 200
+test "$(admin_page api/context)" = 401
+compose exec -T lanka lanka-host admin-link >/dev/null
+compose exec -T lanka lanka-host first-admin Ann --team Pilot >/dev/null
+compose exec -T lanka lanka-host teams invite Pilot --uses 1 >/dev/null
+compose exec -T lanka lanka-host backup run
+compose up --force-recreate --wait --wait-timeout 90
+compose exec -T lanka lanka-host teams members Pilot | grep -F Ann
+compose exec -T lanka lanka-host backup list | grep -F 'host-'

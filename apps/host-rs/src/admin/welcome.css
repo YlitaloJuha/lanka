@@ -1,0 +1,37 @@
+:root {
+  font-size: var(--text-h2);
+  background: var(--app-bg);
+  height: auto;
+  min-height: 100%;
+}
+body {
+  margin: 0 auto;
+  max-width: 65rem;
+  padding: var(--space-7);
+  height: auto;
+  background: transparent;
+  font: var(--text-h2)/1.55 var(--font);
+}
+header, header div { display: flex; align-items: center; gap: .55rem; }
+header { justify-content: space-between; }
+header div { font-size: 1.55rem; font-weight: 800; letter-spacing: -.05em; }
+a { color: var(--accent-strong); font-weight: 600; font-size: .9rem; text-decoration: none; }
+a:hover { text-decoration: underline; }
+main { max-width: 34rem; margin: clamp(2.5rem, 8vh, 6rem) auto; }
+h1, h2 { margin: 0; line-height: 1.25; }
+h1 { font-size: clamp(2rem, 6vw, 2.75rem); letter-spacing: -.05em; }
+h2 { font-size: 1.1rem; letter-spacing: -.02em; }
+p, aside { color: var(--fg-2); margin: .6rem 0 0; }
+strong { font-weight: 600; color: var(--fg); }
+ol { list-style: none; padding: 0; margin: 2rem 0; counter-reset: step; }
+li { position: relative; counter-increment: step; padding: 0 0 1.8rem 2.8rem; }
+li:last-child { padding-bottom: 0; }
+li::before {
+  content: counter(step); position: absolute; left: 0; top: -.25rem;
+  width: 1.9rem; line-height: 1.9rem; text-align: center; border-radius: 50%;
+  font-size: .9rem; font-weight: 700; background: var(--accent-soft); color: var(--accent-strong);
+}
+li p { font-size: .95rem; margin-top: .3rem; }
+.get { display: inline-block; color: var(--accent-fg); background: var(--accent-fill); padding: .6rem .95rem; border-radius: var(--button-radius); margin-top: .9rem; }
+.get span { margin-left: .5rem; }
+aside { border-top: 1px solid var(--line); padding-top: 1rem; font-size: .88rem; }

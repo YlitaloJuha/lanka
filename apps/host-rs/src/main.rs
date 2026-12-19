@@ -49,6 +49,13 @@ async fn run(config: HostConfig) {
             std::process::exit(1);
         }
     };
+    if let Some(url) = config.download_url {
+        host.set_download_url(url);
+    }
+    if config.web_admin {
+        host.enable_web_admin().expect("validated web admin origin");
+        println!("Web dashboard enabled. Run lanka-host admin-link on this server to sign in.");
+    }
     let accounts = host.auth.list_users().map(|u| u.len()).unwrap_or(0);
     let data = config.data.display().to_string();
     let url = config.url.clone();
@@ -57,7 +64,7 @@ async fn run(config: HostConfig) {
             "Lanka host listening on {address}{}, data in {data}",
             url.map(|u| format!(" (people's apps use {u})")).unwrap_or_default()
         );
-        if accounts == 0 {
+        if accounts == 0 && !config.web_admin {
             println!("No accounts yet: make the first admin on the admin page, `lanka-host admin` on this machine.");
         }
     };

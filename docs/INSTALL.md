@@ -1,6 +1,6 @@
 # Install Lanka
 
-**The app** is for each person, on a Mac or Windows: Lanka on your computer, yours alone ([The desktop app](#the-desktop-app)). **A team** shares projects through a **host**, a small sync server one person runs from source behind an HTTPS proxy ([A team host](#a-team-host)). **From source**, the Rust engine runs for development ([From source](#from-source)). The Windows app is new and not yet tried by hand.
+**The app** is for each person, on a Mac or Windows: Lanka on your computer, yours alone ([The desktop app](#the-desktop-app)). **A team** shares projects through a **host**, a small sync server you can run with Docker Compose or build from source behind an HTTPS proxy ([A team host](#a-team-host)). **From source**, the Rust engine runs for development ([From source](#from-source)). The Windows app is new and not yet tried by hand.
 
 ## The desktop app
 
@@ -39,6 +39,39 @@ For development on a Mac, use `LANKA_DEV_BUILD=1 node scripts/desktop-rs.ts buil
 
 The host keeps a team's shared projects: accounts (no passwords: each computer signs in with its own key), projects with their members and invite links, each doc's merged state and the files. It shows no canvases itself: everyone uses the desktop app. Run it on a machine everyone can reach, behind an HTTPS proxy.
 
+### Docker Compose on Linux
+
+You need Docker with the Compose plugin, a hostname your team can reach, and an HTTPS proxy. The [Compose file](../compose.yaml) builds one image with the host and dashboard. The first build downloads the compiler and dependencies inside Docker. You do not need a Rust installation, a separate database or a mail server.
+
+1. Get the [Lanka sources](https://github.com/YlitaloJuha/lanka) and open the folder containing `compose.yaml`. Copy [host.env.example](../host.env.example) to `.env`. Set `LANKA_HOST_URL` to your full HTTPS address, for example `https://lanka.example.com`. Give Lanka its own hostname without a path. Set `LANKA_HOST_DOWNLOAD_URL` if you distribute desktop installers internally.
+2. Start the host and check its status.
+
+   ```sh
+   docker compose up -d --build --wait
+   docker compose ps
+   ```
+
+3. Point the HTTPS proxy at `127.0.0.1:3400` on this machine. Preserve the original Host header and allow WebSocket upgrades on `/sync`. The [Caddy example](#https-proxy) does both. Check that `https://lanka.example.com/health` on your own domain returns `{"ok":true}`.
+4. Run this command on the server to sign in to the dashboard.
+
+   ```sh
+   docker compose exec lanka lanka-host admin-link
+   ```
+
+   Open the printed HTTPS link in your browser within ten minutes. It signs you in once. Keep it private. On a new host, create the first administrator and team. Use the resulting **setup** link and code in the desktop app. These are separate from the dashboard sign-in. Publish a project, then invite a colleague as a viewer or editor. [Running Lanka for a team](ADMIN.md) covers people, roles and invitations.
+
+**One-file deployment.** For a published revision containing these files, you can download just its `compose.yaml`. In the same directory create a `.env` with `LANKA_HOST_URL` and `LANKA_BUILD_CONTEXT=https://github.com/YlitaloJuha/lanka.git#<commit>`, replacing `<commit>` with the full Git commit ID of that revision. Docker fetches that exact source for the build. Continue at step 2.
+
+**Storage and access.** The host runs as user 10001. The project’s named volume `lanka` mounts at `/var/lib/lanka` with `data/` for the database and attachments and `backups/` for checked snapshots. Keep a second copy of backups on another machine. Keep the Compose project name and directory stable so upgrades use the same volume. Running `docker compose down --volumes` deletes the data and backups.
+
+Only the loopback port is published. Change `LANKA_HOST_HTTP_PORT` and the proxy target together if port 3400 is taken. For a containerized proxy, join the proxy and Lanka to a private Docker network, remove the Compose `ports` section and proxy to `lanka:3400`. Keep port 3401 private. Exclude invite URLs from proxy access logs. The host trusts forwarded client addresses only from loopback. When Docker presents the bridge gateway as the client, failed invite passwords can temporarily lock out others using that gateway. To disable web administration, set `LANKA_HOST_WEB_ADMIN=0` and run `docker compose up -d --wait`. The CLI still works.
+
+**Updates.** Run `docker compose exec lanka lanka-host backup run` before updating. Check out the new version or update the Compose file and its pinned build context together. Run `docker compose up -d --build --wait`. Use `docker compose logs --tail=50 lanka` if startup fails. For a restore, stop the service with `docker compose stop lanka`, run `docker compose run --rm lanka backup restore <backup-name>`, then `docker compose up -d --wait`.
+
+**Test on a Docker machine.** Run `sh scripts/compose-smoke.sh` from the checkout. It creates a separate project on an ephemeral loopback port, checks an administrator link, creates a team and invite, makes a backup, recreates the container and checks the volume contents. It removes its own test volume on exit.
+
+### Build the host from source
+
 Install [Rust](https://rustup.rs). The `rustup` tool uses the version pinned in `rust-toolchain.toml`. Clone the [public source](https://github.com/YlitaloJuha/lanka) and build the host. If you already have a checkout, run just the build command from its root.
 
 ```bash
@@ -59,12 +92,16 @@ It listens on `127.0.0.1:3400`. A wrong setting stops the start and says which. 
 |---|---|
 | `LANKA_HOST_DATA` | The data folder, an absolute path (default `data/host` in the checkout it was built in): `host.sqlite` and the files. |
 | `LANKA_HOST_URL` | The address people reach it at, like `https://lanka.example.com`. Setup, reset and invite links start with it. |
+| `LANKA_HOST_WEB_ADMIN` | Set to `1` to serve the dashboard at `/admin/` with an explicit HTTPS host URL. Off by default for a source build, on in Compose. |
+| `LANKA_HOST_DOWNLOAD_URL` | Optional HTTPS address for the desktop installer page. The default opens the desktop installation instructions. |
 | `LANKA_HOST_PORT`, `LANKA_HOST_BIND` | The port (3400) and the address to listen on (`127.0.0.1`). |
 | `LANKA_HOST_BACKUPS` | Where backups go (default `backups/` in the data folder). |
 | `LANKA_HOST_BACKUP_HOUR`, `LANKA_HOST_BACKUP_KEEP` | The nightly backup's hour (3, or `off`) and how many to keep (7). |
 | `LANKA_HOST_MAX_FILE_MB` | A canvas or comment file's size cap (100). |
 
-**The proxy:** put an HTTPS proxy on the same machine in front of it, with a certificate everyone's computers trust, and pass the `/sync` WebSocket through. With Caddy and a domain:
+### HTTPS proxy
+
+Put an HTTPS proxy on the same machine in front of it, with a certificate everyone's computers trust, and pass the `/sync` WebSocket through. With Caddy and a domain:
 
 ```
 lanka.example.com {
@@ -72,7 +109,9 @@ lanka.example.com {
 }
 ```
 
-**First admin:** run `lanka-host admin` on the host's machine, with the same `LANKA_HOST_*` settings, and open the link it prints: the admin page, on that machine only (on a server, tunnel its port over SSH: [ADMIN.md](ADMIN.md#the-hosts-admin)). On a new host it asks for your name first and gives a setup link with its password: open the link in Lanka on your computer and type the password. Then publish a project and invite people from the app. `lanka-host help` lists the admin's commands, for scripts. Looking after the host: [ADMIN.md](ADMIN.md).
+### Local administration for a source build
+
+Run `lanka-host admin` on the host's machine, with the same `LANKA_HOST_*` settings, and open the link it prints: the admin page, on that machine only (on a server, tunnel its port over SSH: [ADMIN.md](ADMIN.md#the-hosts-admin)). On a new host it asks for your name first and gives a setup link with its password: open the link in Lanka on your computer and type the password. Then publish a project and invite people from the app. `lanka-host help` lists the admin's commands, for scripts. Looking after the host: [ADMIN.md](ADMIN.md).
 
 **Update:** stop it (Ctrl-C, or its service), `git pull`, `cargo build --release -p lanka-host`, start it again. Moving from a host with email and password (before 0.4): sessions stay, and each app registers its key at its next start; old invite links stop.
 

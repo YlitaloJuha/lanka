@@ -306,6 +306,14 @@ function Workspace({ me }: { me: AppUser }) {
         <CreateCanvasDialog
           projects={library.projects}
           projectId={dialog.create}
+          onJoin={
+            library.canvases.length
+              ? undefined
+              : () => {
+                  setDialog(undefined);
+                  navigate('/join');
+                }
+          }
           onClose={() => setDialog(undefined)}
           onCreated={(entry) => {
             setDialog(undefined);

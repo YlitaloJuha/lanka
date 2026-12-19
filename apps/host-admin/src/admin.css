@@ -469,3 +469,238 @@ table.list td a:hover {
     flex-flow: row wrap;
   }
 }
+
+/* Hosted administration */
+.admin.remote.lone {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+}
+
+.remote .side {
+  overflow: auto;
+}
+
+.remote .table-scroll {
+  overflow-x: auto;
+}
+
+.remote :is(.block-head, .page-actions, .page-head) {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.remote .page-head {
+  padding-block: var(--space-3);
+}
+
+.remote .page-head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.remote .overview {
+  gap: var(--space-7);
+  padding: var(--space-7);
+}
+
+.remote .overview h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 600;
+}
+
+.remote .host-summary {
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: var(--space-6);
+}
+
+.remote :is(.host-heading, .host-uptime, .host-storage h2, .invite-actions) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.remote .host-heading {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+  padding: var(--space-2) var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+
+.remote .host-heading h2 {
+  font-size: var(--text-h1);
+  overflow-wrap: anywhere;
+}
+
+.remote .host-uptime {
+  margin-left: auto;
+  gap: var(--space-3);
+  color: var(--fg-2);
+}
+
+.remote .host-uptime .dot {
+  margin: 0;
+}
+
+.remote :is(.host-counts, .host-storage) {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.remote .host-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.remote :is(.host-counts, .host-storage) a {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  color: var(--fg-2);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.remote .host-counts a {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.remote .host-counts strong {
+  width: 100%;
+  color: var(--fg);
+  font-weight: 600;
+  font-size: var(--text-h1);
+}
+
+.remote .host-storage a {
+  flex-direction: column;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+}
+
+.remote .host-storage h2 {
+  color: var(--fg);
+}
+
+.remote .overview svg {
+  color: var(--accent-strong);
+}
+
+.remote .overview .btn svg {
+  color: inherit;
+}
+
+.remote .host-storage h2 svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.remote :is(.host-counts, .host-storage) a:hover {
+  background: var(--hover);
+}
+
+.remote .host-storage meter {
+  width: 100%;
+}
+
+.remote .host-storage meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+
+.remote .host-storage meter::-moz-meter-bar {
+  background: var(--accent);
+}
+
+.remote .invite-actions {
+  max-width: 100%;
+}
+
+.remote .invite-actions select {
+  min-width: 0;
+  max-width: 18rem;
+  height: var(--control-lg);
+  text-overflow: ellipsis;
+}
+
+.remote .invite-actions .btn {
+  flex: none;
+}
+
+@media (max-width: 860px) {
+  .remote .host-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .remote .side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 0;
+  }
+
+  .remote .side-rows {
+    grid-area: 2 / 1 / 3 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 0;
+  }
+
+  .remote .side-foot {
+    display: none;
+  }
+
+  .remote .side-row {
+    gap: var(--space-3);
+    height: var(--control-lg);
+  }
+
+  .remote :is(.page-head, .page-body, .overview) {
+    padding-inline: var(--space-4);
+  }
+
+  .remote .page-body {
+    padding-block: var(--space-4);
+    gap: var(--space-6);
+  }
+
+  .remote .host-storage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .remote .host-summary {
+    padding: var(--space-4);
+  }
+
+  .remote .host-heading {
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-4);
+  }
+
+  .remote .host-uptime {
+    margin-left: 0;
+  }
+
+  .remote .invite-actions {
+    width: 100%;
+  }
+
+  .remote .invite-actions select {
+    flex: 1;
+    max-width: none;
+  }
+
+  .remote .facts {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+  }
+
+  .remote .facts dd {
+    flex-wrap: wrap;
+  }
+}

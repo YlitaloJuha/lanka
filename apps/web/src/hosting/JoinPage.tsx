@@ -1,11 +1,10 @@
-// `/join?host=…&token=…`: where the desktop app opens a link (`lanka://join`). One small card: "Join <project> on <host>",
-// the invite password and "Join as" (this engine's person's name, or the account this computer has there already). A
-// device link (Add a device, recovery) adds this computer to its account instead. The engine asks the host first.
+// Paste a server invitation at /join or open a desktop link at /join?host=…&token=….
+// Both preview through the engine before joining a team, a project or an existing account.
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { LIMITS, type JoinCheck } from '@lanka/core';
 import { api } from '../api.ts';
-import { navigate, projectPath, useQueryParam } from '../router.ts';
+import { projectPath, replacePath, useQueryParam } from '../router.ts';
 import { ShellPortal, useShell } from '../shell/context.tsx';
 import { announce } from '../ui/announce.ts';
 import { Loading } from '../ui/Throbber.tsx';
@@ -15,21 +14,102 @@ import { hostName } from './host-sync.ts';
 
 const ROLE = { editor: 'an editor', viewer: 'a viewer' } as const;
 
+type Invite = { host: string; token: string };
+
+// Accept the host's public /join/<token> links. Match the desktop link rules in desktop-rs/src/links.rs.
+function parseInvite(value: string): Invite | undefined {
+  const url = URL.parse(value);
+  if (!url || url.origin + url.pathname !== value) return;
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || (url.hostname.endsWith('.localhost') && url.hostname !== '.localhost');
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return;
+  const token = /^\/join\/([\w-]{1,200})\/?$/.exec(url.pathname)?.[1];
+  if (token) return { host: url.origin, token };
+}
+
+function PasteInvite({ onPreview }: { onPreview(invite: Invite): void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string>();
+  const preview = (e: FormEvent) => {
+    e.preventDefault();
+    const invite = parseInvite(value.trim());
+    if (invite) onPreview(invite);
+    else setError('Paste the full link, like https://team.example/join/abc123. Enter the password in the next step.');
+  };
+  return (
+    <LaunchCard level={2} title="Join workspace" help="Paste a team, project or device link. You can review it before joining.">
+      <form className="launch-body" onSubmit={preview}>
+        <Field label="Invitation link" error={error}>
+          <input
+            autoFocus
+            inputMode="url"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(undefined);
+            }}
+            required
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="https://team.example/join/…"
+          />
+        </Field>
+        <button className="btn primary large" disabled={!value.trim()}>
+          Preview invitation
+        </button>
+      </form>
+    </LaunchCard>
+  );
+}
+
 export function JoinPage() {
-  const host = useQueryParam('host') ?? '';
-  const token = useQueryParam('token') ?? '';
+  const host = useQueryParam('host');
+  const token = useQueryParam('token');
+  // Keep pasted tokens out of the address and history. A new desktop link starts a fresh form.
+  return <JoinFlow key={JSON.stringify([host, token])} initial={host && token ? { host, token } : undefined} />;
+}
+
+function JoinFlow({ initial }: { initial?: Invite }) {
+  const [invite, setInvite] = useState(initial);
+  const reset = () => {
+    if (initial) replacePath('/join');
+    else setInvite(undefined);
+  };
+  return (
+    <main className="canvas-page launch" tabIndex={-1}>
+      <ShellPortal slot="page">
+        <h1 className="shell-head-title">Join workspace</h1>
+      </ShellPortal>
+      <section aria-label="Invite">
+        {invite ? <InvitePreview {...invite} onReset={reset} /> : <PasteInvite onPreview={setInvite} />}
+      </section>
+    </main>
+  );
+}
+
+function InvitePreview({ host, token, onReset }: Invite & { onReset(): void }) {
   const me = useShell().ctx.me;
   const [check, setCheck] = useState<JoinCheck>();
   const [error, setError] = useState<string>();
   const [password, setPassword] = useState('');
   const [name, setName] = useState(me.name);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  const load = useCallback(() => {
-    setError(undefined);
-    api.checkJoin(host, token).then(setCheck, (e: Error) => setError(e.message));
-  }, [host, token]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    let active = true;
+    api.checkJoin(host, token).then(
+      (result) => {
+        if (active) setCheck(result);
+      },
+      (e: Error) => {
+        if (active) setError(e.message);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [host, token, attempt]);
 
   const device = check?.kind === 'device';
   const teamOnly = check?.kind === 'team';
@@ -37,20 +117,18 @@ export function JoinPage() {
 
   const join = async (e: FormEvent) => {
     e.preventDefault();
-    if (!check) return;
+    if (!check || busy) return;
     setBusy(true);
     setError(undefined);
     try {
       const joined = await api.join({ host: check.host, token, password: password.trim(), ...(check.account || device ? {} : { name: name.trim() }) });
+      // Closing Settings or going back must not restore a used invitation.
       if (joined.projectId) {
         announce(`You joined ${joined.name}`);
-        navigate(projectPath(joined.projectId, 'features'));
-      } else if (joined.team) {
-        announce(`You joined ${joined.team}`);
-        navigate('/settings/accounts');
+        replacePath(projectPath(joined.projectId, 'features'));
       } else {
-        announce(`This computer is on ${joined.name}’s account now`);
-        navigate('/settings/accounts');
+        announce(joined.team ? `You joined ${joined.team}` : `This computer is on ${joined.name}’s account now`);
+        replacePath('/settings/accounts');
       }
     } catch (err) {
       setError((err as Error).message);
@@ -61,7 +139,7 @@ export function JoinPage() {
 
   const where = check ? hostName(check.host) : hostName(host);
   const title = !check ? (
-    'Join a project'
+    `Invitation on ${where}`
   ) : device ? (
     <>
       Add this computer to <b>{check.name}</b> on <b>{where}</b>
@@ -83,73 +161,81 @@ export function JoinPage() {
     </>
   );
   return (
-    <main className="canvas-page launch" tabIndex={-1}>
-      <ShellPortal slot="page">
-        <h1 className="shell-head-title">{device ? 'Add this computer' : 'Join a project'}</h1>
-      </ShellPortal>
-      <section aria-label="Invite">
-        <LaunchCard
-          level={2}
-          title={title}
-          help={
-            check && check.kind === 'project' ? (
-              <>You’re invited as {ROLE[check.role!]}.</>
-            ) : teamOnly ? (
-              <>You join the team; its people can then add you to projects.</>
-            ) : device ? (
-              <>It signs in to that account with its own key; no password to remember.</>
-            ) : undefined
-          }
-        >
-          {!check && !error && <Loading label="Checking the invite…" />}
-          {check &&
-            (check.here ? (
-              <div className="launch-body">
-                <button type="button" className="btn primary large" autoFocus onClick={() => navigate(projectPath(check.project!.id, 'features'))}>
-                  Open {check.project!.name}
-                </button>
-              </div>
+    <LaunchCard
+      level={2}
+      title={title}
+      help={
+        check && check.kind === 'project' ? (
+          <>You’re invited as {ROLE[check.role!]}.</>
+        ) : teamOnly ? (
+          <>Team members can add you to projects once you join.</>
+        ) : device ? (
+          <>This computer signs in with its own key.</>
+        ) : undefined
+      }
+    >
+      {!check && !error && <Loading label="Checking the invite…" />}
+      {check &&
+        (check.here ? (
+          <div className="launch-body">
+            <button type="button" className="btn primary large" autoFocus onClick={() => replacePath(projectPath(check.project!.id, 'features'))}>
+              Open {check.project!.name}
+            </button>
+          </div>
+        ) : (
+          <form className="launch-body" onSubmit={join}>
+            <Field label={device ? 'Password that came with the link' : 'Invite password'} hint="Ask the person who sent you the link for its password.">
+              <input
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                maxLength={64}
+                required
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="abcd-efgh"
+              />
+            </Field>
+            {device ? null : check.account ? (
+              <p className="launch-note">
+                You join as <b>{check.account.name}</b>, your account on {where}.
+              </p>
             ) : (
-              <form className="launch-body" onSubmit={join}>
-                <Field label={device ? 'Password that came with the link' : 'Invite password'} hint="The person who sent the link has it: about eight letters and digits.">
-                  <input
-                    autoFocus
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    maxLength={64}
-                    required
-                    autoComplete="one-time-code"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder="abcd-efgh"
-                  />
-                </Field>
-                {device ? null : check.account ? (
-                  <p className="launch-note">
-                    You join as <b>{check.account.name}</b>, your account on {where}.
-                  </p>
-                ) : (
-                  <Field label="Join as" hint="The name others on the project see.">
-                    <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.title} required autoComplete="name" />
-                  </Field>
-                )}
-                {error && (
-                  <p className="form-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <button data-intent="join" className="btn primary large" disabled={busy || !password.trim() || !asName}>
-                  {busy ? 'Joining…' : device ? 'Add this computer' : `Join as ${asName || '…'}`}
-                </button>
-              </form>
-            ))}
-          {!check && error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-        </LaunchCard>
-      </section>
-    </main>
+              <Field label="Join as" hint="Already have an account here? Use Add a device on your signed-in computer.">
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.title} required autoComplete="name" />
+              </Field>
+            )}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <button data-intent="join" className="btn primary large" disabled={busy || !password.trim() || !asName}>
+              {busy ? 'Joining…' : device ? 'Add this computer' : `Join as ${asName || '…'}`}
+            </button>
+          </form>
+        ))}
+      {!check && error && (
+        <div className="launch-body">
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setError(undefined);
+              setAttempt(attempt + 1);
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      <button type="button" className="link" disabled={busy} onClick={onReset}>
+        Use another link
+      </button>
+    </LaunchCard>
   );
 }

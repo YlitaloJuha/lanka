@@ -5,7 +5,7 @@ import { Archive, Link2, Plus, RefreshCw, RotateCcw, Trash2, UserPlus } from 'lu
 import { Field } from '../../web/src/ui/Field.tsx';
 import { askConfirm } from '../../web/src/ui/confirm.tsx';
 import { intent } from '../../web/src/motion.ts';
-import { call, context, restore, type Backup, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
+import { call, context, remote, restore, type Backup, type Device, type Health as HealthReport, type Invite, type InviteMade, type LastBackup, type LinkMade, type Member, type Person, type Project, type Team } from './api.ts';
 import { Block, Empty, FormDialog, Loading, PageHead, bytes, duration, href, plural, roleWord, useAdmin, useLoad, when, type Section as SectionName } from './ui.tsx';
 
 const go = (section: SectionName, id?: string) => (location.hash = href(section, id));
@@ -26,16 +26,18 @@ function LinkRow({ to, cells }: { to: string; cells: ReactNode[] }) {
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <table className="list">
-      <thead>
-        <tr>
-          {head.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="list">
+        <thead>
+          <tr>
+            {head.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -85,7 +87,7 @@ function InviteDialog({ title, projects, submit, onClose }: { title: string; pro
   return (
     <FormDialog title={title} ok="Make the link" kind="create" submit={() => submit({ project: project || undefined, role: forProject ? role : undefined, days, uses })} onClose={onClose}>
       {projects && (
-        <Field label="Joins" hint="A team link adds someone to the team; a project link to the team and the project.">
+        <Field label="Joins" hint="Choose the team alone or include a project and assign a role.">
           <select value={project} onChange={(e) => setProject(e.target.value)} data-autofocus>
             <option value="">The team only</option>
             {projects.map((p) => (
@@ -160,10 +162,44 @@ export function Teams() {
   );
 }
 
+export function TeamInvites({ team, invites, projects, reload }: { team: Team; invites: Invite[]; projects: Project[]; reload(): void }) {
+  const { act, say } = useAdmin();
+  const revoke = async (i: Invite) => {
+    if (!(await askConfirm('Stop this invite link working?', { ok: 'Revoke', danger: true }))) return;
+    await act(async () => {
+      await call('teams.revokeInvite', { team: team.id, id: i.id });
+      say('Revoked.');
+      reload();
+    });
+  };
+  return <Invites list={invites} projects={projects} revoke={(i) => void revoke(i)} />;
+}
+
+export function TeamInvite({ team, projects, reload, onClose }: { team: Team; projects: Project[]; reload(): void; onClose(): void }) {
+  const { showLink } = useAdmin();
+  return (
+    <InviteDialog
+      title={`Invite link to ${team.name}`}
+      projects={projects}
+      submit={async (a) => {
+        const made = await call<InviteMade>('teams.invite', { team: team.id, ...a });
+        const project = projects.find((p) => p.id === a.project);
+        showLink({
+          title: `Invite link to ${team.name}`,
+          made: { link: made.link, password: made.password, expiresAt: made.invite.expiresAt },
+          what: `Whoever has both joins ${team.name}${project ? ` and ${project.name} as ${made.invite.role}` : ''} (${plural(made.invite.usesLeft, 'use')}).`,
+        });
+        reload();
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
 type TeamData = { team: Team; members: Member[]; projects: Project[]; invites: Invite[]; people: Person[] };
 
 export function TeamPage({ id }: { id: string }) {
-  const { act, say, showLink } = useAdmin();
+  const { act, say } = useAdmin();
   const [dialog, setDialog] = useState<'rename' | 'remove' | 'add' | 'invite'>();
   const d = useLoad<TeamData>(async () => {
     const [m, p, i, people] = await Promise.all([
@@ -187,14 +223,6 @@ export function TeamPage({ id }: { id: string }) {
     await act(async () => {
       await call('teams.removePerson', { team: id, person: m.id });
       say(`${m.name} is out of ${team.name}.`);
-      d.reload();
-    });
-  };
-  const revoke = async (i: Invite) => {
-    if (!(await askConfirm('Stop this invite link working?', { ok: 'Revoke', danger: true }))) return;
-    await act(async () => {
-      await call('teams.revokeInvite', { team: id, id: i.id });
-      say('Revoked.');
       d.reload();
     });
   };
@@ -262,7 +290,7 @@ export function TeamPage({ id }: { id: string }) {
             </button>
           }
         >
-          <Invites list={invites} projects={projects} revoke={(i) => void revoke(i)} />
+          <TeamInvites team={team} invites={invites} projects={projects} reload={d.reload} />
         </Block>
       </div>
       {dialog === 'rename' && (
@@ -280,23 +308,7 @@ export function TeamPage({ id }: { id: string }) {
       )}
       {dialog === 'remove' && <RemoveTeam team={team} files={projects.length} onClose={() => setDialog(undefined)} />}
       {dialog === 'add' && <AddToTeam team={team} people={people.filter((p) => !members.some((m) => m.id === p.id))} onClose={() => setDialog(undefined)} done={d.reload} />}
-      {dialog === 'invite' && (
-        <InviteDialog
-          title={`Invite link to ${team.name}`}
-          projects={projects}
-          submit={async (a) => {
-            const made = await call<InviteMade>('teams.invite', { team: id, ...a });
-            const project = projects.find((p) => p.id === a.project);
-            showLink({
-              title: `Invite link to ${team.name}`,
-              made: { link: made.link, password: made.password, expiresAt: made.invite.expiresAt },
-              what: `Whoever has both joins ${team.name}${project ? ` and ${project.name} as ${made.invite.role}` : ''} (${plural(made.invite.usesLeft, 'use')}).`,
-            });
-            d.reload();
-          }}
-          onClose={() => setDialog(undefined)}
-        />
-      )}
+      {dialog === 'invite' && <TeamInvite team={team} projects={projects} reload={d.reload} onClose={() => setDialog(undefined)} />}
     </>
   );
 }
@@ -839,15 +851,16 @@ export function Backups() {
         </button>
       </PageHead>
       <div className="page-body">
-        {d.data && <p className="lead muted">The host backs up every night, to {d.data[1].backups}. Each backup is checked as it is made.</p>}
+        {remote && <p className="lead muted">Backups are verified when created. To restore one, stop the host and use the local admin tools.</p>}
+        {!remote && d.data && <p className="lead muted">The host backs up every night, to {d.data[1].backups}. Each backup is checked as it is made.</p>}
         {last && !last.ok && <p className="form-error">The last backup failed {when(last.at)}: {last.error}</p>}
-        {status.running && <p className="warn-note">Restoring needs the host stopped: stop it (Ctrl-C where it runs, or stop its service), then restore here and start it again.</p>}
+        {!remote && status.running && <p className="warn-note">Restoring needs the host stopped: stop it (Ctrl-C where it runs, or stop its service), then restore here and start it again.</p>}
         {!d.data ? (
           <Loading error={d.error} />
         ) : d.data[0].backups.length === 0 ? (
           <Empty>No backups yet.</Empty>
         ) : (
-          <Table head={['Backup', 'Made', 'Docs', 'Files', 'Size', '']}>
+          <Table head={['Backup', 'Made', 'Docs', 'Files', 'Size', ...(remote ? [] : [''])]}>
             {d.data[0].backups.map((b) => (
               <tr key={b.name}>
                 <td className="mono">{b.name}</td>
@@ -855,11 +868,13 @@ export function Backups() {
                 <td>{b.docs}</td>
                 <td>{b.blobs}</td>
                 <td>{bytes(b.bytes)}</td>
-                <td className="row-buttons">
-                  <button className="btn small" disabled={status.running} title={status.running ? 'Stop the host first' : undefined} onClick={() => void back(b)}>
-                    Restore
-                  </button>
-                </td>
+                {!remote && (
+                  <td className="row-buttons">
+                    <button className="btn small" disabled={status.running} title={status.running ? 'Stop the host first' : undefined} onClick={() => void back(b)}>
+                      Restore
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
           </Table>

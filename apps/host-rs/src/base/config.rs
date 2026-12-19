@@ -14,6 +14,8 @@ pub struct HostConfig {
     pub bind: String,
     /// The admin page's port (LANKA_HOST_ADMIN_PORT).
     pub admin_port: u16,
+    pub web_admin: bool,
+    pub download_url: Option<String>,
     /// The public address people's apps use, as an origin.
     pub url: Option<String>,
     pub backups: PathBuf,
@@ -63,6 +65,8 @@ pub fn host_config(env: &Env) -> HostConfig {
         port: set(env, "LANKA_HOST_PORT").and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT),
         bind: set(env, "LANKA_HOST_BIND").unwrap_or("127.0.0.1").to_string(),
         admin_port: set(env, "LANKA_HOST_ADMIN_PORT").and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_ADMIN_PORT),
+        web_admin: set(env, "LANKA_HOST_WEB_ADMIN") == Some("1"),
+        download_url: set(env, "LANKA_HOST_DOWNLOAD_URL").map(String::from),
         url: set(env, "LANKA_HOST_URL").map(origin_of),
         backups: set(env, "LANKA_HOST_BACKUPS").map(PathBuf::from).unwrap_or_else(|| data.join("backups")),
         backup_hour: match hour {
@@ -77,6 +81,18 @@ pub fn host_config(env: &Env) -> HostConfig {
         debounce_ms: set(env, "LANKA_HOST_DEBOUNCE_MS").and_then(|v| v.parse().ok()).unwrap_or(1000),
         data,
     }
+}
+
+pub(crate) fn admin_origin(url: &str) -> bool {
+    let Some((scheme, authority)) = url.split_once("://") else { return false };
+    let Ok(a) = authority.parse::<axum::http::uri::Authority>() else {
+        return false;
+    };
+    let host = a.host();
+    if host.is_empty() || authority.contains('@') || (authority != host && a.port_u16().is_none()) {
+        return false;
+    }
+    scheme == "https" || (scheme == "http" && matches!(host, "localhost" | "127.0.0.1" | "[::1]"))
 }
 
 pub fn env_problems(env: &Env) -> Vec<String> {
@@ -99,6 +115,22 @@ pub fn env_problems(env: &Env) -> Vec<String> {
         });
         if !ok {
             out.push(format!("LANKA_HOST_URL={url}: use an address like https://lanka.example.com (no path)"));
+        }
+    }
+    match set(env, "LANKA_HOST_WEB_ADMIN") {
+        Some("1") if !set(env, "LANKA_HOST_URL").is_some_and(|url| admin_origin(&origin_of(url))) => {
+            out.push("LANKA_HOST_WEB_ADMIN=1 needs an HTTPS LANKA_HOST_URL (HTTP only on localhost)".into());
+        }
+        None | Some("0" | "1") => {}
+        _ => out.push("LANKA_HOST_WEB_ADMIN must be 0 or 1".into()),
+    }
+    if let Some(download) = set(env, "LANKA_HOST_DOWNLOAD_URL") {
+        let valid = download
+            .parse::<axum::http::Uri>()
+            .ok()
+            .is_some_and(|u| u.scheme_str() == Some("https") && u.authority().is_some_and(|a| !a.as_str().contains('@') && !a.host().is_empty()));
+        if !valid {
+            out.push("LANKA_HOST_DOWNLOAD_URL must be an HTTPS address for the desktop download".into());
         }
     }
     if let Some(b) = set(env, "LANKA_HOST_BACKUPS").filter(|b| !Path::new(b).is_absolute()) {

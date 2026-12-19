@@ -11,24 +11,41 @@ A team works together on hosted projects. Each person runs the desktop app: Lank
 
 ## The host's admin
 
+### Web dashboard
+
+[Docker Compose](INSTALL.md#docker-compose-on-linux) enables the welcome page at `/` and the dashboard at `/admin/` on the same HTTPS address as your team host. On a source build, set `LANKA_HOST_WEB_ADMIN=1` and `LANKA_HOST_URL` to enable them. Keep port 3401 private.
+
+On the server, run `docker compose exec lanka lanka-host admin-link` or, for a source build, `lanka-host admin-link`. Open the printed link within ten minutes or paste it into **Host admin**. Anyone who gets this link can administer the entire server. Keep it to yourself. Each new link replaces the previous link and signs out the previous operator. The session ends on sign-out, a host restart, 30 minutes without a dashboard request or eight hours from sign-in. Run the command again for another session.
+
+On a new host, enter your name and first team. Save the **setup link and password** for your own desktop app. These connect a computer to your account. Neither an account nor a team role gives someone a dashboard session.
+
+In **Overview**, select a team and choose **Invite people**. Invite someone to just the team or include a project and choose viewer or editor. One use and seven days are the defaults. Send the link and password separately. Ask the person to open the link, or paste it under **Settings → Accounts → Join workspace** in Lanka. They can check what they are joining before entering the password. **Revoke** stops future uses. To remove someone who has already joined, go to **Teams** or **Projects** and change their membership.
+
+**Refresh** updates the server status, connections, disk space, last backup and active invitations. The dashboard can run a backup. Restoring one requires stopping the host and using the local tools.
+
+### Local administration
+
 Run `lanka-host admin` on the host's machine, with the same `LANKA_HOST_*` settings as the host. It serves the **admin page** on `http://127.0.0.1:3401` (`--port`, or `LANKA_HOST_ADMIN_PORT`), on this machine only, and prints a link that signs a browser in: it opens the link in this machine's browser when there is one (`--no-open` doesn't). The link works once; press Enter where `lanka-host admin` runs for a new one (it also signs every tab out, so a link someone else got to first stops there), and Ctrl-C to stop the page. It works whether the host runs or not: a running host answers on its admin socket (a Unix socket in the data folder that only your user can open, or a named pipe on Windows, plus a key in `admin.key` that changes at each start); a stopped host's data folder is opened for each change and let go of at once, so the host can start while the page is open.
 
-**A host on a server** has no browser: from your own computer, tunnel the port over SSH (`ssh -N -L 3401:127.0.0.1:3401 <the server>`) and open the link there. `lanka-host admin` prints this when it runs over SSH. The commands below need no browser at all.
+For local administration from another computer, tunnel the port over SSH (`ssh -N -L 3401:127.0.0.1:3401 <the server>`) and open the link there. `lanka-host admin` prints this when it runs over SSH. The commands below need no browser at all.
 
 The page answers only `127.0.0.1` and `localhost` at its own port, takes changes only from itself, keeps the sign-in in that browser tab, and loads nothing from anywhere else. Don't put it behind the team's proxy.
 
-- **Roles:** the **host's admin** runs the server and the admin page and makes teams. A **team admin** manages one team's people, projects (as their owners) and invites, from the app. Project roles stay owner, editor and viewer; only a team's people can be in its projects.
+### Administration tools
+
+- The **server operator** runs the server and the admin page and makes teams. A **team admin** manages one team's people, projects (as their owners) and invites, from the app. Project roles stay owner, editor and viewer; only a team's people can be in its projects.
 - **First admin:** on a new host the page asks for your name and the first team's name (Team unless you say), then shows a setup link and its password (valid 3 days). Open the link on your computer, in Lanka, and type the password: your computer gets its account and its own key. Nobody on a host has a password.
 - **Teams:** create, rename and remove teams (removal takes the team's projects, docs, files and invites with it, and needs the team's name typed); each team's people and team admins (add someone new or with an account, make or unmake team admin, take out), its projects, and its invite links: a team invite adds someone to the team only, a project invite to the team and the project.
 - **People:** everyone with an account, their role, teams, computers and projects. **Add person** (a setup link and password, valid 3 days), a **Recovery link** (the same kind of link for an existing account: adds a new computer, for one lost or replaced), their **Computers** (revoke one: its key stops working and its sessions end at once), make host admin or user, suspend (their sessions end at once), unsuspend, remove. Lanka sends no email: pass each link and its password on yourself, best by two ways (a chat and a call). The last admin can't be suspended, removed or made a user.
 - **Projects:** members and their roles (owner, editor, viewer; add or take off), invite links, delete (hidden from everyone), and under **Deleted**, restore or remove for good (docs, files, members and invites go; backups keep them).
 - **Invite links:** with a role (editor or viewer), the days it works (7 unless said, up to 30) and how many people can use it (1 unless said, up to 100); revoke one. Each comes with its invite password, shown once; the host keeps only a slow hash of it. Ten wrong passwords within 15 minutes lock that link, and the address they came from, for 15 minutes. Project owners make them in the app too.
-- **Backups:** the list, **Back up now**, and **Restore**. Restore needs the host stopped: stop it (Ctrl-C, or its service), restore from the page or `backup restore`, start it again. The data it replaced moves to `before-restore-<time>/` in the data folder.
+- **Backups** lists snapshots and offers **Back up now**. The local page also offers **Restore**. Restore needs the host stopped: stop it (Ctrl-C, or its service), restore from the page or `backup restore`, start it again. The data it replaced moves to `before-restore-<time>/` in the data folder.
 - **Health:** whether the host runs, uptime, open connections, docs, files and their size, free disk, the last backup.
 
 **Subcommands, for scripts:** every action is also a command; `--json` prints the answer as data. `lanka-host help` lists them:
 
 ```
+lanka-host admin-link                                # one-time web dashboard sign-in
 lanka-host first-admin Ann [--team Team] [--hours 72]   # prints a setup link and its password
 lanka-host teams list; teams create Bravo; teams rename Bravo "Bravo crew"
 lanka-host teams remove Bravo --confirm Bravo

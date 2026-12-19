@@ -18,6 +18,7 @@ export function CreateCanvasDialog({
   onClose,
   onCreated,
   onImport,
+  onJoin,
 }: {
   projects: ProjectInfo[];
   projectId?: string;
@@ -25,6 +26,7 @@ export function CreateCanvasDialog({
   onClose(): void;
   onCreated(entry: CanvasEntry): void;
   onImport(projectId?: string): void;
+  onJoin?(): void;
 }) {
   const choices = projects.filter((p) => p.canCreate);
   const first = initial ?? duplicate?.projectId;
@@ -104,6 +106,11 @@ export function CreateCanvasDialog({
           </button>
         ) : (
           <div className="create-canvas-foot">
+            {onJoin && (
+              <button type="button" className="link" disabled={busy} onClick={onJoin}>
+                Join workspace
+              </button>
+            )}
             <button type="button" className="link import-link" onClick={() => onImport(projectId)}>
               Import…
             </button>

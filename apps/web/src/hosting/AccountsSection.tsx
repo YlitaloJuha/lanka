@@ -4,9 +4,10 @@
 // The engine keeps keys and sessions; none reach the page.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Laptop, LogIn, LogOut, MonitorSmartphone, Trash2 } from 'lucide-react';
+import { Laptop, Link2, LogIn, LogOut, MonitorSmartphone, Trash2 } from 'lucide-react';
 import { type DeviceLinkMade, type HostAccountInfo, type HostDevice } from '@lanka/core';
 import { api } from '../api.ts';
+import { navigate } from '../router.ts';
 import { Detail } from '../ui/Detail.tsx';
 import { TeamCard } from './HostProject.tsx';
 import { announce } from '../ui/announce.ts';
@@ -37,7 +38,7 @@ function AddDeviceDialog({ account, onClose }: { account: HostAccountInfo; onClo
     <Modal title="Add a device" onClose={onClose} width={480}>
       <div className="stack">
         <p className="small">
-          On your other computer, open this link in Lanka and type the password. It adds that computer to your account on <code>{bare(account.host)}</code>.
+          On your other computer, open Join workspace in Settings → Accounts, paste the link and enter the password. It adds that computer to your account on <code>{bare(account.host)}</code>.
         </p>
         {error && (
           <p className="form-error" role="alert">
@@ -191,6 +192,11 @@ export function AccountsSection() {
 
   return (
     <div className="acct">
+      <div>
+        <button type="button" className="btn" onClick={() => navigate('/join')}>
+          <Link2 size={14} aria-hidden /> Join workspace
+        </button>
+      </div>
       {!keeps && <p className="h-hint">This computer has no safe storage for keys, so its accounts last until Lanka stops.</p>}
       {error && (
         <p className="form-error" role="alert">
@@ -200,7 +206,7 @@ export function AccountsSection() {
       {!accounts ? (
         !error && <Loading />
       ) : accounts.length === 0 ? (
-        <p className="h-hint">No accounts yet. Open an invite link from a project’s owner, with its password, to join their host.</p>
+        <p className="h-hint">No accounts yet. Ask a teammate for an invitation link and its password.</p>
       ) : (
         <ul className="acct-list" aria-label="Accounts">
           {accounts.map((a) => (

@@ -17,11 +17,11 @@ use std::io::{BufRead, IsTerminal};
 use std::sync::{Arc, Mutex};
 use subtle::ConstantTimeEq;
 
-const INDEX: &str = include_str!("../../assets/admin/index.html");
-const SCRIPT: &str = include_str!("../../assets/admin/admin.js");
-const STYLE: &str = include_str!("../../assets/admin/admin.css");
+pub(super) const INDEX: &str = include_str!("../../assets/admin/index.html");
+pub(super) const SCRIPT: &str = include_str!("../../assets/admin/admin.js");
+pub(super) const STYLE: &str = include_str!("../../assets/admin/admin.css");
 /// The header the page's requests carry their session in: a cross-site request can't set it without a preflight, which isn't answered.
-const SESSION: &str = "x-lanka-admin";
+pub(super) const SESSION: &str = "x-lanka-admin";
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const SIGNED_OUT: &str = "Open the link `lanka-host admin` printed (press Enter there for a new one).";
 
@@ -145,15 +145,15 @@ pub fn router(state: Arc<PageState>) -> Router {
         .with_state(state)
 }
 
-fn file(kind: &'static str, body: &'static str) -> Response {
+pub(super) fn file(kind: &'static str, body: &'static str) -> Response {
     ([(header::CONTENT_TYPE, kind)], body).into_response()
 }
 
-fn refuse(status: StatusCode, error: &str) -> Response {
+pub(super) fn refuse(status: StatusCode, error: &str) -> Response {
     (status, axum::Json(json!({ "ok": false, "error": error }))).into_response()
 }
 
-fn answer(r: Result<Value, String>) -> Response {
+pub(super) fn answer(r: Result<Value, String>) -> Response {
     axum::Json(match r {
         Ok(result) => json!({ "ok": true, "result": result }),
         Err(error) => json!({ "ok": false, "error": error }),
@@ -178,7 +178,7 @@ async fn guard(State(s): State<Arc<PageState>>, req: Request, next: Next) -> Res
     next.run(req).await
 }
 
-async fn headers(req: Request, next: Next) -> Response {
+pub(super) async fn headers(req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
     h.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY));

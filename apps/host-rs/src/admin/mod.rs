@@ -8,6 +8,7 @@ pub mod format;
 pub mod page;
 pub mod session;
 pub mod socket;
+pub mod web;
 
 #[cfg(test)]
 mod tests;
@@ -163,6 +164,13 @@ impl AdminService {
         let h = &self.host;
         let ok = json!({ "ok": true });
         Ok(match op {
+            "adminLink" => {
+                let web = h
+                    .web_admin
+                    .get()
+                    .ok_or_else(|| AccessError::new("Start the host with LANKA_HOST_WEB_ADMIN=1 and LANKA_HOST_URL set."))?;
+                json!({"link":web.issue_link()})
+            }
             "status" => {
                 let accounts = h.auth.list_users()?.len();
                 let (url, set) = self.base();

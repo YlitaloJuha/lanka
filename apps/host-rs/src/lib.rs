@@ -53,12 +53,33 @@ pub struct Host {
     pub url: Option<String>,
     pub data: PathBuf,
     pub started: Instant,
+    pub(crate) web_admin: OnceLock<admin::web::WebAdmin>,
+    download_url: OnceLock<String>,
     listened: OnceLock<String>,
     admin: Mutex<Option<admin::socket::AdminSocket>>,
     _lock: FolderLock,
 }
 
 impl Host {
+    pub fn enable_web_admin(&self) -> Result<(), String> {
+        let origin = self
+            .url
+            .as_deref()
+            .filter(|url| base::config::admin_origin(url))
+            .ok_or("Set an HTTPS LANKA_HOST_URL first")?;
+        self.web_admin
+            .set(admin::web::WebAdmin::new(origin))
+            .map_err(|_| "Web admin already enabled".into())
+    }
+
+    pub fn set_download_url(&self, url: String) {
+        let _ = self.download_url.set(url);
+    }
+
+    fn download_url(&self) -> &str {
+        self.download_url.get().map_or(r::APP_DOWNLOAD, String::as_str)
+    }
+
     /// The address it answers on, once listening.
     pub fn listened(&self) -> Option<String> {
         self.listened.get().cloned()
@@ -105,6 +126,8 @@ pub async fn create_host(opts: HostOptions) -> Result<Arc<Host>, String> {
         url: opts.url,
         data: opts.data.clone(),
         started: Instant::now(),
+        web_admin: OnceLock::new(),
+        download_url: OnceLock::new(),
         listened: OnceLock::new(),
         admin: Mutex::new(None),
         _lock: lock,
@@ -136,7 +159,12 @@ async fn security_headers(req: axum::extract::Request, next: axum::middleware::N
 }
 
 pub fn router(host: Arc<Host>) -> Router {
-    Router::new()
+    let routes = if host.web_admin.get().is_some() {
+        admin::web::routes(host.clone())
+    } else {
+        Router::new()
+    };
+    routes
         .route("/health", get(ops::health_route))
         .route("/sync", get(sync::socket::sync_route))
         .route("/join/{token}", get(r::join_page_route))

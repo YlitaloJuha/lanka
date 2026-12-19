@@ -10,7 +10,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
-pub const APP_DOWNLOAD: &str = "https://github.com/YlitaloJuha/lanka/releases/latest";
+pub const APP_DOWNLOAD: &str = "https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#the-desktop-app";
 
 const TOKEN: Field = text(1, 200);
 const CODE: Field = text(1, 64);
@@ -38,7 +38,7 @@ fn signed(host: &Shared, call: &mut Call) -> Result<super::auth::HostUser, Acces
 
 // --- The invite link's page: no sign-in, no script ---
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             '&' => "&amp;".to_string(),
@@ -51,18 +51,19 @@ fn escape(s: &str) -> String {
         .collect()
 }
 
-fn join_page(title: &str, text: &str, link: Option<&str>) -> String {
+fn join_page(title: &str, text: &str, link: Option<&str>, download: &str) -> String {
+    let download = escape(download);
     format!(
         r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Lanka</title>
 <style>body{{font:15px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1d2433}}h1{{font-size:1.3rem}}a.open{{display:inline-block;background:#2f5fd0;color:#fff;padding:.5rem 1rem;border-radius:6px;text-decoration:none}}@media(prefers-color-scheme:dark){{body{{background:#161a22;color:#e6e9ef}}}}</style>
 </head><body><h1>{}</h1><p>{}</p>
 {}
-<p>No Lanka yet? <a href="{APP_DOWNLOAD}">Download Lanka</a>, then open this link again.</p></body></html>"#,
+<p>No Lanka yet? <a href="{download}">Get Lanka</a>, then open this link again.</p></body></html>"#,
         escape(title),
         escape(title),
         escape(text),
-        link.map(|l| format!(r#"<p><a class="open" href="{}">Open in Lanka</a></p>"#, escape(l)))
+        link.map(|l| format!(r#"<p><a class="open" href="{}">Open in Lanka</a></p><p>Or copy the address of this page and paste it in Settings → Accounts → Join workspace.</p>"#, escape(l)))
             .unwrap_or_default()
     )
 }
@@ -93,6 +94,7 @@ pub async fn join_page_route(State(host): State<Shared>, Path(token): Path<Strin
         h.insert(header::CONTENT_TYPE, "text/html; charset=utf-8".parse().expect("header"));
         res
     };
+    let join_page = |title: &str, text: &str, link: Option<&str>| join_page(title, text, link, host.download_url());
     let link = format!(
         "lanka://join?host={}&token={}",
         encode_uri_component(&base_of(&host, &call.headers)),

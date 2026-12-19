@@ -1,15 +1,18 @@
 // The admin page's frame: signing in with the link's token, the first admin on a new host, then the sidebar and the island.
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Activity, Archive, FolderKanban, UserRound, Users } from 'lucide-react';
+import { Activity, Archive, FolderKanban, LayoutDashboard, LogOut, UserRound, Users } from 'lucide-react';
 import { Logo, Wordmark } from '../../web/src/ui/Logo.tsx';
+import { ConfirmHost } from '../../web/src/ui/confirm.tsx';
+import { CopyButton } from '../../web/src/ui/CopyButton.tsx';
 import { Field } from '../../web/src/ui/Field.tsx';
 import { intent } from '../../web/src/motion.ts';
-import { Gone, call, context, signIn, signedIn, type LinkMade, type Status } from './api.ts';
+import { Gone, Replaced, adminToken, call, context, remote, signIn, signedIn, signOut, watchExpiry, type LinkMade, type Status } from './api.ts';
 import { AdminContext, LinkDialog, Notices, fatal, href, useAdmin, useNotices, useRoute, type Admin, type Section, type Shown } from './ui.tsx';
+import { Overview } from './Overview.tsx';
 import { Backups, Health, People, PersonPage, ProjectPage, Projects, TeamPage, Teams } from './sections.tsx';
 
-type Screen = { kind: 'loading' } | { kind: 'signed-out'; why?: string } | { kind: 'gone' } | { kind: 'ready'; status: Status; data: string };
+type Screen = { kind: 'loading' } | { kind: 'signed-out'; why?: string } | { kind: 'gone' } | { kind: 'ready'; status: Status; data: string; version?: string };
 
 const NAV: { section: Section; label: string; icon: ReactNode }[] = [
   { section: 'teams', label: 'Teams', icon: <Users size={16} /> },
@@ -19,37 +22,52 @@ const NAV: { section: Section; label: string; icon: ReactNode }[] = [
   { section: 'health', label: 'Health', icon: <Activity size={16} /> },
 ];
 
+if (remote) NAV.unshift({ section: 'overview', label: 'Overview', icon: <LayoutDashboard size={16} /> });
+
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'loading' });
-  const [shown, setShown] = useState<Shown>();
-  const { list, say, close } = useNotices();
 
-  const fail = useCallback((e: unknown) => setScreen(e instanceof Gone ? { kind: 'gone' } : { kind: 'signed-out', why: e instanceof Error ? e.message : undefined }), []);
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof Replaced) return;
+    setScreen(e instanceof Gone ? { kind: 'gone' } : { kind: 'signed-out', why: e instanceof Error ? e.message : undefined });
+  }, []);
+
+  useEffect(() => remote ? watchExpiry(fail) : undefined, [fail]);
 
   const load = useCallback(async () => {
     try {
       const [status, ctx] = await Promise.all([call<Status>('status'), context()]);
-      setScreen({ kind: 'ready', status, data: ctx.data });
+      setScreen({ kind: 'ready', status, data: ctx.data, version: ctx.version });
     } catch (e) {
-      if (fatal(e)) fail(e);
-      else say(e instanceof Error ? e.message : String(e), true);
+      fail(e);
     }
-  }, [fail, say]);
+  }, [fail]);
+
+  const enter = useCallback(async (token: string) => {
+    history.replaceState(null, '', location.pathname + href(remote ? 'overview' : 'teams'));
+    setScreen({ kind: 'loading' });
+    try {
+      await signIn(token);
+    } catch (e) {
+      if (remote || e instanceof Gone || !signedIn()) return fail(e);
+    }
+    await load();
+  }, [load, fail]);
+
+  const leave = () => {
+    history.replaceState(null, '', location.pathname);
+    setScreen({ kind: 'signed-out' });
+    void signOut().catch(() => {
+      if (!signedIn()) setScreen({ kind: 'signed-out', why: 'Cleared this tab. The server could not confirm sign-out. Generate a new link to end the previous session.' });
+    });
+  };
 
   // The link's token is in the fragment: trade it for a session, then take it out of the address and history. A link opened in a
   // tab already showing the page changes only the fragment.
   useEffect(() => {
     const start = async () => {
       const token = new URLSearchParams(location.hash.slice(1)).get('t');
-      if (token) {
-        history.replaceState(null, '', `${location.pathname}#/teams`);
-        try {
-          await signIn(token);
-        } catch (e) {
-          if (e instanceof Gone) return setScreen({ kind: 'gone' });
-          if (!signedIn()) return setScreen({ kind: 'signed-out', why: e instanceof Error ? e.message : undefined });
-        }
-      }
+      if (token) return enter(token);
       if (!signedIn()) return setScreen({ kind: 'signed-out' });
       await load();
     };
@@ -59,35 +77,19 @@ export function App() {
     };
     window.addEventListener('hashchange', linked);
     return () => window.removeEventListener('hashchange', linked);
-  }, [load]);
-
-  const status = screen.kind === 'ready' ? screen.status : undefined;
-  const admin = useMemo<Admin | null>(
-    () =>
-      status
-        ? {
-            status,
-            refresh: () => void load(),
-            say,
-            fail,
-            showLink: setShown,
-            act: async (fn) => {
-              try {
-                await fn();
-                return true;
-              } catch (e) {
-                if (fatal(e)) fail(e);
-                else say(e instanceof Error ? e.message : String(e), true);
-                return false;
-              }
-            },
-          }
-        : null,
-    [status, load, say, fail],
-  );
+  }, [load, enter]);
 
   let body: ReactNode;
   if (screen.kind === 'loading') body = <Lone title="Lanka host admin">Loading…</Lone>;
+  else if (remote && screen.kind === 'gone')
+    body = (
+      <Lone title="Can’t reach the host">
+        <p>Check your connection and try again.</p>
+        <button className="btn primary" onClick={() => location.reload()}>Try again</button>
+        {signedIn() && <button className="btn" onClick={leave}>Sign out</button>}
+      </Lone>
+    );
+  else if (remote && screen.kind === 'signed-out') body = <SignIn why={screen.why} enter={enter} />;
   else if (screen.kind === 'gone')
     body = (
       <Lone title="The admin page has stopped">
@@ -105,21 +107,68 @@ export function App() {
         </p>
       </Lone>
     );
-  else if (admin && screen.kind === 'ready')
-    body = (
-      <AdminContext.Provider value={admin}>{screen.status.needsFirstAdmin ? <FirstAdmin /> : <Frame status={screen.status} data={screen.data} />}</AdminContext.Provider>
-    );
+  else body = <Dashboard screen={screen} refresh={load} fail={fail} leave={leave} />;
+  return body;
+}
 
+// Keep dialogs, links, passwords and notices inside the signed-in screen. Leaving it discards all of them.
+function Dashboard({ screen, refresh, fail, leave }: { screen: Extract<Screen, { kind: 'ready' }>; refresh(): void; fail(e: unknown): void; leave(): void }) {
+  const [shown, setShown] = useState<Shown>();
+  const { list, say, close } = useNotices();
+  const { status } = screen;
+  const admin = useMemo<Admin>(() => ({
+    status,
+    refresh,
+    say,
+    fail,
+    showLink: setShown,
+    act: async (fn) => {
+      try {
+        await fn();
+        return true;
+      } catch (e) {
+        if (fatal(e)) fail(e);
+        else say(e instanceof Error ? e.message : String(e), true);
+        return false;
+      }
+    },
+  }), [status, refresh, say, fail]);
   return (
-    <>
-      {body}
-      {admin && shown && (
-        <AdminContext.Provider value={admin}>
-          <LinkDialog shown={shown} urlNote={urlNote(admin.status)} onClose={() => setShown(undefined)} />
-        </AdminContext.Provider>
-      )}
+    <AdminContext.Provider value={admin}>
+      {status.needsFirstAdmin ? <FirstAdmin leave={leave} /> : <Frame {...screen} leave={leave} />}
+      {shown && <LinkDialog shown={shown} urlNote={urlNote(status)} onClose={() => setShown(undefined)} />}
       <Notices list={list} close={close} />
-    </>
+      <ConfirmHost />
+    </AdminContext.Provider>
+  );
+}
+
+const command = 'docker compose exec lanka lanka-host admin-link';
+
+function SignIn({ why, enter }: { why?: string; enter(token: string): void }) {
+  const [input, setInput] = useState('');
+  const [error, setError] = useState<string>();
+  return (
+    <Lone title="Sign in to host admin">
+      <p className="muted">Run this command on the server in your Compose directory.</p>
+      <div className="secret">
+        <code>{command}</code>
+        <CopyButton text={command} name="Copy command" />
+      </div>
+      <p className="muted">Open the link or paste it below. It works once and expires in 10 minutes. Generating a new link ends the previous session.</p>
+      <form className="form" onSubmit={(e) => {
+        e.preventDefault();
+        const token = adminToken(input);
+        if (!token) return setError('Paste the admin code or link for this host.');
+        enter(token);
+      }}>
+        <Field label="Admin code or link">
+          <input type="password" autoComplete="one-time-code" value={input} onChange={(e) => setInput(e.target.value)} autoFocus />
+        </Field>
+        {(error || why) && <p className="form-error" role="alert">{error || why}</p>}
+        <button type="submit" className="btn primary large" disabled={!input.trim()} {...intent('join')}>Sign in</button>
+      </form>
+    </Lone>
   );
 }
 
@@ -128,7 +177,7 @@ const urlNote = (s: Status) => (s.urlSet ? undefined : `LANKA_HOST_URL isn’t s
 /** A card alone on the frame: signing in, a stopped page, the first admin. */
 function Lone({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="admin lone">
+    <div className={remote ? 'admin lone remote' : 'admin lone'}>
       <main className="lone-card">
         <div className="lone-brand">
           <Logo size={28} />
@@ -141,7 +190,7 @@ function Lone({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function FirstAdmin() {
+function FirstAdmin({ leave }: { leave(): void }) {
   const { act, refresh, showLink, status } = useAdmin();
   const [name, setName] = useState('');
   const [team, setTeam] = useState('Team');
@@ -150,14 +199,14 @@ function FirstAdmin() {
     setBusy(true);
     await act(async () => {
       const made = await call<LinkMade & { team: { name: string } }>('firstAdmin', { name: name.trim(), team: team.trim() || 'Team' });
-      showLink({ title: `${name.trim()} is the host’s admin`, made, what: `Open the link in Lanka on ${name.trim()}’s computer and type the password: it gets its account, its own key, and ${made.team.name}.` });
+      showLink({ title: `${name.trim()} is the host’s admin`, made, what: `Open the link in Lanka on ${name.trim()}’s computer and enter the password to join ${made.team.name} as the first admin.` });
       refresh();
     });
     setBusy(false);
   };
   return (
     <Lone title="Set up this host">
-      <p className="muted">No one has an account yet. Make the host’s first admin and its first team; you get a setup link and its password for their computer.</p>
+      <p className="muted">Create the first admin account and team. You’ll get a setup link and password to connect the admin’s computer.</p>
       {!status.urlSet && <p className="warn-note">{urlNote(status)}</p>}
       <form
         className="form"
@@ -176,20 +225,22 @@ function FirstAdmin() {
           Make the first admin
         </button>
       </form>
+      {remote && <button className="btn" onClick={leave}>Sign out</button>}
     </Lone>
   );
 }
 
-function Frame({ status, data }: { status: Status; data: string }) {
+function Frame({ status, data, version, leave }: { status: Status; data: string; version?: string; leave(): void }) {
   const route = useRoute();
   const { refresh } = useAdmin();
   // The host may start or stop while the page is open
   useEffect(() => {
+    if (remote) return; // Background requests would keep an idle session alive.
     const t = setInterval(refresh, 15_000);
     return () => clearInterval(t);
   }, [refresh]);
   return (
-    <div className="admin frame">
+    <div className={remote ? 'admin frame remote' : 'admin frame'}>
       <nav className="side" aria-label="Host admin">
         <div className="side-brand">
           <Logo size={22} />
@@ -203,13 +254,18 @@ function Frame({ status, data }: { status: Status; data: string }) {
             </a>
           ))}
         </div>
-        <div className="side-foot" title={data}>
+        <div className="side-foot" title={remote ? status.url : data}>
           <span className={`dot${status.running ? ' is-on' : ''}`} aria-hidden />
           <div>
             <div>{status.running ? 'The host is running' : 'The host is stopped'}</div>
-            <div className="side-path">{status.running ? data : `Changes go straight to ${data}`}</div>
+            <div className="side-path">{remote ? (version ? `Lanka ${version}` : status.url) : status.running ? data : `Changes go straight to ${data}`}</div>
           </div>
         </div>
+        {remote && (
+          <button className="btn sign-out" onClick={leave}>
+            <LogOut size={14} /> Sign out
+          </button>
+        )}
       </nav>
       <main className="page">
         {!status.urlSet && <p className="banner">{urlNote(status)}</p>}
@@ -221,6 +277,8 @@ function Frame({ status, data }: { status: Status; data: string }) {
 
 function Screen({ section, id }: { section: Section; id?: string }) {
   switch (section) {
+    case 'overview':
+      return <Overview />;
     case 'teams':
       return id ? <TeamPage key={id} id={id} /> : <Teams />;
     case 'people':
