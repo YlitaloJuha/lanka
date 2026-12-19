@@ -317,6 +317,7 @@ code {
 }
 
 .hero-shot {
+  margin-top: clamp(32px, 4vw, 56px);
   position: relative;
 }
 
@@ -372,7 +373,7 @@ code {
 }
 
 .frame {
-  margin-top: clamp(40px, 5vw, 64px);
+  min-width: 0;
   padding: clamp(8px, 1.4vw, 16px);
   border-radius: 28px;
 }
@@ -416,7 +417,7 @@ main > .pair {
   text-wrap: balance;
 }
 
-.why p:last-child {
+.why > p:not(.statement) {
   max-width: 40em;
   color: var(--fg-2);
   font-size: var(--t-lead);

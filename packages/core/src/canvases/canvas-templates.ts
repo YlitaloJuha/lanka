@@ -700,27 +700,40 @@ export const welcomeCanvas = (name: string): SectionCanvas => ({
   title: name,
   rows: [[
     {
-      title: 'Field notes',
-      accent: '368778',
+      title: 'City bike share',
+      accent: '20B486',
       columns: [[
-        { title: name, w: 340, body: lines(`# ${name}`, 'Can we warn growers before the first frost? Click any note to edit it. Drag the header to move it.') },
-        { title: 'First light', w: 340, body: lines('![cover: Weather station above the valley](/frost-valley.svg)', '', 'The forecast drops below freezing at 05:00. Send a warning three hours earlier.', '', 'Try **Show image inline** in the note tools, then **Use image as cover**.') },
+        { title: name, w: 280, body: lines(`# ${name}`, 'Launch 100 e-bikes at 10 stops. Click a note to edit it.') },
+        { title: 'Riverside pilot', w: 280, body: lines('![cover: An orange city bike on the riverside path](/riverfront.svg)', '', '**Dock lights** · Click a swatch to copy its hex code.', '', '- Ready #20B486', '- In use #4388ED', '- Check #F2AE42', '- Offline #E76953', '', 'Try **Show image inline** in the note tools, then **Use image as cover**.') },
       ]],
     },
     {
-      title: 'Prepare a field test',
-      accent: '3b82f6',
+      title: 'Plan the ride',
+      accent: '4388ED',
       columns: [[
-        { title: 'Before sunrise', w: 340, body: lines('Tick a box to update the bar above.', '', '- [x] Pair the station', '- [ ] Check the 02:00 alert', '- [ ] Test snooze until 06:00') },
-        { title: 'Alert colours', w: 340, body: lines('Clear #368778 · Watch #ECA94B · Frost #B65745', '', 'Click a swatch to copy its hex code. Change the digits to try a new colour.') },
+        { title: 'From pick-up to drop-off', w: 360, body: lines(
+          fence + 'mermaid',
+          'flowchart LR',
+          '  Find@{ icon: "mdi:map-marker-outline", form: "rounded", label: "Find a bike" }',
+          '  Unlock@{ icon: "mdi:lock-open-outline", form: "rounded", label: "Unlock" }',
+          '  Ride@{ icon: "mdi:bicycle-electric", form: "rounded", label: "Ride" }',
+          '  Dock@{ icon: "mdi:lock-check-outline", form: "rounded", label: "Dock bike" }',
+          '  End@{ icon: "mdi:receipt-outline", form: "rounded", label: "End trip" }',
+          '  Find --> Unlock --> Ride',
+          '  Ride --> Dock -->|locked| End',
+          '  %% lanka End: planned',
+          fence, '',
+          'Stop billing when the dock locks, even offline. Click **End trip** to see the task.',
+        ) },
+        { title: 'First 10 stations', w: 360, body: lines('| Area | Stops | Bikes |', '| --- | --- | --- |', '| Rail station | 3 | 36 |', '| University | 4 | 40 |', '| Riverfront | 3 | 24 |') },
       ]],
     },
     {
-      title: 'Review the flow',
-      accent: '895ac8',
+      title: 'Test the docks',
+      accent: 'F2AE42',
       columns: [[
-        { title: 'Frost alert', w: 340, body: lines(fence + 'mermaid', 'flowchart LR', 'A[Forecast] --> B[Alert]', fence, '', 'Click a shape to change its label. Where should snooze go?') },
-        { title: 'Ask the Assistant', w: 340, body: lines('Choose **Connect AI** in the sidebar to set up Claude Code or Codex CLI. Open **Assistant** and try this prompt.', '', '> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.', '', 'Then ask for a new note about snooze. Choose **Review** in chat to see it privately before you apply it.') },
+        { title: 'Pilot rides', w: 280, body: lines('Tick a box to see progress.', '', '- [x] Fit the docking rail', '- [x] Test the lock sensor', '- [ ] Check the green light', '- [ ] Check the meter stops', '- [ ] Verify the fare', '- [ ] Try an offline return') },
+        { title: 'Ask the Assistant', w: 280, body: lines('Set up **Connect AI**, then ask **Assistant**.', '', '> How do riders know the trip is over if their phone is offline? Add a test to the checklist.', '', 'Select **Review** to check the edit before applying it.') },
       ]],
     },
   ]],
@@ -734,7 +747,7 @@ export const CANVAS_TEMPLATES: readonly CanvasTemplate[] = [
   { id: 'decision-record', title: 'Decision record', description: 'One decision: its forces, the options as proposals to vote on, and the outcome.', sections: decisionRecord },
   { id: 'release-plan', title: 'Release plan', description: 'Dated milestones, the work as tracked notes, and the release-day checklist.', sections: releasePlan },
   { id: 'incident-review', title: 'Incident review', description: 'A blameless look back: what happened when, why, and tracked actions.', sections: incidentReview },
-  { id: 'welcome', title: 'Welcome to Lanka', description: 'Try a cover, a checklist, a palette and an Assistant review on a sample field test.', sections: welcomeCanvas },
+  { id: 'welcome', title: 'Welcome to Lanka', description: 'Plan a city bike share pilot. Explore the ride diagram, try the checklist and review an Assistant edit.', sections: welcomeCanvas },
 ];
 
 /** A built-in template's notes, frames and bodies (by note id) for a canvas called `name`. */

@@ -850,10 +850,10 @@ for (const c of [TOUR, ARCHITECTURE, MATH]) {
   await mkdir(path.join(dir, 'text'), { recursive: true });
   if (c === TOUR) {
     await mkdir(path.join(dir, 'files'), { recursive: true });
-    const asset = 'lanka-frost-valley.svg';
+    const asset = 'lanka-riverfront.svg';
     const target = path.join(dir, 'files', asset);
-    if (!existsSync(target)) await writeFile(target, await readFile(new URL('../apps/web/public/frost-valley.svg', import.meta.url)));
-    for (const entry of bodies) entry[1] = entry[1].replace('](/frost-valley.svg)', `](files/${asset})`);
+    if (!existsSync(target)) await writeFile(target, await readFile(new URL('../apps/web/public/riverfront.svg', import.meta.url)));
+    for (const entry of bodies) entry[1] = entry[1].replace('](/riverfront.svg)', `](files/${asset})`);
   }
   for (const [rel, body] of bodies) await writeFile(path.join(dir, rel), body + '\n');
   const kept = new Set(manifest.blocks.map((b) => b.id));

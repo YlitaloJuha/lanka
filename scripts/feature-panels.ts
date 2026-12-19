@@ -27,7 +27,7 @@ const flag = (name: string) => {
 const theme = flag('--theme');
 const out = path.resolve(flag('--out') ?? path.join(root, 'docs/images'));
 const wanted = args.filter((a) => !a.startsWith('--'));
-const NAMES = ['live', 'diagrams', 'plan', 'git', 'ai'];
+const NAMES = ['architecture', 'canvas', 'overview', 'assistant', 'live', 'diagrams', 'plan', 'git', 'ai'];
 const names = wanted.length ? wanted : NAMES;
 for (const n of names) if (!NAMES.includes(n)) throw new Error(`No panel ${n} (${NAMES.join(', ')})`);
 const looks = theme ? [theme] : ['light', 'dark'];
@@ -44,16 +44,37 @@ try {
   for (const look of looks) {
     const context = await browser.newContext({ viewport: { width: PANEL.w, height: PANEL.h }, deviceScaleFactor: PANEL.dpr, colorScheme: look === 'dark' ? 'dark' : 'light', reducedMotion: 'reduce', locale: 'en-GB' });
     for (const name of names) {
+      if ((name === 'assistant' && look !== 'dark') || (name === 'overview' && look !== 'light')) continue;
       const page = await context.newPage();
+      if (name === 'overview') await page.setViewportSize({ width: 1440, height: 960 });
+      if (name === 'assistant') await page.setViewportSize({ width: 1024, height: 540 });
+      if (name === 'canvas') await page.setViewportSize({ width: 1440, height: 840 });
       const notes: string[] = [];
       page.on('console', (m) => (m.type() === 'warning' || m.type() === 'error') && notes.push(`${m.type()}: ${m.text()}`));
       page.on('pageerror', (e) => notes.push(`error: ${e.message}`));
       await page.goto(`${base}/scenes.html?panel=${name}&theme=${look}`);
       await page.locator('html[data-ready]').waitFor({ state: 'attached', timeout: 60_000 });
-      const file = path.join(out, `feature-${name}${look === 'dark' ? '-dark' : ''}.jpg`);
-      const png = await page.screenshot({ type: 'png' });
-      const info = await sharp(png).jpeg({ quality: 80, chromaSubsampling: '4:4:4', mozjpeg: true }).toFile(file);
-      log(`${path.relative(root, file)}: ${Math.round(info.size / 1024)} KB`);
+      await page.locator('.lk-note-cover').evaluateAll((images) => Promise.all(images.map((img) => (img as HTMLImageElement).decode())));
+      if (name === 'overview') {
+        await page.getByRole('button', { name: 'Hide canvas previews' }).click();
+        await page.getByRole('button', { name: 'Kanban', exact: true }).click();
+        await page.getByText('End trip', { exact: true }).first().waitFor();
+      }
+      if (name === 'assistant') {
+        await page.getByRole('button', { name: /Review 2 suggestions/ }).click();
+        await page.getByText('Offline return test', { exact: true }).waitFor();
+        await page.locator('.proposal-dialog .react-flow__node').last().waitFor();
+      }
+      if (['canvas', 'assistant', 'overview'].includes(name)) {
+        const file = path.join(out, name === 'canvas' ? `canvas-${look}.png` : `${name}.png`);
+        await page.screenshot({ path: file });
+        log(path.relative(root, file));
+      } else {
+        const file = path.join(out, `feature-${name}${look === 'dark' ? '-dark' : ''}.jpg`);
+        const png = await page.screenshot({ type: 'png' });
+        const info = await sharp(png).jpeg({ quality: 80, chromaSubsampling: '4:4:4', mozjpeg: true }).toFile(file);
+        log(`${path.relative(root, file)}: ${Math.round(info.size / 1024)} KB`);
+      }
       for (const n of notes) console.log(`  ${n}`);
       if (notes.some((n) => n.startsWith('error'))) failed = true;
       await page.close();
