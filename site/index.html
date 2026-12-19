@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Lanka | Free Jira alternative with a Markdown Kanban board</title>
-  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Turn Markdown notes into Kanban cards, import Jira issues from CSV and self-host Lanka for your team.">
+  <title>Lanka | From the big picture to individual tasks, live with your team</title>
+  <meta name="description" content="Plan, spec and track engineering projects on one live canvas. Assign diagram steps, track them on a Kanban board and self-host with Docker Compose.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf1f8">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080c14">
@@ -14,8 +14,8 @@
   <link rel="apple-touch-icon" href="../docs/brand/mark-512.png">
   <link rel="stylesheet" href="site.css">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Lanka | Free Jira alternative with a Markdown Kanban board">
-  <meta property="og:description" content="Turn a flowchart step into a Kanban card, review the spec with Claude Code or Codex CLI and reconcile offline edits with your team.">
+  <meta property="og:title" content="Lanka | From the big picture to individual tasks, live with your team">
+  <meta property="og:description" content="Map out the project with your team. Work through the details together, then turn notes and diagram steps into tasks on your Kanban board.">
   <meta property="og:url" content="https://ylitalojuha.github.io/lanka/">
   <meta property="og:image" content="https://ylitalojuha.github.io/lanka/social-preview.png">
   <meta property="og:image:alt" content="Lanka: plan, spec and track engineering projects on one live canvas">
@@ -60,7 +60,7 @@
       <div class="wrap hero-words">
         <p class="pill">Lanka 1.0.0 · Mac and Windows</p>
         <h1 id="hero-title">Plan, spec and track engineering projects on one live canvas.</h1>
-        <p class="pitch">Lanka is a free, open-source Jira alternative you can self-host. Turn Markdown notes and diagram steps into Kanban cards, link pull requests and review changes with Claude Code or Codex CLI.</p>
+        <p class="pitch">Map out the project with your team. Work through the details together, then turn notes and diagram steps into tasks on your Kanban board.</p>
         <div class="actions">
           <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg">Download for Mac<svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a>
           <a class="btn large" href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe">Download for Windows<svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a>
@@ -68,19 +68,27 @@
         <small class="download-info">Apple silicon · Windows x64 · <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0">Release notes</a></small>
       </div>
       <div class="wrap hero-shot">
-        <div class="glass frame">
-          <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="../docs/images/canvas-dark.png">
-            <img src="../docs/images/canvas-light.png" width="1800" height="1050" fetchpriority="high" alt="A frost alert plan with an illustrated field note, colour swatches, checklist progress, forecast table and two diagrams">
-          </picture>
-        </div>
+        <picture class="shot">
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-architecture-dark.jpg 2240w" sizes="(min-width: 1296px) 1200px, 92vw">
+          <img src="../docs/images/feature-architecture.jpg" srcset="../docs/images/feature-architecture.jpg 2240w" sizes="(min-width: 1296px) 1200px, 92vw" width="2240" height="1400" fetchpriority="high"
+            alt="From the big picture to individual tasks, live with your team. A city bike share team maps the rider’s journey, assigns the End trip task and plans pilot rides.">
+        </picture>
       </div>
     </section>
 
     <section class="why wrap" aria-labelledby="why-title">
-      <h2 id="why-title" class="eyebrow">From field test to pull request</h2>
-      <p class="statement">Frost is due at 05:00. Growers need three hours to cover their crops. What happens if someone snoozes the warning?</p>
-      <p>Draw the alert flow, assign a step to a teammate and link the pull request that implements it. Move the card to Done and the diagram updates too. Try the field test in <strong>New canvas → Welcome to Lanka</strong>.</p>
+      <h2 id="why-title" class="eyebrow">Why Lanka</h2>
+      <p class="statement">Every task stays connected to the plan it came from.</p>
+      <p>A city is launching a bike share service with 100 e-bikes at 10 stops. The teams designing the docks, building the bikes and developing the app map out the whole trip together, from pick-up to drop-off.</p>
+      <p>When does the rider stop paying? Bea adds a test to the pilot checklist to make sure the light turns green and billing stops as soon as the bike locks into the dock. Maya turns the <strong>End trip</strong> step into a task and links the pull request that implements it.</p>
+      <div class="glass frame">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="../docs/images/canvas-dark.png">
+          <img src="../docs/images/canvas-light.png" width="2304" height="1344" loading="lazy" alt="Lanka’s desktop canvas with an illustrated riverside bike route, dock light colours, a station table, a pilot checklist and diagrams of the ride and return.">
+        </picture>
+      </div>
+      <p>Try the bike share project in <strong>New canvas → Welcome to Lanka</strong>.</p>
+      <p>Lanka is a free, open-source Jira alternative. Work locally without an account or invite teammates to your own host.</p>
     </section>
 
     <section id="features" class="features wrap" aria-labelledby="features-title">
@@ -89,7 +97,7 @@
       <article class="feature" id="live" aria-labelledby="live-title">
         <div class="words">
           <h3 id="live-title">Live specs</h3>
-          <p>Write the field test in Markdown. See who is editing each note, quote a line in a comment and watch the progress bar move as teammates tick off checks.</p>
+          <p>Write your spec in Markdown. See who is editing each note, quote a line in a comment and watch the progress bar move as teammates tick off checks.</p>
           <ul class="tags" aria-label="Also">
             <li>Markdown files</li><li>Comments</li><li>What changed</li><li>History</li><li>Templates</li>
           </ul>
@@ -97,7 +105,7 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-live-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-live.jpg" srcset="../docs/images/feature-live.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="A teammate edits the frost alert checklist and comments on a specific line.">
+          <img src="../docs/images/feature-live.jpg" srcset="../docs/images/feature-live.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Bea asks how to confirm a bike return when the rider’s phone is offline.">
         </picture>
       </article>
 
@@ -112,14 +120,14 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-diagrams-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-diagrams.jpg" srcset="../docs/images/feature-diagrams.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="The frost alert flowchart with owners and task states beside a snooze sequence and its Mermaid source.">
+          <img src="../docs/images/feature-diagrams.jpg" srcset="../docs/images/feature-diagrams.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="The rider’s journey with task owners and progress beside the Mermaid source for the bike return sequence.">
         </picture>
       </article>
 
       <article class="feature" id="plan" aria-labelledby="plan-title">
         <div class="words">
           <h3 id="plan-title">A Markdown Kanban board for your spec</h3>
-          <p>Set a note or flowchart step to <strong>In progress</strong>. It appears on the board, like the <strong>Push alert</strong> card here. Drag the card to <strong>Done</strong> and the diagram updates too.</p>
+          <p>Set a note or flowchart step to <strong>In progress</strong>. It appears on the board, like the <strong>End trip</strong> card here. Drag the card to <strong>Done</strong> and the diagram updates too.</p>
           <ul class="tags" aria-label="Also">
             <li>Milestones</li><li>Timeline</li><li>My tasks</li><li><a href="#jira">Import Jira issues</a></li>
           </ul>
@@ -127,14 +135,14 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-plan-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-plan.jpg" srcset="../docs/images/feature-plan.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Weather station milestones, the Kanban board and a note with its assignee, status and dates.">
+          <img src="../docs/images/feature-plan.jpg" srcset="../docs/images/feature-plan.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Bike share milestones, the Kanban board and a note with its assignee, status and dates.">
         </picture>
       </article>
 
       <article class="feature" id="git" aria-labelledby="git-title">
         <div class="words">
           <h3 id="git-title">From the spec to the pull request</h3>
-          <p>Link a repository on GitHub, GitLab, Gitea or Forgejo. Open the alert card to find the pull request, then check whether the tests passed.</p>
+          <p>Link a repository on GitHub, GitLab, Gitea or Forgejo. Open a task to see its pull request and check whether the tests passed.</p>
           <ul class="tags" aria-label="Also">
             <li>Pull requests</li><li>CI</li><li>Releases</li><li>Branches from items</li>
           </ul>
@@ -142,14 +150,14 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-git-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-git.jpg" srcset="../docs/images/feature-git.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Pull requests and CI results beside the tasks they implement, including the Push alert card.">
+          <img src="../docs/images/feature-git.jpg" srcset="../docs/images/feature-git.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Pull requests and CI results beside the tasks they implement, including the End trip card.">
         </picture>
       </article>
 
       <article class="feature" id="ai" aria-labelledby="ai-title">
         <div class="words">
-          <h3 id="ai-title">Test the rule in chat</h3>
-          <p>Ask Claude Code or Codex CLI to draw what happens when the snooze ends at 06:00. Mark up a screenshot to show an edge case. With <strong>Suggest edits</strong>, you can revise the proposed test and choose which notes to share.</p>
+          <h3 id="ai-title">Review your spec in chat</h3>
+          <p>Ask Claude Code or Codex CLI to find gaps in your spec and suggest test cases. With <strong>Suggest edits</strong>, you can review the proposed changes privately, edit the wording and choose which notes to share.</p>
           <ul class="tags" aria-label="Also">
             <li>Read only</li><li>Suggest edits</li><li>Direct edit</li>
           </ul>
@@ -157,7 +165,7 @@
         </div>
         <picture class="shot">
           <source media="(prefers-color-scheme: dark)" srcset="../docs/images/feature-ai-dark.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw">
-          <img src="../docs/images/feature-ai.jpg" srcset="../docs/images/feature-ai.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Codex CLI diagrams when to send the alert or wait until 06:00. Claude Code is working on quiet hours in another chat.">
+          <img src="../docs/images/feature-ai.jpg" srcset="../docs/images/feature-ai.jpg 2240w" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, 92vw" width="2240" height="1400" loading="lazy" decoding="async" alt="Codex CLI diagrams when billing stops while Claude Code reviews bike returns without a phone signal.">
         </picture>
       </article>
     </section>
@@ -166,14 +174,14 @@
       <section id="teams" class="glass card" aria-labelledby="teams-title">
         <span class="tile" aria-hidden="true"><svg class="icon"><use href="#i-server"/></svg></span>
         <h2 id="teams-title">Self-host Lanka for your team</h2>
-        <p>Work on your computer without a Lanka account. To share projects, run <code>lanka-host</code> behind HTTPS and invite people as editors or viewers.</p>
-        <p>Out of signal in the field? Keep editing. If you reschedule the test for Saturday and a teammate chooses Sunday, <strong>Review conflicts</strong> shows both versions when you reconnect. Keep either one or merge the text yourself.</p>
-        <pre class="code" tabindex="0" role="region" aria-label="Build and start a host"><code>cargo build --release -p lanka-host
-LANKA_HOST_DATA=/srv/lanka-host \
-LANKA_HOST_URL=https://lanka.example.com \
-./target/release/lanka-host</code></pre>
+        <p>Run <code>lanka-host</code> on Linux with <strong>Docker Compose</strong>. Connect over HTTPS or use Lanka’s built-in SSH tunnel for a private server. Invite teammates as editors or viewers.</p>
+        <p>From the repository root, set <code>LANKA_HOST_URL</code> in <code>.env</code> as described in the setup guide. Then start the host and check its status.</p>
+        <pre class="code" tabindex="0" role="region" aria-label="Start and check the host with Docker Compose"><code>docker compose up -d --wait
+docker compose ps</code></pre>
+        <p>Keep editing offline. If you and a teammate change the same text, <strong>Review conflicts</strong> shows both versions when you reconnect. Keep either one or merge them.</p>
         <p class="links">
-          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a host<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#docker-compose-on-linux">Docker setup<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#build-the-host-from-source">Build from source<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
           <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/ADMIN.md">Host administration<svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
         </p>
       </section>
@@ -257,7 +265,7 @@ LANKA_HOST_URL=https://lanka.example.com \
     <section class="cta wrap" aria-labelledby="cta-title">
       <div class="glass cta-card">
         <h2 id="cta-title">Get Lanka</h2>
-        <p>Work offline on your computer for free. To share projects with your team, run a small host.</p>
+        <p>Work offline on your computer for free. Share projects with your team using Docker Compose.</p>
         <div class="actions">
           <a class="btn primary large" href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg">Download for Mac<svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a>
           <a class="btn large" href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe">Download for Windows<svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a>
@@ -265,7 +273,7 @@ LANKA_HOST_URL=https://lanka.example.com \
         <small class="download-info">The Mac app is signed and notarized. The Windows installer is unsigned and may trigger a SmartScreen warning. <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS">Verify checksums</a></small>
         <div class="actions">
           <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#building-the-app">Build from source</a>
-          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#a-team-host">Set up a team host</a>
+          <a href="https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md#docker-compose-on-linux">Self-host with Docker Compose</a>
         </div>
       </div>
     </section>

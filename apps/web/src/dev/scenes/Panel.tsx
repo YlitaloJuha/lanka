@@ -3,7 +3,7 @@
 
 import type { ReactNode } from 'react';
 import { Logo, Wordmark } from '../../ui/Logo.tsx';
-import { AiScene, DiagramsScene, GitScene, LiveScene, PlanScene, editSnooze, showPulls, trackDoneWhen } from './scenes.tsx';
+import { AiScene, ArchitectureScene, DiagramsScene, GitScene, LiveScene, PlanScene, editReturn, showPulls, trackDoneWhen } from './scenes.tsx';
 import { STAGE } from './stage.ts';
 import './panel.css';
 
@@ -20,6 +20,13 @@ export interface PanelSpec {
 
 export const PANELS: PanelSpec[] = [
   {
+    name: 'architecture',
+    pill: 'Live with your team',
+    title: 'From the big picture to individual tasks.',
+    line: 'Map out the project together. Work through the details, then turn each step into a task and assign it to a teammate.',
+    scene: ArchitectureScene,
+  },
+  {
     name: 'live',
     pill: 'Live co-editing',
     title: 'Write the spec together, live.',
@@ -32,7 +39,7 @@ export const PANELS: PanelSpec[] = [
     title: 'Diagrams you write as text.',
     line: 'Write flowcharts and sequence diagrams in Mermaid. Give a step an icon, an owner and a status.',
     scene: DiagramsScene,
-    act: editSnooze,
+    act: editReturn,
   },
   {
     name: 'plan',
@@ -54,7 +61,7 @@ export const PANELS: PanelSpec[] = [
     name: 'ai',
     pill: 'AI assistant',
     title: 'Check the flow before you edit.',
-    line: 'Ask Codex CLI to draw the alert flow in chat while Claude Code reviews quiet hours.',
+    line: 'Ask Codex CLI to draw the return process while Claude Code checks what happens when the rider’s phone is offline.',
     scene: AiScene,
   },
 ];

@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
-    <img alt="Lanka: plan, spec and track engineering projects on one live canvas" src="docs/brand/banner.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-architecture-dark.jpg">
+    <img alt="Lanka — From the big picture to individual tasks, live with your team. A city bike share team maps the rider’s journey, assigns the End trip task and plans pilot rides." src="docs/images/feature-architecture.jpg" width="100%">
   </picture>
 </p>
 
 <p align="center">
   <b>Plan, spec and track engineering projects on one live canvas.</b><br>
-  Lanka is a free, open-source Jira alternative you can self-host. Turn Markdown notes and diagram steps into Kanban cards, link pull requests and review changes with Claude Code or Codex CLI.
+  Map out the project with your team. Work through the details together, then turn notes and diagram steps into tasks on your Kanban board.
 </p>
 
 <p align="center">
@@ -17,29 +17,33 @@
   <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0">Release notes</a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
-    <img alt="A frost alert plan with an illustrated field note, colour swatches, checklist progress, forecast table and two diagrams" src="docs/images/canvas-light.png" width="100%">
-  </picture>
-</p>
-
-[Explore the features](https://ylitalojuha.github.io/lanka/) · [Build from source](docs/INSTALL.md#building-the-app) · [Set up a team host](docs/INSTALL.md#a-team-host)
+[Explore the features](https://ylitalojuha.github.io/lanka/) · [Build from source](docs/INSTALL.md#building-the-app) · [Self-host with Docker Compose](docs/INSTALL.md#docker-compose-on-linux)
 
 ## Why Lanka
 
-A grower needs three hours to cover a crop before frost. If the forecast says 05:00, the station should send an alert at 02:00. What happens if the grower snoozes it?
+Every task stays connected to the plan it came from.
 
-Draw that decision in a flowchart. Put the forecast table and a field test checklist beside it. Assign the alert step to a teammate and link their pull request. The next person who opens the spec can see the rule, the test and the code that implements it.
+A city is launching a bike share service with 100 e-bikes at 10 stops. The teams designing the docks, building the bikes and developing the app map out the whole trip together, from pick-up to drop-off.
 
-To try the field test, choose **New canvas → Welcome to Lanka**. You can work on your own without a Lanka account, or invite teammates to a project on your own host.
+When does the rider stop paying? Bea adds a test to the pilot checklist to make sure the light turns green and billing stops as soon as the bike locks into the dock. Maya turns the **End trip** step into a task and links the pull request that implements it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
+    <img alt="Lanka’s desktop canvas with an illustrated riverside bike route, dock light colours, a station table, a pilot checklist and diagrams of the ride and return." src="docs/images/canvas-light.png" width="100%">
+  </picture>
+</p>
+
+Try the bike share project in **New canvas → Welcome to Lanka**.
+
+Lanka is a free, open-source Jira alternative you can self-host. Work locally without an account or invite teammates to a project on your own host.
 
 ## Live specs
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-live-dark.jpg">
-    <img alt="A teammate edits the frost alert checklist and comments on a specific line." src="docs/images/feature-live.jpg" width="100%">
+    <img alt="Bea asks how to confirm a bike return when the rider’s phone is offline." src="docs/images/feature-live.jpg" width="100%">
   </picture>
 </p>
 
@@ -51,18 +55,18 @@ To try the field test, choose **New canvas → Welcome to Lanka**. You can work 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-diagrams-dark.jpg">
-    <img alt="The frost alert flowchart with owners and task states beside a snooze sequence and its Mermaid source." src="docs/images/feature-diagrams.jpg" width="100%">
+    <img alt="The rider’s journey with task owners and progress beside the Mermaid source for the bike return sequence." src="docs/images/feature-diagrams.jpg" width="100%">
   </picture>
 </p>
 
 ## A Markdown Kanban board for your spec
 
-In the frost alert example, **Push alert** is a step in a flowchart. Set it to **In progress** and it appears on the project's Kanban board. Open the card to see the spec and the linked pull request. Drag it to **Done** and the shape on the canvas updates too.
+Choose a step in a flowchart, such as **End trip** in the bike share project. Set it to **In progress** and it appears on the project's Kanban board. Open the card to see the spec and the linked pull request. Drag it to **Done** and the shape on the canvas updates too.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-plan-dark.jpg">
-    <img alt="Weather station milestones, the Kanban board and a note with its assignee, status and dates." src="docs/images/feature-plan.jpg" width="100%">
+    <img alt="Bike share milestones, the Kanban board and a note with its assignee, status and dates." src="docs/images/feature-plan.jpg" width="100%">
   </picture>
 </p>
 
@@ -70,10 +74,6 @@ In the frost alert example, **Push alert** is a step in a flowchart. Set it to *
 - **Overview, milestones up front.** A project's Overview leads with its milestones, their progress and days left, then every item from every canvas as a table, a **Kanban** board or a timeline.
 - **My tasks** gathers what is yours across projects.
 - **Import issues** from a Jira or Linear CSV export, another spreadsheet saved as CSV, or a linked GitHub repository.
-
-<p align="center">
-  <img alt="Weather station milestones and a Kanban board with the Push alert step in progress and linked to pull request #42." src="docs/images/overview.png" width="100%">
-</p>
 
 ### Moving from Jira to Lanka
 
@@ -95,7 +95,7 @@ Export a few Jira issues as CSV with all fields, then choose **Overview → Impo
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-git-dark.jpg">
-    <img alt="Pull requests and CI results beside the tasks they implement, including the Push alert card." src="docs/images/feature-git.jpg" width="100%">
+    <img alt="Pull requests and CI results beside the tasks they implement, including the End trip card." src="docs/images/feature-git.jpg" width="100%">
   </picture>
 </p>
 
@@ -108,32 +108,28 @@ Export a few Jira issues as CSV with all fields, then choose **Overview → Impo
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/feature-ai-dark.jpg">
-    <img alt="Codex CLI diagrams when to send the alert or wait until 06:00. Claude Code is working on quiet hours in another chat." src="docs/images/feature-ai.jpg" width="100%">
+    <img alt="Codex CLI diagrams when billing stops while Claude Code reviews bike returns without a phone signal." src="docs/images/feature-ai.jpg" width="100%">
   </picture>
 </p>
 
 Open **Connect AI** at the bottom of the sidebar. On macOS and Windows, choose **Set up** for one provider or **Set up all** for both. Lanka checks for existing tools, installs missing CLIs and guides you through browser sign-in. [Connect an existing installation](docs/GUIDE.md#connect-ai-claude-code-and-codex-cli) if you already use one.
 
-Open **Assistant** on the sample canvas and ask a question like this.
+Use **Assistant** to check a spec for missing details. For example, the bike share team could ask about a rider returning a bike without a signal.
 
-> Draw the snooze decision. If the grower snoozes the first alert, what happens at 06:00? Propose a field test for that case.
+> The bike is locked, but the rider’s phone is offline. How will they know billing has stopped? Check the plan for gaps and suggest a test for the pilot.
 
 - **Show the exact problem.** Paste a screenshot, open its preview and draw an arrow or add a label. Choose a model and reasoning effort before sending.
 - **Decide what can change.** Use **Read only** for a question. The default **Suggest edits** gives you a [private preview](docs/MANUAL.md#review-suggestions-in-chat) where you can edit the wording and apply selected notes. **Direct edit** applies to one message. When a tool asks for permission, approve it once or decline it in chat.
 - **Follow other chats.** Collapse the session list for more room. Hover over the sessions button or focus it with Tab to see what’s running, how long it’s taken and which chat needs your input.
 - **Check usage.** [Usage](docs/GUIDE.md#assistant-usage) shows tokens, estimated costs and remaining allowances when your provider reports them for runs on this computer.
 
-<p align="center">
-  <img alt="A private preview with the revised 06:00 snooze rule and a new field test both selected for sharing." src="docs/images/assistant.png" width="100%">
-</p>
-
 You can also work from a terminal or [an MCP app](docs/CLAUDE-CODE.md#mcp-app-views). Claude Code’s Lanka plugin can bring a repository’s docs onto a canvas and keep the spec up to date as you code.
 
 ## Work offline with your team
 
-A team runs one [Lanka host](docs/INSTALL.md#a-team-host) using Docker Compose. Connect over HTTPS or choose the [built-in SSH tunnel](docs/INSTALL.md#ssh-only-access) for a private server. Invite people as editors or viewers. Editors can work on different notes together, and the host coordinates who can edit each note.
+Run one Lanka host for your team with [Docker Compose on Linux](docs/INSTALL.md#docker-compose-on-linux) or [build the host from source](docs/INSTALL.md#build-the-host-from-source). Connect over HTTPS or choose the [built-in SSH tunnel](docs/INSTALL.md#ssh-only-access) for a private server. Invite people as editors or viewers. Editors can work on different notes together, and the host coordinates who can edit each note.
 
-Imagine you change the field test to Saturday while offline. A teammate moves it to Sunday. When you reconnect, **Review conflicts** shows both versions. Keep either one, merge the text yourself or defer the decision. Your team still sees Sunday until you share a change.
+You can keep editing offline. If you and a teammate change the same text, **Review conflicts** shows both versions when you reconnect. Keep either one, merge the text yourself or defer the decision. While you decide, your teammates still see their version.
 
 If you return with view-only access, you can copy your edits or keep them on your computer. Getting edit access back leaves them private until you choose to share them. [See how reconnecting works](docs/GUIDE.md#working-offline).
 

@@ -53,11 +53,20 @@ Open **Profile → Personalize…** or **Settings → Appearance** for a live ca
 |---|---|
 | **Feature spec** | Why (the problem, goals), Design (a flow of the parts), Done when (acceptance checks as a tracked note, open questions), Plan (three planned tasks) |
 | **Design doc** | Summary, Proposal, Alternatives, Rollout, Review |
-| **Engineering review** | A weather station enclosure, a diagram of dependencies between mechanical design and electronics, four unchecked requirements and a place to record inspection evidence |
+| **Engineering review** | An enclosure design with a diagram linking mechanical and electronic components, four unchecked requirements and a place to record inspection evidence |
 | **Decision record** | Context, the options as proposals to vote on, the outcome |
 | **Release plan** | Dated milestones from today, the work as tracked notes, release day |
 | **Incident review** | Summary, timeline, causes, and planned actions |
-| **Welcome to Lanka** | A weather station field test with three hands-on exercises and a prompt to try in chat |
+| **Welcome to Lanka** | A city bike share pilot with a cover image, dock light colours, a station table, an editable ride diagram, a checklist and a prompt to try in chat |
+
+**Try the bike share project.** Choose **New canvas → Welcome to Lanka**. The city plans to put 100 e-bikes at 10 stops. Follow the ride from **Find a bike** to **End trip**. Click **End trip** to see its task, then tick a box in **Pilot rides** to update the progress bar.
+
+Here’s how a team can build on that starting point. In **Bike returns**, Maya owns **End trip** and Bea checks the dock. The return diagram shows when billing stops. The rider can get the receipt later.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/canvas-dark.png">
+  <img src="images/canvas-light.png" alt="The Bike returns canvas shows the riverside route, dock light colours, station counts, pilot checklist and the steps from finding a bike to ending the trip.">
+</picture>
 
 **Duplicate.** The canvas menu (▾ beside the title) → **Duplicate…** makes "Copy of …". Pick its project, as in New canvas.
 
@@ -93,25 +102,25 @@ With nothing selected at this zoom, an amber marker shows which notes or diagram
 
 **Engineering status.** Choose **Status** beside **Read** on a canvas with notes. No repository is needed. The first button counts finished tasks on this canvas, including tracked shapes. **Blocked** shows tasks that are waiting for another task. Click a badge to trace the task or use the numbered arrow to cycle through tasks in the same note. **Fit matching notes** brings the current set into view.
 
-**Checks** counts Markdown checkboxes under a heading or note title named **Requirements**, **Acceptance**, **Acceptance criteria** or **Verification**. To record a result, edit the original note and change `- [ ]` to `- [x]`. Add links to measurements, drawings or photos under **Evidence**. The paperclip counts links on that note. Click a badge to read the note. For example, a prototype can be assembled while its fit check is still open.
+**Checks** counts Markdown checkboxes under a heading or note title named **Requirements**, **Acceptance**, **Acceptance criteria** or **Verification**. To record a result, edit the original note and change `- [ ]` to `- [x]`. Add links to measurements, drawings or photos under **Evidence**. The paperclip counts links on that note. Click a badge to read the note. For example, the docking rail can be installed while the lock test is still open.
 
 **Reviews.** In **Status → Checks → Reviews**, pick a note and choose **Record review**. Project members can see who reviewed it, when, the checkboxes as they stood, requirement text and evidence links. Only editors can record a review. You can record an incomplete checklist. **Up to date** means the note still matches that review, even if some checks are open.
 
 **Project reviews.** On the project’s **Overview**, select **Reviews** beside **Canvases**. This includes notes without tasks and canvases beyond the first page of previews. **Changed** lists notes that differ from their latest review. **Open checks** lists notes with unticked boxes, and **Unreviewed** lists notes without a recorded review. Counts are by note, so the same note can appear in more than one filter.
 
-Pick a note to see the changed lines or its current checks. **Open review** takes you to the full comparison on the canvas. **Downstream tasks** follows explicit **Blocked by** links from the note, even after the task is done. Select a task to trace it on its own canvas. For example, a revised mounting clearance can affect the PCB layout directly and the drawing release through that layout.
+Pick a note to see the changed lines or its current checks. **Open review** takes you to the full comparison on the canvas. **Downstream tasks** follows explicit **Blocked by** links from the note, even after the task is done. Select a task to trace it on its own canvas. For example, changing the docking rail can affect the lock sensor position and, in turn, the return test.
 
 Choose **Trace impact** in that list or in a tracked note’s verification review to see the affected chain on the canvas. **Back to review** reopens the source comparison. Opening the trace leaves the review and checkboxes as they were.
 
-If a clearance changes from 2 mm to 3 mm, the note shows **Needs review** even with every box ticked. Click that badge to compare the last review with the current note. **Read note** opens the original. Edits to checklist wording, ticks, paragraphs in the check sections or evidence URLs trigger a comparison. Reordering checks or changing a file behind the same URL does not. Recording again keeps the earlier results under **Review history**. If all checks and evidence are removed, the warning remains until you restore or replace them.
+If the required clearance around the lock sensor changes from 2 mm to 3 mm, the note shows **Needs review** even with every box ticked. Click that badge to compare the last review with the current note. **Read note** opens the original. Edits to checklist wording, ticks, paragraphs in the check sections or evidence URLs trigger a comparison. Reordering checks or changing a file behind the same URL does not. Recording again keeps the earlier results under **Review history**. If all checks and evidence are removed, the warning remains until you restore or replace them.
 
 ```md
 ## Acceptance criteria
-- [x] All four mounting holes align.
-- [ ] The lid closes without touching the board.
+- [x] The docking rail holds the bike securely.
+- [ ] The dock light turns green when the lock engages.
 
 ## Evidence
-[Inspection report](https://example.org/reports/fit-01)
+[Dock inspection report](https://example.org/reports/dock-01)
 ```
 
 Changing a task's state leaves the checks alone. Checking a box records the author's assessment. Lanka does not validate the linked report or sign off the design.
@@ -154,7 +163,7 @@ A canvas that opens with notes over each other (from before these rules, or edit
 - A single line break is a line break.
 - **Checklist progress** updates when you tick boxes written as `- [ ]` or `- [x]`. It counts the whole note across pages, skipping quotations and code. Tracking state stays independent.
 - **Colour swatches** appear beside hex values such as #368778. Click to copy. Backticks keep a colour code literal.
-- **Cover images** span the top of a note. Put a picture alone on the first line and choose **Use image as cover** in the note tools. **Show image inline** reverses it. To set a cover in Markdown, start the image’s alt text with `cover: `, as in `![cover: Weather station]`. Keep the existing image link.
+- **Cover images** span the top of a note. Put a picture alone on the first line and choose **Use image as cover** in the note tools. **Show image inline** reverses it. To set a cover in Markdown, start the image’s alt text with `cover: `, as in `![cover: Bike path by the river]`. Keep the existing image link.
 - Pictures: drop or paste them into a note. Pictures from other sites (`![](https://…)`) come through Lanka, so those sites never see who reads the note. They must be on a public address.
 
 ### Editing a note
@@ -180,8 +189,8 @@ Point at a row or column for its grip: the row's on the left, the column's above
 **Callouts.** A quote that starts with a kind becomes a coloured box:
 
 ```markdown
-> [!warning] Before the release
-> Check the database backup.
+> [!warning] Before the first ride
+> Test the lock with the rider’s phone offline.
 ```
 
 Kinds: note, tip, important, warning, caution, info, success, question, example, quote. Other names work too: hint (tip), attention (warning), danger, error, bug, failure (caution), todo (info), check, done (success), help, faq (question).
@@ -324,7 +333,7 @@ Lanka draws two kinds of diagram: the **flowchart** and the **sequence diagram**
 **Two ways in:**
 
 - **Insert a flowchart** among a note's tools adds a small one to the note; then click it to change it. Or write a Mermaid fence: ```` ```mermaid ````, then `flowchart LR` (left to right) or `flowchart TD` (top down), and the diagram.
-- **The quick form:** `{ Plan -> Build, Build -> Ship }`. Arrows in a chain (`A -> B -> C`), separated by commas or new lines. It draws as a left-to-right flowchart.
+- **The quick form:** `{ Unlock -> Ride, Ride -> Dock }`. Arrows in a chain (`A -> B -> C`), separated by commas or new lines. It draws as a left-to-right flowchart.
 
 **Sequence diagrams** (` ```mermaid ` then `sequenceDiagram`) show who talks to whom, in order: participants and actors (`participant A as Alice`, `actor U`, or a database, queue and the other kinds with `participant D@{ "type": "database" }`), messages of every arrow kind (`->>` a call, `-->>` a reply, `-x` a lost one, `-)` async, `<<->>` both ways), activations (`activate`, or `+` and `-` on an arrow), notes (`Note left of`, `right of`, `over A,B`), blocks (`loop`, `alt`/`else`, `opt`, `par`/`and`, `critical`/`option`, `break`, `rect`), `box` groups, `create` and `destroy`, `autonumber` and a `title`. They are drawn in the same look as flowcharts, light and dark; you edit them as text.
 
@@ -427,13 +436,13 @@ A note with no state, owner, date, priority, estimate, label, milestone, parent 
 **Issues and branches.** With the project linked to Git, **Issue or branch…** opens an issue or starts a branch for the item. Find it among a note's tools, in its state menu, under a shape's state in its popover, and beside Tasks rows.
 
 - **Issue:** its title is the item's name, its body a short excerpt and a link back to the note; edit both first. Lanka then adds `Issue: <link>` to the note, or the link to the shape's `%% lanka` line. The item shows the issue's state, and **Issue closed, not done** when it closes while the item is planned or in progress.
-- **Branch:** named for the item and ending in its note's mark (`login-with-sso-lk-1a2b3c4d`), so pull requests from it tie back. Copy the `git` line to switch to it.
+- **Branch:** named for the item and ending in its note's mark (`end-trip-lk-1a2b3c4d`), so pull requests from it tie back. Copy the `git` line to switch to it.
 - Lanka writes them itself when the project has a write token, for people who edit the canvas. Otherwise copy the text, or open the host's own form, filled in. See [Issues and branches from items](GUIDE.md#issues-and-branches-from-items).
 
 **In the text.** A note keeps `state`, `start`, `due`, `owner`, `priority`, `estimate`, `labels`, `milestones`, `parent`, `blockedBy` and `files` in `canvas.json`. A shape gets one comment line in its Mermaid fence, which Mermaid ignores:
 
 ```
-%% lanka Notify: in-progress, start 2026-11-02, due 2026-11-20, owner ann@example.com, priority high, blocked by #Search
+%% lanka End: in-progress, start 2026-11-02, due 2026-11-20, owner maya@example.com, priority high, blocked by #Dock
 ```
 
 The parts come in any order: a state (`not-planned`, `planned`, `in-progress`, `done`), `start <date>`, `due <date>`, `owner <person>`, `priority <level>`, `estimate <number>`, `label <word>` (one per label), `milestone <name>` (one per milestone), `parent <ref>`, `blocked by <ref>` (one per blocker), `file <path>` (one per repo file), `mark <colour>` (the highlighter), `canvas <id>` (the canvas inside the shape), and links. Lanka adds these lines at the end of the diagram and keeps them right when you rename or delete shapes.
@@ -441,14 +450,14 @@ The parts come in any order: a state (`not-planned`, `planned`, `in-progress`, `
 A typed or highlighted arrow gets a line of its own. Arrows have no ids in Mermaid's text and their order shifts, so the line says which arrow it means:
 
 ```
-%% lanka arrow Pay -> Bank |no|: type error, mark pink
-%% lanka arrow Pay -> Bank #2: mark blue
+%% lanka arrow Dock -> End |locked|: type event, mark pink
+%% lanka arrow Dock -> End #2: mark blue
 ```
 
 - `type <type>` is `call`, `event`, `data`, `depends`, `error`, `blocks`, `handoff`, `trigger` or `physical`.
 
-- `Pay` and `Bank` are the shapes' ids, which stay when you give a shape a new name.
-- `|no|` is the arrow's label, when it has one. That keeps two arrows between the same shapes apart.
+- `Dock` and `End` are the shapes' ids, which stay when you give a shape a new name.
+- `|locked|` is the arrow's label, when it has one. That keeps two arrows between the same shapes apart.
 - `#2` counts arrows with the same ends and the same label, and is left out for the first.
 
 The type and the mark follow their arrow through anything you do in a popover: reversing or reconnecting it, a new label, other arrows coming and going, shapes moving between subgraphs. It goes when the arrow or a shape at either end goes, and never passes to another arrow. If you edit the text by hand, Lanka looks for that exact arrow, then for the one arrow left between the two shapes, whose label was probably changed. So one case can't be told apart: delete a labelled arrow by hand and the mark moves to the only other arrow between those shapes. A line that finds no arrow marks nothing, shows as a warning to agents, and goes with the next popover edit. A type is content: What changed counts it, and a copy of a canvas keeps it. A copy leaves the mark behind. Text-only diagrams can't show either.
@@ -481,12 +490,12 @@ When the project links a Git repository, an item can say which code it is about.
 - **In the header.** A note shows how many files it links. The count turns amber with a warning sign when a file changed after the item was done.
 - **Changed after done.** When a done item's file (or a file in its folder) gets a newer commit on the main branch, Lanka says **File changed after done** with the file: in Tasks, in What changed and to watching agents. Set the item back in progress, or done again once the spec still fits.
 - **From a file to its spec.** In **Tasks**, filter by the file or a folder: see [Tasks and My tasks](#tasks-and-my-tasks). Agents ask Lanka for the items about a file before they change it (`list_items` with `file`).
-- **In the text.** A note keeps `files` in `canvas.json`, paths from the repository's root. A shape's line gets `file <path>`, one per file: `%% lanka Pay: done, file pay/charge.go, file design/Pay flow.md`. A path with a comma goes in backticks.
+- **In the text.** A note keeps `files` in `canvas.json`, paths from the repository's root. A shape's line gets `file <path>`, one per file: `%% lanka End: done, file billing/trip.go, file design/Bike returns.md`. A path with a comma goes in backticks.
 - Copies of a canvas keep the files: they describe the design, not who did it or when.
 
 ### Milestones
 
-A project can have **milestones**: dated goals such as a prototype, a design review, a field test or a release. Each has a target date, an optional start, and an optional Git tag; when the project's linked repository publishes a release with that tag, the milestone closes as **shipped**.
+A project can have **milestones**: dated goals such as **First 10 stations**, **Pilot rides** or **Citywide launch**. Each has a target date, an optional start, and an optional Git tag; when the project's linked repository publishes a release with that tag, the milestone closes as **shipped**.
 
 A milestone is **upcoming** before its start, **current** from its start (or at once, with no start), and **closed** once someone closes it or its tag ships.
 
@@ -573,7 +582,7 @@ People vote on proposals: items in state **Proposal**.
 
 Follow a parent, subtask or blocker by clicking its row. Amber outlines and lines identify active blockers. Trace follows links across canvases. Use the back arrow to retrace your steps. **Esc**, a click on empty space or the close button returns to the position and zoom where you started tracing on the current canvas. Tracing leaves the notes and diagram text unchanged.
 
-**Indirect impact** lists tasks two or more dependency links downstream, including completed tasks that might need another look. Each appears once with its shortest distance and the previous task on that path. For example, if the PCB layout depends on the enclosure dimensions and the fit check depends on the layout, tracing the dimensions shows the fit check two steps away. The list uses explicit **Blocked by** links in the project you can see. It does not infer dependencies from diagram arrows, drawings or Git.
+**Indirect impact** lists tasks two or more dependency links downstream, including completed tasks that might need another look. Each appears once with its shortest distance and the previous task on that path. For example, if the lock sensor position depends on the docking rail design and the return test depends on the sensor position, tracing the rail design shows the return test two steps away. The list uses explicit **Blocked by** links in the project you can see. It does not infer dependencies from diagram arrows, drawings or Git.
 
 **Trace impact** shows the chain on the map. The source has an amber outline, affected notes and diagram shapes have blue outlines, and unrelated notes fade. Solid arrows lead to direct dependents and dashed arrows continue to later steps. A note with several affected shapes shows its nearest step. Select a row to zoom to a note or follow it to another canvas. **Fit affected notes** brings the whole local chain back into view. **Back to source** returns from another canvas. **Esc** restores the previous view on the current canvas.
 
@@ -589,6 +598,10 @@ Follow a parent, subtask or blocker by clicking its row. Amber outlines and line
 - **A task's dialog:** click an item in any view (a table row's name, a card, a timeline bar) and it opens in a dialog over the page instead of on its canvas: the note on the left, and on the right its state, which you can change there, every fact (owner, dates, priority, estimate, labels, milestones, parent, blockers, its items, repo files, votes, pull requests), the whole note with all its pages, and its open comment threads. **Open on the canvas** highlights the note or shape. **Trace task** opens its connections directly for tracked items. **Esc** or **×** closes the dialog. On a narrow screen the state and facts come first.
 - **Milestones on the page.** Open milestones show as cards above the views, with their dates, days left and items done; click one to show only its items. The **Milestone** filter does the same, for closed ones and items with none too, and the address keeps it (`?milestone=`), so you can share the link. With one picked, its progress replaces the page's summary: items done, the estimate done, what's late, blocked and in progress. The table has a **Milestone** column; the board's cards show their milestones. The **Timeline** draws milestones above the items: a band from start to target, or a flag at the target, with a dashed line down the items.
 - **A file on the page.** The page has the same repo file filter, and the address keeps it (`?file=`), so you can share the link. The summary, the tabs and all three views follow it.
+
+**Follow a task from the diagram to the board.** Select **Overview → Kanban** in a project. In the team’s **City bike share** project, look for **End trip**. Its card in the **In progress** column shows Maya’s initials and pull request **#42**. Open the card and choose **Open on the canvas** to go back to the step in **Bike returns**.
+
+![City bike share overview with three milestones and a Kanban board. End trip is in progress under First 10 stations.](images/overview.png)
 
 **My tasks** (in the sidebar; a page of its own) lists everything you own, on every canvas you can open.
 
@@ -624,14 +637,20 @@ When a tool needs approval, its request stays above your draft. Read the details
 
 ### Review suggestions in chat
 
-Open **AI chat** and ask Codex CLI or Claude Code to change a note. **Suggest edits** is on by default. Try “Snooze frost alerts until 06:00 and add a field test.” The team still sees the original one-hour rule.
+A rider docks a bike at 10:15. Their phone reconnects at 10:20. Should they pay for those extra five minutes?
+
+To see how the team arrived at the rule shown above, start with an earlier version of the **End trip** note. Write “Stop billing when the rider taps End trip.” Open **AI chat** with Codex CLI or Claude Code. Leave **Suggest edits** on and ask for two changes.
+
+> Update the End trip note so billing stops when the dock locks. Send the receipt when the phone reconnects. Add a separate test note for a rider who docks at 10:15 and reconnects at 10:20.
+
+The team still sees the original rule while you review the suggestions.
 
 1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
 2. Select **Changes** to review additions and deletions by note. Fold a note to skip its details. Your selection and edits carry across views. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
 3. Tick the notes you want, then choose **Apply**. The team sees just that selection. Unchecked suggestions stay in chat. Closing the preview keeps the original suggestions. **Discard** removes all remaining suggestions for that canvas in this reply.
 4. If a selected note changed or is locked, Lanka stops the whole selection. Leave that note out or request an updated suggestion.
 
-![A private preview compares a change to the snooze rule with a new field test.](images/assistant.png)
+![The private preview shows a revised End trip note and an Offline return test. The receipt should show 10:15.](images/assistant.png)
 
 For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat. Once published, the initial notes appear in **Review changes**.
 
@@ -643,9 +662,9 @@ Open the canvas access menu beneath your message. **Read only** lets the agent r
 
 When an agent changes a note through this engine, choose **Review changes** in the header. Step through sessions with the arrows or pick an edit in the list. Compare changed lines, task details and diagrams. **Show on canvas** takes you to the note. **Mark all reviewed** clears the header count on this device. You can reopen the list from **Changes → Review agent changes**.
 
-After applying the snooze rule, open **Review changes** and check the removed and added lines. If the agent also changed the delivery diagram, compare **Before** and **After** and expand **Changed lines** to read the source.
+After applying the billing change, open **Review changes** and check that **End trip** now refers to the dock lock. If the agent also changed the return diagram, compare **Before** and **After** and expand **Changed lines** to read the source.
 
-**Working at the same time.** On a hosted canvas, a teammate sees the new warning once you apply it or the agent makes a direct edit. They can open **Changes** and choose **Show diff** to compare the note with the version they last saw. The agent’s session list stays on the computer that ran the edit. In an MCP Apps client, refresh the canvas preview or ask for changes since a specific time. A refreshed preview compares the current notes with the previous preview.
+**Working at the same time.** On a hosted canvas, a teammate sees the new billing rule once you apply it or the agent makes a direct edit. They can open **Changes** and choose **Show diff** to compare the note with the version they last saw. The agent’s session list stays on the computer that ran the edit. In an MCP Apps client, refresh the canvas preview or ask for changes since a specific time. A refreshed preview compares the current notes with the previous preview.
 
 **Review history.** The local list shows the latest 100 edits on this canvas. Lanka keeps these snapshots on this computer for 30 days. **Undo change** affects the live canvas for everyone. It requires edit access and stops if the note is locked or has changed again. The team’s **Changes** list and each note’s history remain available independently.
 

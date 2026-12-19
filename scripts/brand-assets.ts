@@ -200,12 +200,12 @@ function bannerContent(t: Theme): string {
     84,
     300,
     176,
-    'Frost alerts',
+    'Bike returns',
     statePill(t, 1160, 98, 'In progress') +
       [
-        ['Alert below 2 °C', true],
-        ['Push to the phone app', false],
-        ['Quiet hours at night', false],
+        ['Fit the dock sensor', true],
+        ['Check the green light', false],
+        ['Stop the meter', false],
       ]
         .map(([label, done], i) => {
           const y = 84 + 76 + i * 32;
@@ -222,7 +222,7 @@ function bannerContent(t: Theme): string {
     150,
     280,
     164,
-    'Firmware 2.4',
+    'Pilot rides',
     text(1256, 212, 'Ships 18 Dec · 12 days left', { size: 14, fill: t.muted }) +
       `<rect x="1256" y="230" width="240" height="8" rx="4" fill="${t.bar}"/><rect x="1256" y="230" width="168" height="8" rx="4" fill="${t.accent}"/>` +
       text(1256, 266, '7 of 10 done', { size: 15, weight: 600, fill: t.fg }) +
@@ -234,8 +234,8 @@ function bannerContent(t: Theme): string {
     352,
     420,
     132,
-    'Release flow',
-    flowBox(t, 950, 420, 'Build', 'done') + arrow(t, 1046, 1088, 440) + flowBox(t, 1092, 420, 'Field test', 'doing') + arrow(t, 1188, 1230, 440) + flowBox(t, 1234, 420, 'Ship', 'planned'),
+    'City bike share',
+    flowBox(t, 950, 420, 'Unlock', 'done') + arrow(t, 1046, 1088, 440) + flowBox(t, 1092, 420, 'Ride', 'doing') + arrow(t, 1188, 1230, 440) + flowBox(t, 1234, 420, 'Return', 'planned'),
   );
   const threads =
     thread(t, 'M1180 172C1210 172 1206 232 1236 232', [

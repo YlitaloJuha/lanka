@@ -20,7 +20,7 @@ The tagline stands as it is in the README, About Lanka, the empty page, the page
 | `mark.svg`, `mark-512.png` | The mark: "KA" on the brand tile, two capitals like the JetBrains product icons. App icon, avatars, favicons. |
 | `lockup.svg` / `lockup-white.svg` | Mark and wordmark side by side, for light / dark backgrounds. |
 | `wordmark.svg` / `wordmark-white.svg` | The "lanka" wordmark alone. |
-| `banner.svg` / `banner-dark.svg` | README hero, light and dark: the lockup, the tagline, the banner line and pills, and a small canvas (a spec note in progress, a milestone's progress, a flow whose shapes carry states). |
+| `banner.svg` / `banner-dark.svg` | Promotional banners, light and dark: the lockup, the tagline, the banner line and pills, and a small canvas (a spec note in progress, a milestone's progress, a flow whose shapes carry states). |
 | `social-preview.png` | Social preview (1280 × 640). The landing page uses this image. To use it for the repository too, upload it under **Settings → General → Social preview**. |
 
 The mark and wordmark are Inter ExtraBold letters turned into outlines (filled paths, made once with fontTools and HarfBuzz from the bundled Inter, so its kerning applies; "lanka" is tracked −0.04 em). They need no font, so they look the same everywhere. Their geometry lives in `apps/web/src/ui/brand.ts`; the app's `Logo` and `Wordmark` components and `scripts/brand-assets.ts` (favicons, app icons, these files) all draw from it. Regenerate with `node scripts/brand-assets.ts`.
@@ -82,15 +82,15 @@ Every colour is a token with a light and a dark value (`light-dark()`), so dark 
 
 ## Screenshots
 
-The README and landing page use the fictional Weather station project in `docs/images`. Keep the example consistent with **New canvas → Welcome to Lanka**. The forecast calls for frost at 05:00, the station sends its first warning at 02:00 and snooze lasts until 06:00.
+The README and landing page follow a city e-bike sharing project from station planning to pilot rides. Keep the **End trip** task linked to pull request **#42** across the diagram, board and Git views. Billing stops when the dock locks.
 
-- `canvas-light.png` and `canvas-dark.png` show the same field test, forecast table, checklist and diagrams in the two themes. Use the Mac layout with the KA tile, wordmark and history arrows visible.
-- `overview.png` shows the milestones and the **Push alert** card linked to pull request #42.
-- `assistant.png` shows a scripted private review of the revised snooze rule and a new field test. Use fictional data and no real provider credentials.
+- `feature-architecture.jpg` and `feature-architecture-dark.jpg` show the project plan, the bike return rule and assigned tasks.
+- `canvas-light.png` and `canvas-dark.png` show the desktop frame with the riverside cover, dock light swatches, station table and pilot checklist. The cover artwork lives in `apps/web/public/riverfront.svg`. Regenerate both with `node scripts/feature-panels.ts canvas`.
+- The manual builds on the Welcome to Lanka pilot. Run `node scripts/feature-panels.ts overview assistant` to capture the project board in light mode and the private review of the offline return test in dark mode.
 
 To capture an app view, run `node scripts/capture-server.ts` alongside `pnpm dev`, then call `await lankaCapture('name')` in the browser console. The helper in `apps/web/src/dev/capture.ts` saves the picture in `docs/images`.
 
-The five feature panels pair a short caption with a scene built from the app’s components. Run `node scripts/feature-panels.ts` to render all five in both themes. Pass a name (`live`, `diagrams`, `plan`, `git` or `ai`) to render one pair, `--theme` to select a theme or `--out <dir>` to preview changes elsewhere. Edit the captions in `apps/web/src/dev/scenes/Panel.tsx`, scenes in `scenes.tsx` and sample data in `demo.ts`. Check that each caption describes something visible in its scene.
+The six feature panels pair a short caption with a scene built from the app’s components. Run `node scripts/feature-panels.ts` to render the six panels and the example canvas in both themes, plus the two manual views. Pass a name (`architecture`, `live`, `diagrams`, `plan`, `git` or `ai`) to render one pair, `--theme` to select a theme or `--out <dir>` to preview changes elsewhere. Edit the captions in `apps/web/src/dev/scenes/Panel.tsx`, scenes in `scenes.tsx` and sample data in `demo.ts`. Check that each caption describes something visible in its scene.
 
 ## Voice
 

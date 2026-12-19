@@ -10,7 +10,7 @@ const REPO = path.resolve(import.meta.dirname, '..');
 const FONTS = path.join(REPO, 'apps/web/node_modules/@fontsource-variable');
 
 export const REPO_URL = 'https://github.com/YlitaloJuha/lanka';
-export const FEATURES = ['live', 'diagrams', 'plan', 'git', 'ai'];
+export const FEATURES = ['architecture', 'live', 'diagrams', 'plan', 'git', 'ai'];
 /** The feature panels are 2240 px wide; phones and narrow windows get this width. */
 export const SMALL = 1120;
 

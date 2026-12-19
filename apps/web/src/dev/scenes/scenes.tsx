@@ -6,19 +6,24 @@ import { useEffect, useState, type ReactNode } from 'react';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { addTextNode, addThread, ownerToken, presenceUser, projectDocName, quoteOfSource, setNodeTrack, type TrackPatch } from '@lanka/core';
-import { ShellProvider, useShell } from '../../shell/context.tsx';
+import { Nav } from '../../shell/Nav.tsx';
+import { Shell } from '../../shell/Shell.tsx';
+import { ProjectsTree, useSidebarPrefs, ViewOptions } from '../../projects/Sidebar.tsx';
+import { ShellPortal, ShellProvider, useShell } from '../../shell/context.tsx';
 import { Panel as RightPanel } from '../../shell/Panel.tsx';
 import { startLibrary } from '../../data/library.ts';
 import { Canvas } from '../../canvas/Canvas.tsx';
 import { TRACK_NODE } from '../../editor/canvas-context.ts';
 import { FeatureBoard } from '../../projects/FeatureViews.tsx';
 import { MilestoneCards } from '../../projects/Milestones.tsx';
+import { ProjectPage } from '../../projects/ProjectPage.tsx';
+import { SuggestionReview } from '../../agents/SuggestionReview.tsx';
 import { ProjectGit } from '../../projects/ProjectGit.tsx';
 import { AgentsWindow } from '../../agents/AgentsWindow.tsx';
 import { setFrontChat } from '../../agents/front-chat.ts';
 import { AssistantPanel } from '../../shell/AssistantPanel.tsx';
 import type { PeerState } from '../../presence.ts';
-import { BEA, CANVASES, CHAT, FLOW, ITEMS, MAYA, MILESTONES, PROJECT, REPO_SUMMARY, SNOOZE, SPEC, day, noteIds } from './demo.ts';
+import { BEA, CANVASES, CHAT, FLOW, ITEMS, MAYA, MILESTONES, PROJECT, REPO_SUMMARY, RETURN, REVIEW, SPEC, day, noteIds } from './demo.ts';
 import { STAGE } from './stage.ts';
 import { seedDoc } from './fake-api.ts';
 
@@ -30,7 +35,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function Demo({ page = 'canvas', tab, panelWidth, assistant = false, children }: { assistant?: boolean; page?: 'canvas' | 'project'; tab?: string; panelWidth?: number; children: ReactNode }) {
   useState(() => localStorage.setItem('lanka.frame', JSON.stringify({ panel: !!tab, tab: tab ?? 'tasks', assistant, size: { panel: panelWidth, ...(assistant ? { list: 195, assistantWidth: 750, assistant: 392 } : {}) } })));
   useEffect(() => startLibrary(MAYA), []);
-  const canvas = page === 'canvas' ? { canvas: { id: CANVASES.frost.id, title: CANVASES.frost.title, role: 'editor' as const } } : {};
+  const canvas = page === 'canvas' ? { canvas: { id: CANVASES.returns.id, title: CANVASES.returns.title, role: 'editor' as const } } : {};
   return <ShellProvider ctx={{ me: MAYA, project: { id: PROJECT.id, name: PROJECT.name, role: 'owner', repo: REPO_SUMMARY }, page, ...canvas }}>{children}</ShellProvider>;
 }
 
@@ -61,7 +66,7 @@ interface DemoNote {
 
 /** The canvas, as the app draws it, on a doc made here: its notes, the view at `view`, and the others' pointers. */
 function DemoCanvas({ notes, view, peers }: { notes: DemoNote[]; view: { x: number; y: number; zoom: number }; peers?: PeerState[] }) {
-  const c = CANVASES.frost;
+  const c = CANVASES.returns;
   const [made] = useState(() => {
     const doc = new Y.Doc();
     for (const n of notes) {
@@ -79,19 +84,19 @@ const noteEl = (name: string) => document.querySelector<HTMLElement>(`.react-flo
 
 // --- Live co-editing ---
 
-const TYPED = '- [ ] Alerts in the grower’s language';
-const QUOTED = 'Quiet hours, set per grower';
+const TYPED = '- [ ] Test with the phone offline';
+const QUOTED = 'Stop billing when the lock clicks';
 
 export function LiveScene() {
   useState(() =>
     // The project as the team's host has it: the canvas, and Bea's comment quoting the words it means
     seedDoc(projectDocName(PROJECT.id), (doc) => {
       const spec = noteIds.get('spec')!;
-      doc.getMap('canvases').set(CANVASES.frost.id, { title: CANVASES.frost.title, folder: CANVASES.frost.folder, createdBy: MAYA.id, createdAt: CANVASES.frost.createdAt });
+      doc.getMap('canvases').set(CANVASES.returns.id, { title: CANVASES.returns.title, folder: CANVASES.returns.folder, createdBy: MAYA.id, createdAt: CANVASES.returns.createdAt });
       const body = `${SPEC}\n${TYPED}`;
       const at = body.indexOf(QUOTED);
       const quote = quoteOfSource(body, at, at + QUOTED.length, 0);
-      addThread(doc, { canvasId: CANVASES.frost.id, nodeId: spec, by: BEA.id, name: BEA.name, text: 'Should quiet hours follow the phone’s own Do Not Disturb?', ...(quote ? { quote } : {}) });
+      addThread(doc, { canvasId: CANVASES.returns.id, nodeId: spec, by: BEA.id, name: BEA.name, text: 'What if the dock locks but the rider’s phone is offline?', ...(quote ? { quote } : {}) });
     }),
   );
   const bea: PeerState = { clientId: 2, user: presenceUser(BEA), pointer: { x: 258, y: 238 } };
@@ -107,6 +112,84 @@ export function LiveScene() {
   );
 }
 
+const PILOT = '![cover: An orange city bike on the riverside path](/riverfront.svg)\n\nConnect the station, the university and the riverfront with **100 e-bikes** at **10 stops**.';
+const LIGHTS = 'Ready #20B486 · In use #4388ED\n\nCheck #F2AE42 · Offline #E76953';
+const RIDES = '- [x] Fit the first docking rail\n- [x] Test the lock sensor\n- [ ] Check the green light on return\n- [ ] Match the fare to the ride time';
+
+function BikeShareNav({ overview = false }: { overview?: boolean }) {
+  const [prefs, setPrefs] = useSidebarPrefs();
+  const tree = (
+    <ProjectsTree me={MAYA} projects={[PROJECT]} canvases={Object.values(CANVASES)} selectedId={overview ? undefined : CANVASES.returns.id} projectView={overview ? { id: PROJECT.id, view: 'features' } : undefined} prefs={prefs} issues={[]}
+      onProjectView={noop} onSelect={noop} onCreate={noop} onNewProject={noop} onProject={noop} onRename={noop} onDelete={noop} onIssue={noop} />
+  );
+  return (
+    <Nav me={MAYA} projects={[PROJECT]} notes={{ unread: 0, items: [], pick: noop, readAll: noop }} tasksBadge={0} tree={tree}
+      treeActions={<ViewOptions prefs={prefs} setPrefs={setPrefs} />} onPersonalize={noop} onHelp={noop} onDeleted={noop} />
+  );
+}
+
+export function BikeShareOverview() {
+  useState(() => seedDoc(projectDocName(PROJECT.id), (doc) => {
+    MILESTONES.forEach((m, order) => doc.getMap('milestones').set(m.id, { ...m, order }));
+  }));
+  return (
+    <Demo page="project">
+      <Shell nav={<BikeShareNav overview />}>
+        <ProjectPage project={PROJECT} canvases={Object.values(CANVASES)} me={MAYA} view="features" onCreate={noop} onOpenCanvas={noop} />
+      </Shell>
+    </Demo>
+  );
+}
+
+export function BikeShareCanvas({ review = false }: { review?: boolean }) {
+  const bea: PeerState = { clientId: 2, user: presenceUser(BEA), pointer: { x: 846, y: 170 } };
+  return (
+    <Demo>
+      <Shell nav={<BikeShareNav />}>
+        <main className="canvas-page">
+          <ShellPortal slot="page"><span className="shell-head-title">{CANVASES.returns.title}</span></ShellPortal>
+          <DemoCanvas
+            view={{ x: 72, y: 76, zoom: 1 }}
+            peers={[bea]}
+            notes={[
+              { name: 'pilot', x: 0, y: 0, w: 320, title: 'Riverside pilot', body: PILOT, track: { state: 'in-progress' } },
+              { name: 'lights', x: 0, y: 272, w: 320, title: 'Dock lights', body: LIGHTS },
+              { name: 'test', x: 0, y: 422, w: 320, title: 'Pilot rides', body: RIDES, track: { state: 'planned', owner: ownerToken(BEA) } },
+              { name: 'flow', x: 350, y: 0, w: 685, title: 'From pick-up to drop-off', body: FLOW },
+              { name: 'stops', x: 350, y: 219, w: 315, title: 'First 10 stations', body: '| Area | Stops | Bikes |\n| --- | --- | --- |\n| Rail station | 3 | 36 |\n| University | 4 | 40 |\n| Riverfront | 3 | 24 |' },
+              { name: 'billing', x: 350, y: 449, w: 315, title: 'End trip', body: 'Stop the meter when the **dock locks**, even if the rider’s phone is offline.', track: { state: 'in-progress', owner: ownerToken(MAYA) } },
+              { name: 'return', x: 695, y: 219, w: 340, title: 'Returning a bike', body: RETURN },
+            ]}
+          />
+          {review && <SuggestionReview chatId={CHAT.id} messageId="m2" draft={REVIEW} waiting={false} reload={noop} onOpenCanvas={noop} />}
+        </main>
+      </Shell>
+    </Demo>
+  );
+}
+
+export function ArchitectureScene() {
+  const bea: PeerState = { clientId: 2, user: presenceUser(BEA), pointer: { x: 924, y: 238 } };
+  return (
+    <Demo>
+      <Win x={0} y={0} w={STAGE.w} h={STAGE.h}>
+        <DemoCanvas
+          view={{ x: 73, y: 68, zoom: 1 }}
+          peers={[bea]}
+          notes={[
+            { name: 'pilot', x: 0, y: 0, w: 320, title: 'City bike share', body: PILOT, track: { state: 'in-progress' } },
+            { name: 'lights', x: 0, y: 258, w: 320, title: 'Dock lights', body: LIGHTS },
+            { name: 'flow', x: 346, y: 0, w: 700, title: 'From pick-up to drop-off', body: FLOW },
+            { name: 'billing', x: 346, y: 195, w: 314, title: 'End trip', body: 'Stop the meter as soon as the dock locks, even if the rider’s phone is offline.',
+              track: { state: 'in-progress', owner: ownerToken(MAYA), priority: 'high', due: day(5) } },
+            { name: 'pilot-rides', x: 685, y: 195, w: 361, title: 'Pilot rides', body: RIDES, track: { state: 'planned', owner: ownerToken(BEA), due: day(9) } },
+          ]}
+        />
+      </Win>
+    </Demo>
+  );
+}
+
 // --- Diagrams ---
 
 export function DiagramsScene() {
@@ -116,8 +199,8 @@ export function DiagramsScene() {
         <DemoCanvas
           view={{ x: 28, y: 76, zoom: 1 }}
           notes={[
-            { name: 'flow', x: 0, y: 0, w: 640, body: `## Alert flow\n${FLOW}` },
-            { name: 'snooze', x: 680, y: 0, w: 440, body: `## Snooze\n${SNOOZE}` },
+            { name: 'flow', x: 0, y: 0, w: 640, body: `## From pick-up to drop-off\n${FLOW}` },
+            { name: 'return', x: 680, y: 0, w: 440, body: `## Returning a bike\n${RETURN}` },
           ]}
         />
       </Win>
@@ -126,16 +209,16 @@ export function DiagramsScene() {
 }
 
 /** The sequence note opens for editing, as a click on it does, its caret in the diagram. */
-export async function editSnooze() {
-  const line = noteEl('snooze')?.querySelector<HTMLElement>('.cm-line');
+export async function editReturn() {
+  const line = noteEl('return')?.querySelector<HTMLElement>('.cm-line');
   if (!line) return;
   const r = line.getBoundingClientRect();
   line.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 30, clientY: r.top + r.height / 2, button: 0, detail: 1 }));
   await sleep(800);
   // The caret in the diagram, as arrow keys would put it: its text shows for editing
-  const view = EditorView.findFromDOM(noteEl('snooze')!.querySelector<HTMLElement>('.cm-editor')!);
+  const view = EditorView.findFromDOM(noteEl('return')!.querySelector<HTMLElement>('.cm-editor')!);
   if (!view) return;
-  const firstMessage = view.state.doc.toString().indexOf('App->>Cloud');
+  const firstMessage = view.state.doc.toString().indexOf('Dock->>Service');
   if (firstMessage < 0) return;
   view.dispatch({ selection: { anchor: view.state.doc.lineAt(firstMessage).to } });
   view.focus();
@@ -144,7 +227,7 @@ export async function editSnooze() {
 
 // --- Milestones & Kanban ---
 
-const DONE_WHEN = '- [x] −1 °C forecast sends one alert, 3 hours ahead\n- [x] Snooze silences it until 06:00\n- [ ] 10,000 stations checked in 5 minutes';
+const DONE_WHEN = '- [x] The dock locks the bike\n- [x] The green light comes on\n- [ ] The receipt shows the right fare';
 
 export function PlanScene() {
   return (
@@ -190,22 +273,22 @@ export function GitScene() {
           view={{ x: 70, y: 76, zoom: 1 }}
           notes={[
             {
-              name: 'push',
+              name: 'billing',
               x: 0,
               y: 0,
               w: 310,
-              title: 'Push alert',
-              body: 'The alert reaches the grower’s phone within 30 s of the forecast check, once per farm.',
-              track: { state: 'in-progress', owner: ownerToken(MAYA), due: day(5), priority: 'high', milestones: ['Firmware 2.4'] },
+              title: 'End trip',
+              body: 'Use the time the dock locked the bike to calculate the final fare.',
+              track: { state: 'in-progress', owner: ownerToken(MAYA), due: day(5), priority: 'high', milestones: ['First 10 stations'] },
             },
             {
-              name: 'snooze-task',
+              name: 'receipt-task',
               x: 0,
               y: 190,
               w: 310,
-              title: 'Snooze until 06:00',
-              body: 'One tap on the alert silences the farm until 06:00.',
-              track: { state: 'in-progress', owner: ownerToken(BEA), due: day(4), milestones: ['Firmware 2.4'] },
+              title: 'Show the return receipt',
+              body: 'Show the ride time, return station and final fare.',
+              track: { state: 'in-progress', owner: ownerToken(BEA), due: day(4), milestones: ['First 10 stations'] },
             },
           ]}
         />
@@ -229,7 +312,7 @@ export function AiScene() {
         <DemoCanvas
           view={{ x: 76, y: 61, zoom: 0.84 }}
           notes={[
-            { name: 'field', x: 0, y: 0, w: 372, title: 'Field test', body: '![cover: Weather station above the valley](/frost-valley.svg)\n\nClear #368778 · Frost #B65745' },
+            { name: 'checks', x: 0, y: 0, w: 372, title: 'Pilot rides', body: '## First 10 stations\n\n| Check | Result |\n| --- | --- |\n| Bike unlocks | Passed |\n| Dock locks | Passed |\n| Receipt | Pending |' },
             { name: 'done-when', x: 0, y: 252, w: 372, title: 'Done when', body: DONE_WHEN },
           ]}
         />

@@ -1172,61 +1172,61 @@
  {
   "id": "welcome",
   "title": "Welcome to Lanka",
-  "description": "Try a cover, a checklist, a palette and an Assistant review on a sample field test.",
+  "description": "Plan a city bike share pilot. Explore the ride diagram, try the checklist and review an Assistant edit.",
   "sections": {
    "title": "LANKANAMEPLACEHOLDER",
    "rows": [
     [
      {
-      "title": "Field notes",
-      "accent": "368778",
+      "title": "City bike share",
+      "accent": "20B486",
       "columns": [
        [
         {
          "title": "LANKANAMEPLACEHOLDER",
-         "w": 340,
-         "body": "# LANKANAMEPLACEHOLDER\nCan we warn growers before the first frost? Click any note to edit it. Drag the header to move it."
+         "w": 280,
+         "body": "# LANKANAMEPLACEHOLDER\nLaunch 100 e-bikes at 10 stops. Click a note to edit it."
         },
         {
-         "title": "First light",
-         "w": 340,
-         "body": "![cover: Weather station above the valley](/frost-valley.svg)\n\nThe forecast drops below freezing at 05:00. Send a warning three hours earlier.\n\nTry **Show image inline** in the note tools, then **Use image as cover**."
+         "title": "Riverside pilot",
+         "w": 280,
+         "body": "![cover: An orange city bike on the riverside path](/riverfront.svg)\n\n**Dock lights** · Click a swatch to copy its hex code.\n\n- Ready #20B486\n- In use #4388ED\n- Check #F2AE42\n- Offline #E76953\n\nTry **Show image inline** in the note tools, then **Use image as cover**."
         }
        ]
       ]
      },
      {
-      "title": "Prepare a field test",
-      "accent": "3b82f6",
+      "title": "Plan the ride",
+      "accent": "4388ED",
       "columns": [
        [
         {
-         "title": "Before sunrise",
-         "w": 340,
-         "body": "Tick a box to update the bar above.\n\n- [x] Pair the station\n- [ ] Check the 02:00 alert\n- [ ] Test snooze until 06:00"
+         "title": "From pick-up to drop-off",
+         "w": 360,
+         "body": "```mermaid\nflowchart LR\n  Find@{ icon: \"mdi:map-marker-outline\", form: \"rounded\", label: \"Find a bike\" }\n  Unlock@{ icon: \"mdi:lock-open-outline\", form: \"rounded\", label: \"Unlock\" }\n  Ride@{ icon: \"mdi:bicycle-electric\", form: \"rounded\", label: \"Ride\" }\n  Dock@{ icon: \"mdi:lock-check-outline\", form: \"rounded\", label: \"Dock bike\" }\n  End@{ icon: \"mdi:receipt-outline\", form: \"rounded\", label: \"End trip\" }\n  Find --> Unlock --> Ride\n  Ride --> Dock -->|locked| End\n  %% lanka End: planned\n```\n\nStop billing when the dock locks, even offline. Click **End trip** to see the task."
         },
         {
-         "title": "Alert colours",
-         "w": 340,
-         "body": "Clear #368778 · Watch #ECA94B · Frost #B65745\n\nClick a swatch to copy its hex code. Change the digits to try a new colour."
+         "title": "First 10 stations",
+         "w": 360,
+         "body": "| Area | Stops | Bikes |\n| --- | --- | --- |\n| Rail station | 3 | 36 |\n| University | 4 | 40 |\n| Riverfront | 3 | 24 |"
         }
        ]
       ]
      },
      {
-      "title": "Review the flow",
-      "accent": "895ac8",
+      "title": "Test the docks",
+      "accent": "F2AE42",
       "columns": [
        [
         {
-         "title": "Frost alert",
-         "w": 340,
-         "body": "```mermaid\nflowchart LR\nA[Forecast] --> B[Alert]\n```\n\nClick a shape to change its label. Where should snooze go?"
+         "title": "Pilot rides",
+         "w": 280,
+         "body": "Tick a box to see progress.\n\n- [x] Fit the docking rail\n- [x] Test the lock sensor\n- [ ] Check the green light\n- [ ] Check the meter stops\n- [ ] Verify the fare\n- [ ] Try an offline return"
         },
         {
          "title": "Ask the Assistant",
-         "w": 340,
-         "body": "Choose **Connect AI** in the sidebar to set up Claude Code or Codex CLI. Open **Assistant** and try this prompt.\n\n> Compare the checklist with the frost alert flow. Draw the missing step as a Mermaid flowchart in this chat. Leave the canvas unchanged.\n\nThen ask for a new note about snooze. Choose **Review** in chat to see it privately before you apply it."
+         "w": 280,
+         "body": "Set up **Connect AI**, then ask **Assistant**.\n\n> How do riders know the trip is over if their phone is offline? Add a test to the checklist.\n\nSelect **Review** to check the edit before applying it."
         }
        ]
       ]
@@ -1235,49 +1235,49 @@
    ]
   },
   "preview": {
-   "w": 1248,
-   "h": 724,
+   "w": 1148,
+   "h": 663,
    "notes": [
     {
      "x": 14,
      "y": 14,
-     "w": 340,
-     "h": 140,
+     "w": 280,
+     "h": 118,
      "kind": "note"
     },
     {
      "x": 14,
-     "y": 252,
-     "w": 340,
-     "h": 284,
+     "y": 226,
+     "w": 280,
+     "h": 378,
      "kind": "note"
     },
     {
-     "x": 454,
+     "x": 394,
      "y": 14,
-     "w": 340,
-     "h": 176,
-     "kind": "note"
-    },
-    {
-     "x": 454,
-     "y": 241,
-     "w": 340,
-     "h": 140,
-     "kind": "note"
-    },
-    {
-     "x": 894,
-     "y": 14,
-     "w": 340,
-     "h": 246,
+     "w": 360,
+     "h": 426,
      "kind": "diagram"
     },
     {
-     "x": 894,
-     "y": 430,
-     "w": 340,
-     "h": 280,
+     "x": 394,
+     "y": 457,
+     "w": 360,
+     "h": 192,
+     "kind": "note"
+    },
+    {
+     "x": 854,
+     "y": 14,
+     "w": 280,
+     "h": 242,
+     "kind": "note"
+    },
+    {
+     "x": 854,
+     "y": 320,
+     "w": 280,
+     "h": 214,
      "kind": "note"
     }
    ],
@@ -1285,23 +1285,23 @@
     {
      "x": 0,
      "y": 0,
-     "w": 368,
-     "h": 550,
-     "accent": "368778"
+     "w": 308,
+     "h": 618,
+     "accent": "20B486"
     },
     {
-     "x": 440,
+     "x": 380,
      "y": 0,
-     "w": 368,
-     "h": 395,
-     "accent": "3b82f6"
+     "w": 388,
+     "h": 663,
+     "accent": "4388ED"
     },
     {
-     "x": 880,
+     "x": 840,
      "y": 0,
-     "w": 368,
-     "h": 724,
-     "accent": "895ac8"
+     "w": 308,
+     "h": 548,
+     "accent": "F2AE42"
     }
    ]
   }

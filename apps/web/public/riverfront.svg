@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="320" viewBox="0 0 800 320">
+  <title>City bike on the riverside path</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#65c7e9"/><stop offset="1" stop-color="#ffe4aa"/>
+    </linearGradient>
+    <pattern id="windows" width="16" height="20" patternUnits="userSpaceOnUse">
+      <path fill="#cfeae5" d="M4 3h7v10H4z"/>
+    </pattern>
+    <g id="tree"><path stroke="#174854" stroke-width="9" d="M0 0v-80"/><ellipse cy="-94" rx="33" ry="62" fill="#128474"/><path fill="#075a59" d="M0-156C-45-148-44-35 0-32Z"/></g>
+    <g id="wheel">
+      <circle r="63" fill="#eefaff" fill-opacity=".26" stroke="#102c42" stroke-width="13"/>
+      <circle r="56" fill="none" stroke="#f6feff" stroke-width="3"/>
+      <path stroke="#335667" stroke-width="2" d="M0-56V56M-56 0H56M-40-40L40 40M-40 40L40-40"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v210H0z"/>
+  <circle cx="185" cy="90" r="63" fill="#fff5c3"/>
+  <path d="M0 163V99h44v30h44V82h34v52h62v-28h41v-34h32v39h36V88h55v50h40V62h35v51h35V95h42v22h40V80h46v66h214v46H0Z" fill="#78afbd"/>
+  <path fill="#42788f" d="M550 177V74h42v44h27V48h46v129Zm130 0V94h22V66h51v111Z"/>
+  <path fill="url(#windows)" d="M550 80h40v80h-40zm72-27h40v110h-40zm82 18h48v100h-48z"/>
+  <path fill="#ef8662" d="M460 183v-49l35-22 35 22v49zm74 0v-40l31-19 31 19v40z"/>
+  <path fill="#4ab7c6" d="M0 178h800v84H0z"/>
+  <path stroke="#bceadf" stroke-width="5" d="M75 199h76m-58 18h116m-88 16h52m300-30h77m13 14h120m-30-20h64"/>
+  <g fill="none" stroke="#225069">
+    <path stroke-width="8" d="M0 162h378M73 195V65m209 130V65"/>
+    <path stroke-width="4" d="M-25 148Q48 118 73 70Q178 217 282 70Q323 134 385 146M110 112v50m32-26v26m36-18v18m36-26v26m32-50v50"/>
+  </g>
+  <path fill="#138570" d="M0 230q48-51 108 2l88 12h371l68-20q64-78 165-35v89H0z"/>
+  <use href="#tree" x="688" y="249"/><use href="#tree" x="55" y="259"/><use href="#tree" transform="translate(769 260) scale(1.6)"/>
+  <path fill="#ffe1a3" d="M0 252h800v68H0z"/>
+  <path stroke="#fff9dc" stroke-width="6" stroke-dasharray="80 50" d="M0 301h800"/>
+  <ellipse cx="400" cy="286" rx="218" ry="10" fill="#c78c66" opacity=".58"/>
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <use href="#wheel" x="273" y="215"/><use href="#wheel" x="526" y="215"/>
+    <path stroke="#12374a" stroke-width="10" d="M392 215l-44-129M325 85h48M526 215l-47-145h28"/>
+    <path stroke="#fc5d37" stroke-width="15" d="M273 215l86-94 33 94H273m114-15q20 23 106-85M359 121l134-6"/>
+    <path stroke="#ff7044" stroke-width="10" d="M526 215l-31-94"/>
+    <path stroke="#16384a" stroke-width="8" d="M205 192a72 72 0 0 1 124-23m140 0a72 72 0 0 1 124 23M216 127h117"/>
+    <path fill="#17465a" d="M504 84h75l-11 45h-55z"/>
+    <path stroke="#68c7c8" stroke-width="4" d="M524 96l4 21m13-21v21m17-21-3 21"/>
+    <path stroke="#112e42" stroke-width="14" d="M321 84h53M493 70h23"/>
+    <circle cx="392" cy="215" r="20" fill="#15394d"/>
+    <path stroke="white" stroke-width="5" d="M392 215l13 22h13"/>
+    <circle cx="273" cy="215" r="9" fill="#16384a"/><circle cx="526" cy="215" r="9" fill="#16384a"/>
+  </g>
+</svg>

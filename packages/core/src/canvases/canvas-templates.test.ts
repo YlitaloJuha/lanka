@@ -28,6 +28,19 @@ describe('built-in canvas templates', () => {
     }
   });
 
+  it('welcomes people with the bike share pilot and editable ride steps', () => {
+    const template = CANVAS_TEMPLATES.find((t) => t.id === 'welcome')!;
+    const content = templateContent(template, 'My first project', NOW);
+    const body = Object.values(content.bodies).join('\n');
+    expect(body).toContain('100 e-bikes');
+    expect(body).toContain('](/riverfront.svg)');
+    expect(body).toContain('| University | 4 | 40 |');
+    expect(body).toContain('Ready #20B486');
+    expect(body).not.toMatch(/frost|snooze/i);
+    const items = itemsOf({ manifest: { ...decodeManifest({ title: 'My first project' }), blocks: content.blocks, groups: content.groups }, bodies: content.bodies });
+    expect(items.find((i) => i.shape?.id === 'End')).toMatchObject({ label: 'End trip', state: 'planned' });
+  });
+
   it('opens a new feature spec in two rows of paired frames', () => {
     const content = templateContent(CANVAS_TEMPLATES.find((t) => t.id === 'feature-spec')!, 'F', NOW);
     const plan = templatePreview(content);

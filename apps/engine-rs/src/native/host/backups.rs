@@ -130,14 +130,25 @@ fn copy_db(from: &Path, to: &Path) -> Result<i64, String> {
     copy.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(|e| e.to_string())
 }
 
-fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
-    let secs = |m: &std::fs::Metadata| {
-        m.modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-    };
-    a.len() == b.len() && secs(a) == secs(b)
+fn same_file(src: &Path, old: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut current = std::fs::File::open(src)?;
+    let mut previous = std::fs::File::open(old)?;
+    if current.metadata()?.len() != previous.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut a = [0; 16 * 1024];
+    let mut b = [0; 16 * 1024];
+    loop {
+        let n = current.read(&mut a)?;
+        if n == 0 {
+            return Ok(previous.read(&mut b)? == 0);
+        }
+        previous.read_exact(&mut b[..n])?;
+        if a[..n] != b[..n] {
+            return Ok(false);
+        }
+    }
 }
 
 /// Copies a folder tree; a file unchanged since the same path in `prev` becomes a hard link to it. The file count.
@@ -169,7 +180,7 @@ fn copy_tree(from: &Path, to: &Path, prev: Option<&Path>) -> std::io::Result<u64
             };
             let linked = old
                 .as_ref()
-                .is_some_and(|o| std::fs::metadata(o).is_ok_and(|m| same_file(&s, &m)) && std::fs::hard_link(o, &dst).is_ok());
+                .is_some_and(|o| same_file(&src, o).unwrap_or(false) && std::fs::hard_link(o, &dst).is_ok());
             if !linked {
                 match std::fs::copy(&src, &dst) {
                     Ok(_) => {}
@@ -629,6 +640,30 @@ mod tests {
         assert!(out.join("files/library").join(&folders[0]).join("files/a.png").exists());
         assert!(out.join("files/library").join(&folders[2]).join("files/b.png").exists());
         assert!(!out.join("files/library").join(&folders[2]).join("files/c.png.upload").exists());
+    }
+
+    #[test]
+    fn incremental_backup_keeps_equal_length_edits_with_the_same_timestamp() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source");
+        let first = dir.path().join("first");
+        let second = dir.path().join("second");
+        std::fs::create_dir(&source).unwrap();
+        for name in ["picture.webp", "canvas.C1.bin"] {
+            std::fs::write(source.join(name), b"before").unwrap();
+        }
+        copy_tree(&source, &first, None).unwrap();
+        for name in ["picture.webp", "canvas.C1.bin"] {
+            let time = first.join(name).metadata().unwrap().modified().unwrap();
+            let file = source.join(name);
+            std::fs::write(&file, b"after!").unwrap();
+            std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
+        }
+        copy_tree(&source, &second, Some(&first)).unwrap();
+        for name in ["picture.webp", "canvas.C1.bin"] {
+            assert_eq!(std::fs::read(first.join(name)).unwrap(), b"before");
+            assert_eq!(std::fs::read(second.join(name)).unwrap(), b"after!");
+        }
     }
 
     #[test]

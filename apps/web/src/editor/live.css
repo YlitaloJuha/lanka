@@ -485,6 +485,11 @@
   position: relative;
   padding: 0 14px;
 }
+/* Icon badges extend beyond the flowchart SVG. Keep them inside CodeMirror’s scroll area. */
+.lk-live .cm-lk-embed.is-diagram:has(.lk-flow .icon-shape) {
+  padding-block: 10px;
+}
+
 .lk-live .cm-lk-embed-edit {
   position: absolute;
   top: 2px;
