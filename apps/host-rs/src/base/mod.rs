@@ -24,19 +24,16 @@ pub fn now_iso() -> String {
 }
 
 pub fn now_ms() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    jiff::Timestamp::now().as_millisecond()
 }
 
 pub fn iso(ms: i64) -> String {
-    chrono::DateTime::from_timestamp_millis(ms)
-        .unwrap_or_default()
-        .format("%Y-%m-%dT%H:%M:%S%.3fZ")
-        .to_string()
+    format!("{:.3}", jiff::Timestamp::from_millisecond(ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH))
 }
 
 /// `Date.parse` for the ISO times the host writes (and RFC 3339 generally); None when it isn't one.
 pub fn parse_ms(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis())
+    s.parse::<jiff::Timestamp>().ok().map(|d| d.as_millisecond())
 }
 
 /// core `newId`: an upper-case random UUID.

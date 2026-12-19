@@ -10,7 +10,7 @@ export interface QuoteMark {
 }
 
 /** Each page: where its quoted words are in its Markdown (open threads and the comment being written), for its editor to mark. */
-export function usePageQuotes(pageTexts: string[], pagesKey: string, list: QuoteMark[] | undefined, draft: NoteQuote | undefined, shown?: string): QuotedSpan[][] {
+export function usePageQuotes(pageTexts: string[], list: QuoteMark[] | undefined, draft: NoteQuote | undefined, shown?: string): QuotedSpan[][] {
   return useMemo(() => {
     const out: QuotedSpan[][] = pageTexts.map(() => []);
     if (!list?.length && !draft) return out;
@@ -23,5 +23,5 @@ export function usePageQuotes(pageTexts: string[], pagesKey: string, list: Quote
     for (const m of list ?? []) mark(m.quote, m.thread);
     if (draft) mark(draft);
     return out;
-  }, [pagesKey, list, draft, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pageTexts, list, draft, shown]);
 }

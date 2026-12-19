@@ -7,8 +7,7 @@ name: Release
 #   TAURI_SIGNING_PRIVATE_KEY           secret: the private key's text
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  secret: its password
 #   LANKA_UPDATER_PUBKEY                variable: the public key's text, built into the app
-# The Mac app is signed and notarized with the owner's Developer ID, from these repository secrets; without MAC_CSC_LINK it
-# is ad-hoc signed.
+# The Mac app is signed and notarized with the owner's Developer ID, using these required credentials.
 #   MAC_CSC_LINK            the Developer ID Application certificate and key, a .p12 in base64 (base64 -i cert.p12)
 #   MAC_CSC_KEY_PASSWORD    the .p12's password
 #   Notarization, either an App Store Connect API key (preferred):
@@ -80,19 +79,19 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: pnpm build
+      - run: cargo build --locked -p lanka-engine -p lanka-host
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --shard=${{ matrix.shard }}/2
+        env:
+          E2E_PREBUILT: '1'
 
   # The Tauri app: the Rust engine bundled for this platform, then `tauri build`
   desktop-rs:
     needs: [check, e2e]
     strategy:
       matrix:
-        include:
-          - os: macos-15
-            target: darwin-arm64
-          - os: windows-latest
-            target: win-x64
+        # With a local Apple identity the owner completes publication on the signing Mac.
+        include: ${{ fromJSON(vars.LANKA_LOCAL_MAC_TAG == github.ref_name && '[{"os":"windows-latest","target":"win-x64"}]' || '[{"os":"macos-15","target":"darwin-arm64"},{"os":"windows-latest","target":"win-x64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -109,8 +108,7 @@ jobs:
         if: runner.os == 'macOS'
         with:
           python-version: '3.12'
-      # Tauri's names for the owner's secrets; none set: unsigned, and the app never updates itself
-      - name: Signing, when the secrets are set
+      - name: Require release signing credentials
         shell: bash
         env:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -131,24 +129,28 @@ jobs:
             put TAURI_SIGNING_PRIVATE_KEY_PASSWORD "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
             put LANKA_UPDATER_PUBKEY "$LANKA_UPDATER_PUBKEY"
           else
-            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY or LANKA_UPDATER_PUBKEY: the app won't update itself"
+            echo "::error::Missing updater keys"
+            exit 1
           fi
           if [ "$RUNNER_OS" != "macOS" ]; then exit 0; fi
           if [ -z "$MAC_CSC_LINK" ]; then
-            echo "::warning::No MAC_CSC_LINK: the Mac app is ad-hoc signed and not notarized"
-            exit 0
+            echo "::error::Missing Developer ID certificate"
+            exit 1
           fi
           put APPLE_CERTIFICATE "$MAC_CSC_LINK"
           put APPLE_CERTIFICATE_PASSWORD "$MAC_CSC_KEY_PASSWORD"
-          if [ -n "$APPLE_API_KEY" ]; then
+          if [ -n "$APPLE_API_KEY" ] && [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER" ]; then
             printf '%s\n' "$APPLE_API_KEY" > "$RUNNER_TEMP/apple-api-key.p8"
             put APPLE_API_KEY_PATH "$RUNNER_TEMP/apple-api-key.p8"
             put APPLE_API_KEY "$APPLE_API_KEY_ID"
             put APPLE_API_ISSUER "$APPLE_API_ISSUER"
-          elif [ -n "$APPLE_ID" ]; then
+          elif [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
             put APPLE_ID "$APPLE_ID"
             put APPLE_PASSWORD "$APPLE_APP_SPECIFIC_PASSWORD"
             put APPLE_TEAM_ID "$APPLE_TEAM_ID"
+          else
+            echo "::error::Missing notarization credentials"
+            exit 1
           fi
       - run: node scripts/desktop-rs.ts build
         env:
@@ -159,19 +161,31 @@ jobs:
           mkdir out
           v="${GITHUB_REF_NAME#v}"
           b=target/release/bundle
-          cp $b/dmg/*.dmg out/ 2>/dev/null || true
-          [ -f $b/macos/Lanka.app.tar.gz ] && cp $b/macos/Lanka.app.tar.gz "out/Lanka_${v}_aarch64.app.tar.gz"
-          [ -f $b/macos/Lanka.app.tar.gz.sig ] && cp $b/macos/Lanka.app.tar.gz.sig "out/Lanka_${v}_aarch64.app.tar.gz.sig"
-          cp $b/nsis/*-setup.exe $b/nsis/*-setup.exe.sig out/ 2>/dev/null || true
-          ls -l out
+          if [ "$RUNNER_OS" = macOS ]; then
+            xcrun stapler validate "$b/macos/Lanka.app"
+            codesign --verify --deep --strict "$b/macos/Lanka.app"
+            lipo -verify_arch arm64 "$b/macos/Lanka.app/Contents/MacOS/Lanka"
+            dmg="Lanka_${v}_aarch64.dmg"
+            hdiutil verify "$b/dmg/$dmg"
+            cp "$b/dmg/$dmg" out/
+            payload="Lanka_${v}_aarch64.app.tar.gz"
+            cp "$b/macos/Lanka.app.tar.gz" "out/$payload"
+            cp "$b/macos/Lanka.app.tar.gz.sig" "out/$payload.sig"
+          else
+            payload="Lanka_${v}_x64-setup.exe"
+            cp "$b/nsis/$payload" "$b/nsis/$payload.sig" out/
+          fi
+          cargo run --locked -p lanka-releases --example verify_update -- "out/$payload"
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.target }}
+          if-no-files-found: error
           path: out/*
           retention-days: 7
 
   # Last, so a published release always has every file it names
   publish:
+    if: vars.LANKA_LOCAL_MAC_TAG != github.ref_name
     needs: [desktop-rs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -187,9 +201,14 @@ jobs:
           path: out
       - name: Notes from the changelog
         run: node scripts/release.ts --notes "${GITHUB_REF_NAME#v}" > notes.md
-      # The Tauri app's update manifest, from its signed files (none: unsigned)
-      - name: latest.json
-        run: node scripts/latest-json.ts out "${GITHUB_REF_NAME#v}" > out/latest.json || rm -f out/latest.json
+      - name: Verify the downloaded payloads before creating the manifest
+        env:
+          LANKA_UPDATER_PUBKEY: ${{ vars.LANKA_UPDATER_PUBKEY }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          cargo run --locked -p lanka-releases --example verify_update -- "out/Lanka_${v}_aarch64.app.tar.gz" "out/Lanka_${v}_x64-setup.exe"
+          node scripts/latest-json.ts out "$v" > out/latest.json
+          (cd out && sha256sum Lanka_* latest.json > SHA256SUMS)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

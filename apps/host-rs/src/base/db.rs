@@ -160,9 +160,10 @@ fn iso_of(v: &rusqlite::types::Value) -> String {
         Value::Real(ms) => super::iso(*ms as i64),
         Value::Text(t) => super::parse_ms(t)
             .or_else(|| {
-                chrono::NaiveDateTime::parse_from_str(t, "%Y-%m-%d %H:%M:%S%.f")
+                t.parse::<jiff::civil::DateTime>()
                     .ok()
-                    .map(|d| d.and_utc().timestamp_millis())
+                    .and_then(|d| d.to_zoned(jiff::tz::TimeZone::UTC).ok())
+                    .map(|d| d.timestamp().as_millisecond())
             })
             .map(super::iso)
             .unwrap_or_else(|| t.clone()),

@@ -50,7 +50,7 @@ import {
   type FocusFit,
   type FocusView,
 } from '@lanka/core';
-import { useY } from '../collab.ts';
+import { useMapSnapshot, useY } from '../collab.ts';
 import { MarkdownActionsContext, type MarkdownActions } from '../markdown/actions.ts';
 import { presenceUser, type PeerState, type PresenceUser } from '../presence.ts';
 import { CanvasContext, RENAME_NODE, type CanvasCtx } from '../editor/canvas-context.ts';
@@ -349,7 +349,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
   const { manager: undoManager, undo, redo, canUndo, canRedo, joinEditor } = useUndo(doc);
   const groups = groupsMap(doc);
   const meta = metaMap(doc);
-  const groupsTick = useY(groups);
+  const groupView = useMapSnapshot(groups);
   useY(meta);
   // Every note drawn by its editor, the canvas synced, its diagrams drawn and pictures loaded: overlaps found then are
   // the canvas's own
@@ -368,7 +368,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     doc,
     nodesRef,
     nodes,
-    groupsTick,
+    groupsTick: groupView,
     readOnly,
     ready: layoutReady,
     undo: undoManager,
@@ -385,7 +385,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
   const frames = useMemo<FrameFlowNode[]>(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const out: FrameFlowNode[] = [];
-    groups.forEach((g, gid) => {
+    groupView.forEach((g, gid) => {
       const members = preview?.members.get(gid) ?? g.memberIDs;
       const rects = members.flatMap((m) => (byId.has(m) ? [{ ...rectOf(byId.get(m)!), ...preview?.pushed.get(m) }] : []));
       // A frame about to be left empty stays where it was, fading, until the move lands
@@ -412,7 +412,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
       });
     });
     return out;
-  }, [nodes, groups, groupsTick, preview]);
+  }, [nodes, groupView, preview]);
 
   // ⌘F matches: nodes whose text (any page), title or file name contains the query, in reading order
   const findQuery = find?.query.trim().toLowerCase() ?? '';
@@ -492,7 +492,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
   // The editor closes when its node is deselected or gone
   useEffect(() => {
     if (editingId && !nodes.some((n) => n.id === editingId && n.selected)) setEditing(undefined);
-  }, [editingId, nodes]);
+  }, [editingId, nodes, setEditing]);
 
   // --- Changes from React Flow ---
 
@@ -605,7 +605,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
       selectOnly([id]);
       setEditing(id);
     },
-    [doc, snapOn, selectOnly, placeWithRules],
+    [doc, snapOn, selectOnly, placeWithRules, setEditing],
   );
 
   const addAtCenter = () => {
@@ -721,6 +721,17 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     [nodesRef, rf],
   );
 
+  const pageOf = useCallback((id: string) => pages[id] ?? 0, [pages]);
+  const setPage = useCallback(
+    (id: string, index: number) =>
+      setPages((p) => {
+        const next = { ...p, [id]: index };
+        pagesLeft.set(canvasId, next);
+        return next;
+      }),
+    [canvasId],
+  );
+
   // Go to the current match: select it, flip to the page that has the text, centre it
   useEffect(() => {
     if (!current || !findQuery) return;
@@ -731,7 +742,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     else if (page === 0 && (pages?.length ?? 0) > 1) setPage(current, 0);
     selectOnly([current]);
     centerOn(current);
-  }, [current, findQuery]);
+  }, [current, findQuery, nodesRef, setPage, selectOnly, centerOn]);
 
   // Highlight the matched words in the rendered nodes (CSS Custom Highlight API)
   useEffect(() => {
@@ -845,17 +856,6 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
     return () => ro.disconnect();
   }, [focusId, nodes, exitFocus, viewFor, rf]);
 
-  const pageOf = useCallback((id: string) => pages[id] ?? 0, [pages]);
-  const setPage = useCallback(
-    (id: string, index: number) =>
-      setPages((p) => {
-        const next = { ...p, [id]: index };
-        pagesLeft.set(canvasId, next);
-        return next;
-      }),
-    [canvasId],
-  );
-
   // --- Keyboard ---
 
   useCanvasKeys({
@@ -922,9 +922,9 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
   useEffect(() => {
     if (layoutReady || !synced || !laidOut || nodes.length < nodesMap(doc).size) return;
     let live = true;
-    void editorsDrawn(wrapper.current, 3000)
-      .then(() => Promise.all([whenDiagramsDrawn(900), picturesLoaded(wrapper.current, 2000)]))
-      .then(() => sizesMeasured(wrapper.current, () => nodesRef.current, 600))
+    void editorsDrawn(wrapper.current, 3000, () => live)
+      .then(() => live ? Promise.all([whenDiagramsDrawn(900), picturesLoaded(wrapper.current, 2000)]) : undefined)
+      .then(() => live ? sizesMeasured(wrapper.current, () => nodesRef.current, 600) : undefined)
       .then(() => live && setLayoutReady(true));
     return () => {
       live = false;
@@ -972,7 +972,7 @@ function CanvasInner({ canvasId, doc, awareness, provider, me, readOnly = false,
       for (const [id, v] of Object.entries(h)) next.set(id, v);
       sentHeights.current = next;
     }, 1000);
-  }, [nodes, laidOut, readOnly, provider, heightsSync]);
+  }, [nodes, laidOut, readOnly, provider, heightsSync, nodesRef]);
   useEffect(
     () => () => {
       clearTimeout(heightTimer.current);

@@ -36,4 +36,16 @@ describe('latest.json', () => {
     writeFileSync(path.join(dir, 'Lanka_1.2.3_aarch64.app.tar.gz'), 'mac');
     expect(() => latestJson(dir, '1.2.3')).toThrow('No signed update');
   });
+
+  it.each(['missing', 'empty', 'blank signature', 'wrong version', 'missing DMG'])('rejects a %s release input', (kind) => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'lanka-latest-'));
+    const mac = 'Lanka_1.2.3_aarch64.app.tar.gz';
+    const win = kind === 'wrong version' ? 'Lanka_1.0.0_x64-setup.exe' : 'Lanka_1.2.3_x64-setup.exe';
+    writeFileSync(path.join(dir, mac), 'app');
+    writeFileSync(path.join(dir, mac + '.sig'), 'sig');
+    if (kind !== 'missing DMG') writeFileSync(path.join(dir, 'Lanka_1.2.3_aarch64.dmg'), 'disk');
+    if (kind !== 'missing') writeFileSync(path.join(dir, win), kind === 'empty' ? '' : 'win');
+    writeFileSync(path.join(dir, win + '.sig'), kind === 'blank signature' ? '  ' : 'sig');
+    expect(() => latestJson(dir, '1.2.3')).toThrow();
+  });
 });

@@ -137,6 +137,7 @@ impl Engine {
         };
         // An older journal: saved states into ydocs/, a backup, the steps, what still waits to move into docs
         engine.upgrade_journal()?;
+        engine.recover_pending()?;
         // A first start's project, its folder and its doc (`ensureStarter`, `upgradeLibrary`, the first scan)
         engine.upgrade_begin()?;
         engine.ensure_starter();
@@ -269,20 +270,24 @@ impl Engine {
     }
 
     /// A clean stop: the journal checkpointed, the running marker gone.
-    pub fn close(&self) {
+    pub fn close(&self) -> Result<(), String> {
         if let Some(a) = self.accounts() {
             a.tunnel.close();
         }
         if let Some(sync) = self.host_sync() {
             sync.checkpoint(self);
         }
-        self.save_all();
+        if let Err(error) = self.save_all() {
+            eprintln!("{error}");
+            self.checkpoint_pending()?;
+        }
         if let Ok(db) = self.db.lock() {
             let _ = db.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)");
         }
         if let Some(l) = self.lease.lock().ok().and_then(|mut l| l.take()) {
             l.release();
         }
+        Ok(())
     }
 
     fn user(&self) -> Value {

@@ -13,7 +13,7 @@
     "dev": "pnpm --filter @lanka/web dev",
     "build": "pnpm --filter @lanka/web build",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "licence-check": "node scripts/licences.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "test": "vitest run",

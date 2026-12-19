@@ -277,6 +277,15 @@ impl Shell {
 struct EngineHears(Arc<Shell>);
 
 impl Listener for EngineHears {
+    fn save_blocked(&self) {
+        self.0.show();
+        notify(
+            self.0.app.clone(),
+            "Lanka is waiting to save before quitting".into(),
+            "Free disk space or restore write access. Lanka will retry automatically.".into(),
+        );
+    }
+
     // A restart on the same address needs nothing: the page reconnects, and its cookie still holds this start's key
     fn ready(&self, url: &str, key: &str) {
         let shell = &self.0;

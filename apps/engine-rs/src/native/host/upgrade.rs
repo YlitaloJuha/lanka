@@ -51,7 +51,7 @@ impl Engine {
         let at = crate::native::db::iso_now();
         let name = format!("update-{}", at.replace([':', '.'], "-"));
         std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
-        self.save_all();
+        self.save_all()?;
         self.take_snapshot(&root.join(&name), None)?;
         let file = self.upgrade_mark_file();
         let tmp = file.with_extension("json.tmp");

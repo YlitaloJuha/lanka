@@ -121,6 +121,7 @@ pub trait Listener: Send + Sync {
     fn ready(&self, url: &str, key: &str);
     /// It stopped for good, in words for the starting page.
     fn failed(&self, text: &str);
+    fn save_blocked(&self) {}
 }
 
 struct Running {
@@ -133,6 +134,7 @@ struct Running {
 struct State {
     run: Option<Running>,
     stopping: bool,
+    save_blocked: bool,
     crashes: Vec<Instant>,
     /// Bumped by every start: a waiter from an older one doesn't restart anything.
     generation: u64,
@@ -225,6 +227,7 @@ impl Engine {
         let generation = {
             let mut s = self.state.lock().unwrap();
             s.stopping = false;
+            s.save_blocked = false;
             s.generation += 1;
             s.run = Some(Running {
                 child: child.clone(),
@@ -256,6 +259,10 @@ impl Engine {
             };
             let Ok(m) = serde_json::from_str::<serde_json::Value>(msg) else { continue };
             match (m["t"].as_str(), m["url"].as_str(), m["text"].as_str()) {
+                (Some("saveBlocked"), _, _) => {
+                    self.state.lock().unwrap().save_blocked = true;
+                    self.on.save_blocked();
+                }
                 (Some("ready"), Some(url), _) => self.on.ready(url, &self.key),
                 (Some("error"), _, Some(text)) => *said.lock().unwrap() = Some(text.to_string()),
                 _ => {}
@@ -302,7 +309,7 @@ impl Engine {
         }
     }
 
-    /// Asks it to stop and waits; after `STOP` it's ended.
+    /// Asks it to stop and waits; after `STOP` end an unresponsive engine unless it is retrying unsaved work.
     pub fn stop(&self) {
         let run = {
             let mut s = self.state.lock().unwrap();
@@ -317,7 +324,7 @@ impl Engine {
             if !matches!(child.try_wait(), Ok(None)) {
                 return;
             }
-            if Instant::now() > until {
+            if Instant::now() > until && !self.state.lock().unwrap().save_blocked {
                 let _ = child.kill();
                 let _ = child.wait();
                 return;

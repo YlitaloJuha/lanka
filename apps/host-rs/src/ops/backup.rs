@@ -9,7 +9,7 @@ use crate::Host;
 use crate::base::db::SCHEMA_VERSION;
 use crate::base::lock::{FolderLock, folder_in_use, make_private_dir, set_private};
 use crate::blobs::hash_ok;
-use chrono::{DateTime, Local, Utc};
+use jiff::{Timestamp, Zoned, tz::AmbiguousOffset};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -84,24 +84,26 @@ pub struct LastBackup {
 }
 
 /// `toISOString()` without its separators and fraction: `20261201-031500`.
-fn stamp(at: DateTime<Utc>) -> String {
-    at.format("%Y%m%d-%H%M%S").to_string()
+fn stamp(at: Timestamp) -> String {
+    at.strftime("%Y%m%d-%H%M%S").to_string()
 }
 
-fn iso(at: DateTime<Utc>) -> String {
-    at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+fn iso(at: Timestamp) -> String {
+    format!("{at:.3}")
 }
 
 /// The next time the local clock shows `hour`:00, after `now`.
-pub fn next_run(now: DateTime<Local>, hour: u32) -> DateTime<Local> {
-    let mut day = now.date_naive();
+pub fn next_run(now: &Zoned, hour: u32) -> Zoned {
+    let mut day = now.date();
     loop {
-        if let Some(at) = day.and_hms_opt(hour, 0, 0).and_then(|t| t.and_local_timezone(Local).earliest())
-            && at > now
+        let candidate = now.time_zone().to_ambiguous_zoned(day.at(hour as i8, 0, 0, 0));
+        if !matches!(candidate.offset(), AmbiguousOffset::Gap { .. })
+            && let Ok(at) = candidate.earlier()
+            && at > *now
         {
             return at;
         }
-        day = day.succ_opt().expect("a next day");
+        day = day.tomorrow().expect("a next day");
     }
 }
 
@@ -222,7 +224,7 @@ pub fn restore(backup: &Path, data: &Path) -> Result<Restored, String> {
     let _held = FolderLock::hold(data)?;
     let info = check(backup, true)?;
     let io = |e: std::io::Error| e.to_string();
-    let aside = data.join(format!("before-restore-{}", stamp(Utc::now())));
+    let aside = data.join(format!("before-restore-{}", stamp(Timestamp::now())));
     fs::create_dir(&aside).map_err(io)?;
     set_dir_private(&aside);
     for name in [DB.to_string(), format!("{DB}-wal"), format!("{DB}-shm"), "blobs".to_string()] {
@@ -320,7 +322,7 @@ impl BackupService {
         timer
             .as_ref()
             .filter(|(_, task)| !task.is_finished())
-            .map(|(hour, _)| iso(next_run(Local::now(), *hour).to_utc()))
+            .map(|(hour, _)| iso(next_run(&Zoned::now(), *hour).timestamp()))
     }
 
     /// Stops the nightly schedule.
@@ -340,7 +342,7 @@ impl BackupService {
 pub async fn make(host: &Host) -> Result<BackupInfo, String> {
     let svc = &host.backups;
     let _one = svc.running.lock().await;
-    let now = Utc::now();
+    let now = Timestamp::now();
     let result = make_now(host, now).await;
     let last = match &result {
         Ok(info) => LastBackup {
@@ -362,7 +364,7 @@ pub async fn make(host: &Host) -> Result<BackupInfo, String> {
     result
 }
 
-async fn make_now(host: &Host, now: DateTime<Utc>) -> Result<BackupInfo, String> {
+async fn make_now(host: &Host, now: Timestamp) -> Result<BackupInfo, String> {
     let svc = &host.backups;
     let base = format!("{PREFIX}{}", stamp(now));
     let mut name = base.clone();
@@ -434,8 +436,8 @@ pub fn schedule(host: &std::sync::Arc<Host>, hour: u32) {
     let weak = std::sync::Arc::downgrade(host);
     let task = tokio::spawn(async move {
         loop {
-            let at = next_run(Local::now(), hour);
-            let wait = (at - Local::now()).to_std().unwrap_or_default();
+            let at = next_run(&Zoned::now(), hour);
+            let wait = std::time::Duration::try_from(at.timestamp().duration_since(Timestamp::now())).unwrap_or_default();
             tokio::time::sleep(wait).await;
             let Some(host) = weak.upgrade() else { return };
             if let Err(e) = make(&host).await {
@@ -455,14 +457,22 @@ fn sha(b: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::civil::date;
+
+    #[test]
+    fn backup_skips_a_missing_hour_and_uses_the_first_repeated_hour() {
+        let spring: Zoned = "2026-03-08T01:30-05:00[America/New_York]".parse().unwrap();
+        assert_eq!(next_run(&spring, 2).timestamp(), "2026-03-09T06:00:00Z".parse::<Timestamp>().unwrap());
+        let fall: Zoned = "2026-11-01T00:30-04:00[America/New_York]".parse().unwrap();
+        assert_eq!(next_run(&fall, 1).timestamp(), "2026-11-01T05:00:00Z".parse::<Timestamp>().unwrap());
+    }
 
     #[test]
     fn the_next_run_is_the_next_time_the_clock_shows_the_hour() {
-        let now = Local.with_ymd_and_hms(2026, 12, 1, 2, 30, 0).unwrap();
-        assert_eq!(next_run(now, 3), Local.with_ymd_and_hms(2026, 12, 1, 3, 0, 0).unwrap());
-        assert_eq!(next_run(now, 2), Local.with_ymd_and_hms(2026, 12, 2, 2, 0, 0).unwrap());
-        assert_eq!(stamp(Utc.with_ymd_and_hms(2026, 12, 1, 3, 4, 5).unwrap()), "20261201-030405");
+        let now = date(2026, 12, 1).at(2, 30, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap();
+        assert_eq!(next_run(&now, 3), date(2026, 12, 1).at(3, 0, 0, 0).to_zoned(now.time_zone().clone()).unwrap());
+        assert_eq!(next_run(&now, 2), date(2026, 12, 2).at(2, 0, 0, 0).to_zoned(now.time_zone().clone()).unwrap());
+        assert_eq!(stamp("2026-12-01T03:04:05Z".parse().unwrap()), "20261201-030405");
     }
 
     #[tokio::test]
@@ -573,13 +583,13 @@ mod tests {
         let info = make(&host).await.unwrap();
         assert_eq!(health()["backup"]["latest"]["stale"], false);
         let mut mark: Mark = serde_json::from_slice(&fs::read(info.path.join(MARK)).unwrap()).unwrap();
-        mark.created_at = iso(Utc::now() - chrono::Duration::hours(37));
+        mark.created_at = iso(Timestamp::now() - jiff::SignedDuration::from_hours(37));
         mark.missing_blobs.push("lost".into());
         fs::write(info.path.join(MARK), serde_json::to_string(&mark).unwrap()).unwrap();
         *host.backups.last.lock().unwrap() = None;
         assert!(health()["lastBackup"]["warning"].is_string());
         *host.backups.last.lock().unwrap() = Some(LastBackup {
-            at: iso(Utc::now()),
+            at: iso(Timestamp::now()),
             ok: false,
             error: Some("full".into()),
             name: None,

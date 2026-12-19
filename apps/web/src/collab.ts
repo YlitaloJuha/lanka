@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { HocuspocusProvider, WebSocketStatus } from '@hocuspocus/provider';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
@@ -185,4 +185,25 @@ export function useY(type: Y.AbstractType<any> | undefined): number {
     return () => type.unobserveDeep(bump);
   }, [type]);
   return tick;
+}
+
+/** Snapshot of a Y.Map of immutable values, including updates during the first render. */
+export function useMapSnapshot<T>(type: Y.Map<T>): ReadonlyMap<string, T> {
+  const store = useMemo(() => {
+    let snapshot = new Map(type.entries());
+    return {
+      get: () => snapshot,
+      subscribe(notify: () => void) {
+        const refresh = () => {
+          snapshot = new Map(type.entries());
+          notify();
+        };
+        type.observe(refresh);
+        // React checks get() again after subscribing. Include changes since the render.
+        snapshot = new Map(type.entries());
+        return () => type.unobserve(refresh);
+      },
+    };
+  }, [type]);
+  return useSyncExternalStore(store.subscribe, store.get);
 }

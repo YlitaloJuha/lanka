@@ -85,7 +85,9 @@ With the owner’s approval, start from a clean, up-to-date public `main` with p
 2. Push only the release commit with `git push --no-follow-tags origin HEAD:refs/heads/codex/release-<version>`. Open a pull request into `main`. Once checks pass, use **Create a merge commit** so the tagged commit stays in the history.
 3. Run `git fetch origin` and verify `git merge-base --is-ancestor v<version> origin/main` succeeds. Confirm the release is approved before running `git push origin refs/tags/v<version>`.
 
-The tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Signing, notarization and updater files depend on the configuration listed at the top of the workflow.
+The tag starts `.github/workflows/release.yml`. It checks the source, builds the Mac and Windows installers and publishes a GitHub release. Tag releases require both updater keys, Developer ID and notarization credentials listed in the workflow. Both jobs verify the updater payload signatures. Local builds still support ad hoc signing.
+
+For a Developer ID kept in the local Keychain, set the repository variable `LANKA_LOCAL_MAC_TAG` to the exact approved tag before pushing it. For that tag only, Actions runs the checks and builds the Windows updater and installer. Automatic publication is disabled. Build from the same tag on the signing Mac using the same updater key. Notarize and staple the app before packaging, verify codesign, architecture and stapling, then sign, notarize and verify the DMG. Download the Windows artifacts from the successful tag run. Run the same `verify_update` checks for both payloads and generate `latest.json` and SHA256SUMS as in the publish job. Only publish the complete verified set after all checks pass. Remove the variable when finished.
 
 Installed apps with the updater enabled read the published release’s `latest.json` through Tauri’s updater (`apps/desktop-rs/src/updates.rs`). `node scripts/desktop-rs-update-test.ts` runs an update from a local feed.
 

@@ -205,7 +205,7 @@ async fn run_native(
     });
     let (shut, server) = serve(listener, front.clone());
     if let Err(body) = health(&proxy::upstream(), port, config.engine_key.as_deref().unwrap_or("")).await {
-        engine.close();
+        let _ = engine.close();
         fail(&parent, format!("Lanka isn't ready: {body}")).await;
     }
     say_ready(&parent, &env, port).await;
@@ -220,7 +220,15 @@ async fn run_native(
     if config.app_exe.is_none() && config.app_data.is_none() {
         let _ = std::fs::remove_file(config.data.join("engine.json"));
     }
-    engine.close();
+    let mut warned = false;
+    while let Err(error) = engine.close() {
+        if !warned {
+            parent.say(json!({"t":"saveBlocked"})).await;
+            warned = true;
+        }
+        eprintln!("Shutdown paused. Unable to preserve pending edits: {error}");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
     std::process::exit(0);
 }
 

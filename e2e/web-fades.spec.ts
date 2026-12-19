@@ -60,7 +60,10 @@ async function steady(row: Parameters<typeof box>[0]) {
 
 async function projectsOpen(page: Page) {
   const region = page.getByRole('region', { name: 'Projects' });
-  if (!(await region.count())) await page.getByRole('button', { name: /^Projects/ }).first().click();
+  const toggle = page.getByRole('button', { name: /^Projects/ }).first();
+  // During startup neither control exists yet. Wait for the sidebar before choosing a path.
+  await expect(region.or(toggle).first()).toBeVisible();
+  if (!(await region.isVisible())) await toggle.click();
   await expect(rowOf(page, `E2E Fade one ${TAG}`)).toBeVisible();
 }
 
