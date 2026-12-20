@@ -19,14 +19,6 @@
 
 [Explore the features](https://ylitalojuha.github.io/lanka/) · [Build from source](docs/INSTALL.md#building-the-app) · [Self-host with Docker Compose](docs/INSTALL.md#docker-compose-on-linux)
 
-## Why Lanka
-
-Every task stays connected to the plan it came from.
-
-A city is launching a bike share service with 100 e-bikes at 10 stops. The teams designing the docks, building the bikes and developing the app map out the whole trip together, from pick-up to drop-off.
-
-When does the rider stop paying? Bea adds a test to the pilot checklist to make sure the light turns green and billing stops as soon as the bike locks into the dock. Maya turns the **End trip** step into a task and links the pull request that implements it.
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/canvas-dark.png">
@@ -35,8 +27,6 @@ When does the rider stop paying? Bea adds a test to the pilot checklist to make 
 </p>
 
 Try the bike share project in **New canvas → Welcome to Lanka**.
-
-Lanka is a free, open-source Jira alternative you can self-host. Work locally without an account or invite teammates to a project on your own host.
 
 ## Live specs
 
