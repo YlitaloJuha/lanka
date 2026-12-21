@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <strong>Download Lanka 1.0.0</strong><br>
-  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg">Mac (Apple silicon)</a> ·
-  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe">Windows (x64)</a> ·
-  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe">Windows (ARM64)</a> ·
-  <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0">Release notes</a>
+  <strong>Download Lanka 1.0.1</strong><br>
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_aarch64.dmg">Mac (Apple silicon)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_x64-setup.exe">Windows (x64)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_arm64-setup.exe">Windows (ARM64)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.1">Release notes</a>
 </p>
 
 [Explore the features](https://ylitalojuha.github.io/lanka/) · [Build from source](docs/INSTALL.md#building-the-app) · [Self-host with Docker Compose](docs/INSTALL.md#docker-compose-on-linux)
@@ -133,13 +133,13 @@ If you return with view-only access, you can copy your edits or keep them on you
 
 ## Get Lanka
 
-- **[Download for Mac](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg)** · Apple silicon · Signed and notarized disk image (.dmg)
-- **[Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe)** · Intel and AMD PCs
-- **[Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe)** · Windows on Arm PCs
+- **[Download for Mac](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_aarch64.dmg)** · Apple silicon · Signed and notarized disk image (.dmg)
+- **[Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_x64-setup.exe)** · Intel and AMD PCs
+- **[Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_arm64-setup.exe)** · Windows on Arm PCs
 
 Both Windows installers are unsigned and may trigger a SmartScreen warning.
 
-[Verify the checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS) or [read the installation guide](docs/INSTALL.md). If you have an older library, [back it up before opening it with 1.0.0](docs/INSTALL.md#the-desktop-app).
+[Verify the checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/SHA256SUMS) or [read the installation guide](docs/INSTALL.md). If you have an older library, [back it up before opening it with 1.0.1](docs/INSTALL.md#the-desktop-app).
 
 | Read | For |
 |---|---|
