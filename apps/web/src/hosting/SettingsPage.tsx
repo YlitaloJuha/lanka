@@ -7,23 +7,21 @@ import { closeSettings, navigate, replacePath } from '../router.ts';
 import { useModalDialog } from '../ui/Modal.tsx';
 import { Loading } from '../ui/Throbber.tsx';
 import { settingsPage, SETTINGS_PAGES } from './pages.tsx';
-import { UsageSection } from './UsageSection.tsx';
 import './hosting.css';
 
 export function SettingsPage({ page: pageId }: { page?: string }) {
   const dialog = useModalDialog(closeSettings);
-  const usage = pageId === 'usage';
   const keys = (e: KeyboardEvent<HTMLDialogElement>) => {
     if (e.key === 'Escape' && (e.repeat || e.nativeEvent.isComposing)) e.preventDefault();
-    if (usage || e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.nativeEvent.isComposing) return;
     if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable], dialog:not(.settings-window)')) return;
     e.preventDefault();
     dialog.ref.current?.querySelector<HTMLInputElement>('.hp-search input')?.focus();
   };
   return (
-    <dialog {...dialog} className="modal settings-window" aria-label={usage ? 'Usage' : 'Settings'} onKeyDown={keys}>
+    <dialog {...dialog} className="modal settings-window" aria-label="Settings" onKeyDown={keys}>
       <div className="settings-surface" tabIndex={-1} data-autofocus>
-        {usage ? <UsageSection onClose={closeSettings} /> : <SettingsContent pageId={pageId} />}
+        <SettingsContent pageId={pageId} />
       </div>
     </dialog>
   );

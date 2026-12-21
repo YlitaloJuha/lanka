@@ -19,7 +19,7 @@ AI agents get the same rules in their own guide: the MCP tool `read_guide`, `GET
 
 ## Your own look
 
-The bottom of the sidebar keeps five shortcuts in view. **Settings** opens your preferences. **Usage** shows assistant activity and the latest limits your providers reported. **Connect AI** opens the provider setup. **Help** includes the tour and keyboard shortcuts. Choose your initials for **Profile**, with Accounts, Personalize, Theme and About Lanka.
+The bottom of the sidebar keeps four shortcuts in view. **Settings** opens your preferences. Under **Assistant**, **Usage** shows assistant activity and the latest limits your providers reported. **Connect AI** opens the provider setup. **Help** includes the tour and keyboard shortcuts. Choose your initials for **Profile**, with Accounts, Personalize, Theme and About Lanka.
 
 On Mac, the sidebar switch, Lanka logo and Back and Forward arrows sit beside the window buttons. The notifications bell sits at the far right.
 

@@ -61,7 +61,7 @@ test('Limits only shows reported allowances until reset and keeps the filter on 
   await page.getByRole('button', { name: 'Refresh usage' }).click();
   await expect(page.getByText('/status', { exact: true })).toBeVisible();
   await expect(page.getByRole('meter')).toHaveCount(0);
-  await page.locator('.ai-usage').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('.ai-usage')).toHaveCount(0);
 });
 

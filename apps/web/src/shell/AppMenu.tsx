@@ -1,7 +1,7 @@
 // Fixed sidebar actions and the signed-in person's menu.
 
 import { useRef, useState, type ReactNode } from 'react';
-import { ChartNoAxesColumn, Check, CircleHelp, Download, Info, Palette, Plug, RotateCw, Settings, SunMoon, Users } from 'lucide-react';
+import { Check, CircleHelp, Download, Info, Palette, Plug, RotateCw, Settings, SunMoon, Users } from 'lucide-react';
 import type { AppUser } from '@lanka/core';
 import { colorFor, initials } from '../presence.ts';
 import { navigate } from '../router.ts';
@@ -20,7 +20,6 @@ export interface MenuActions {
 
 const pages = [
   { path: '/settings', label: 'Settings', Icon: Settings },
-  { path: '/settings/usage', label: 'Usage', Icon: ChartNoAxesColumn },
   { path: '/settings/ai', label: 'Connect AI', Icon: Plug },
 ];
 

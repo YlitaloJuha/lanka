@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChartNoAxesCombined, Check, ChevronDown, Layers, RefreshCw, X } from 'lucide-react';
+import { ChartNoAxesCombined, Check, ChevronDown, Layers, RefreshCw } from 'lucide-react';
 import type { AiCliId } from '@lanka/core';
 import { api } from '../api.ts';
 import { CLI_NAMES, CLI_ORDER } from '../agents/ProviderPicker.tsx';
@@ -159,7 +159,7 @@ function Breakdown({ rows, series }: { rows: { cli: AiCliId; value: UsageTotals 
 
 type View = UsageMetric | 'limits';
 
-export function UsageSection({ onClose }: { onClose(): void }) {
+export function UsageSection() {
   const [report, setReport] = useState<Awaited<ReturnType<typeof api.aiUsage>>>();
   const [error, setError] = useState<string>();
   const [refresh, setRefresh] = useState(0);
@@ -189,15 +189,12 @@ export function UsageSection({ onClose }: { onClose(): void }) {
   return (
     <div className="ai-usage">
       <header className="usage-controls">
-        <h1>Usage</h1>
-        <span aria-hidden>/</span>
         <ProviderFilter value={cli} onChange={setCli} />
         <div className="usage-tabs">
           {view !== 'limits' && <Tabs label="Usage period" items={['7', '30', '90'].map((id) => ({ id, label: id + 'd' }))} value={period} onChange={setPeriod} />}
           <Tabs<View> label="Usage metric" items={[{ id: 'costUsd', label: 'Cost' }, { id: 'tokens', label: 'Tokens' }, { id: 'limits', label: 'Limits' }]} value={view} onChange={setView} />
         </div>
         <button type="button" className="icon" aria-label="Refresh usage" aria-busy={busy} disabled={busy} onClick={() => setRefresh(refresh + 1)}><RefreshCw size={14} /></button>
-        <button type="button" className="icon" aria-label="Close" onClick={onClose}><X size={16} /></button>
       </header>
       <div className="usage-body" key={view}>
         {error && <p className="form-error" role="alert">{error}</p>}

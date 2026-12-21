@@ -33,7 +33,7 @@ Everything Lanka does, by topic. To install it, see [INSTALL.md](INSTALL.md). To
 
 On first launch, enter your name and choose **Mouse** (scroll to zoom) or **Trackpad** (swipe with two fingers to pan). You can change this in **Settings → General → Scroll wheel**. If Lanka offers to [set up your agents](#connect-ai-claude-code-and-codex-cli), you can choose **Start without an agent** and return later. Then **New canvas** opens so you can start blank or from a template (a feature spec, a design doc, an engineering review, a decision record, a release plan, an incident review). **Blank** is focused: Enter starts it, ↑ ↓ pick a template, Esc closes the prompt. Whenever you have no canvases, Lanka opens the prompt again; the empty page has a **New canvas** button too. One-time tips explain things the first time you meet them; Help → **Show tips again** brings them back.
 
-**Sidebar shortcuts.** At the bottom of the sidebar, choose **Settings**, **Usage**, **Connect AI** or **Help**. Select your initials to open **Profile** for Accounts, Personalize, Theme and About Lanka. The buttons stay visible when you collapse the sidebar. Hover over one or move to it with Tab to see its name.
+**Sidebar shortcuts.** At the bottom of the sidebar, choose **Settings**, **Connect AI** or **Help**. Select your initials to open **Profile** for Accounts, Personalize, Theme and About Lanka. The buttons stay visible when you collapse the sidebar. Hover over one or move to it with Tab to see its name.
 
 **The tour.** The first time you open a canvas, choose **Start the tour**. Explore the sidebar and panel and see how to connect Claude Code or Codex CLI. The tour also covers **Status** and how to leave **Read** with **Exit reading** or Esc. Use **Next** and **Back** or the arrow keys to move between stops. **End tour** or Esc stops the tour. Reloading resumes the current stop. Replay it from **Help → Take the tour**.
 
@@ -432,7 +432,7 @@ Check the [third-party notices](THIRD_PARTY_NOTICES.md) and review any generated
 
 ## Assistant usage
 
-Choose **Usage** at the bottom of the sidebar or open **Settings → Usage**. The report opens over your workspace. Filter by provider, then choose **Tokens** or **Cost** for the past 7, 30 or 90 days. Hover over the chart or focus it and use the arrow keys to inspect a day. The table groups runs by provider or by day.
+Open **Settings** and choose **Usage** under **Assistant**. Filter by provider, then choose **Tokens** or **Cost** for the past 7, 30 or 90 days. Hover over the chart or focus it and use the arrow keys to inspect a day. The table groups runs by provider or by day.
 
 Lanka counts background runs on this computer when the CLI reports token usage. Input includes cached reads. **Cost** adds up the estimates the CLI supplied and shows how many runs reported a price. Your bill may differ. The report excludes separate terminal sessions and runs from before usage tracking began.
 

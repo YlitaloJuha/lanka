@@ -5,6 +5,7 @@ import { ChartNoAxesColumn, CircleUserRound, Palette, SlidersHorizontal, GitBran
 import type { EngineSettings, SettingsPatch } from '@lanka/core';
 import type { Crumb } from '../ui/PageHeader.tsx';
 import { ConnectAi } from '../agents/ConnectAi.tsx';
+import { UsageSection } from './UsageSection.tsx';
 import { AccountsSection } from './AccountsSection.tsx';
 import { BackupsSection } from './BackupsSection.tsx';
 import { GitSection } from './GitSection.tsx';
@@ -79,8 +80,9 @@ export const SETTINGS_PAGES: SettingsPageSpec[] = [
     title: 'Usage',
     group: 'Assistant',
     icon: ChartNoAxesColumn,
-    keywords: 'ai tokens cost activity runs claude codex input output',
-    render: () => null,
+    keywords: 'ai tokens cost activity limits runs providers claude codex input output',
+    wide: true,
+    render: () => <UsageSection />,
   },
   {
     id: 'backups',
