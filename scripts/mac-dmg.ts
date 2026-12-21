@@ -74,7 +74,13 @@ export async function buildDmg(app: string, architecture: string) {
     mkdirSync(mount);
     execFileSync('hdiutil', ['attach', '-nobrowse', '-readonly', '-mountpoint', mount, image], { stdio: 'inherit' });
     try {
-      execFileSync('codesign', ['--verify', '--deep', '--strict', path.join(mount, path.basename(app))], { stdio: 'inherit' });
+      const mounted = path.join(mount, path.basename(app));
+      execFileSync('codesign', ['--verify', '--deep', '--strict', mounted], { stdio: 'inherit' });
+      if (architecture === 'aarch64') {
+        for (const binary of ['Lanka', 'lanka-engine']) {
+          execFileSync('lipo', ['-verify_arch', 'arm64', path.join(mounted, 'Contents/MacOS', binary)], { stdio: 'inherit' });
+        }
+      }
       if (readlinkSync(path.join(mount, 'Applications')) !== '/Applications') throw new Error('Missing Applications shortcut');
     } finally {
       execFileSync('hdiutil', ['detach', mount], { stdio: 'inherit' });

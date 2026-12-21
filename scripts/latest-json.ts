@@ -21,6 +21,7 @@ export function latestJson(dir: string, version: string, date = new Date().toISO
   for (const [key, file] of [
     ['darwin-aarch64', `${base}_aarch64.app.tar.gz`],
     ['windows-x86_64', `${base}_x64-setup.exe`],
+    ['windows-aarch64', `${base}_arm64-setup.exe`],
   ] as const) {
     requireFile(dir, file);
     requireFile(dir, file + '.sig');
