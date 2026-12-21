@@ -639,14 +639,14 @@ When a tool needs approval, its request stays above your draft. Read the details
 
 A rider docks a bike at 10:15. Their phone reconnects at 10:20. Should they pay for those extra five minutes?
 
-To see how the team arrived at the rule shown above, start with an earlier version of the **End trip** note. Write “Stop billing when the rider taps End trip.” Open **AI chat** with Codex CLI or Claude Code. Leave **Suggest edits** on and ask for two changes.
+To see how the team arrived at the rule shown above, start with an earlier version of the **End trip** note. Write “Stop billing when the rider taps End trip.” Open **AI chat** with Codex CLI or Claude Code. Leave **Propose** on and ask for two changes.
 
 > Update the End trip note so billing stops when the dock locks. Send the receipt when the phone reconnects. Add a separate test note for a rider who docks at 10:15 and reconnects at 10:20.
 
 The team still sees the original rule while you review the suggestions.
 
-1. Choose **Review** in the reply. The **Only you** preview highlights additions and strikes through removals. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
-2. Select **Changes** to review additions and deletions by note. Fold a note to skip its details. Your selection and edits carry across views. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
+1. Choose **Review** in the reply. The **Only you** preview shows the proposed notes with headings, emphasis, links and lists rendered. A translucent note with a dashed border is new. Use the arrows to bring each suggestion to the front, even when two notes overlap.
+2. Select **Changes** to compare the original and proposed notes in their formatted form. Expand **Compare Markdown** for a line-by-line diff. Fold a note to skip its details. Your selection and edits carry across views. Switch to **Team view** to check the shared notes. Return to **Preview** and choose the pencil to edit a suggestion’s text.
 3. Tick the notes you want, then choose **Apply**. The team sees just that selection. Unchecked suggestions stay in chat. Closing the preview keeps the original suggestions. **Discard** removes all remaining suggestions for that canvas in this reply.
 4. If a selected note changed or is locked, Lanka stops the whole selection. Leave that note out or request an updated suggestion.
 
@@ -654,9 +654,15 @@ The team still sees the original rule while you review the suggestions.
 
 For a new canvas, choose **Review new canvas** and check the project name and selected notes. **Publish canvas** creates it with those notes and opens it. Until then, it stays in your chat. Once published, the initial notes appear in **Review changes**.
 
+The shield beneath the message sets **provider permissions** for local runs that Lanka starts. This choice is separate from the model and canvas access. For example, Codex can have workspace access while every canvas change still needs your review.
+
+- **Codex** offers Read only, Ask first, Workspace, Workspace · deny prompts and Full access.
+- **Claude Code** offers Ask first, Plan, Accept edits, Deny prompts, Auto and Bypass permissions.
+- Full access and Bypass permissions require confirmation and apply to one message. Other choices last for this chat until you change them or reload Lanka. Background runs still restrict shell tools. Full access can allow changes to files outside the workspace. An approval that requires an interactive terminal may fail in a background run. A session you started separately keeps its own permissions.
+
 Open the canvas access menu beneath your message. **Read only** lets the agent read and answer without proposing or publishing changes. It stays selected in this chat until you change it or reload Lanka.
 
-**Shift+Tab** in the message box switches between **Suggest edits** and **Direct edit**. Direct edit lets the next message change the live canvas and resets on send. It leaves earlier suggestions alone. Use it for actions outside preview, such as imports or deletions, if your provider and permissions allow them.
+**Shift+Tab** in the message box switches between **Propose** and **Direct write**. Direct write lets the next message change the live canvas and resets on send. It leaves earlier suggestions alone. Use it for actions outside preview, such as imports or deletions, if your provider and permissions allow them.
 
 ### Review published edits
 

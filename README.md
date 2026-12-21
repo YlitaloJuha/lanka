@@ -110,7 +110,7 @@ Use **Assistant** to check a spec for missing details. For example, the bike sha
 > The bike is locked, but the rider’s phone is offline. How will they know billing has stopped? Check the plan for gaps and suggest a test for the pilot.
 
 - **Show the exact problem.** Paste a screenshot, open its preview and draw an arrow or add a label. Choose a model and reasoning effort before sending.
-- **Decide what can change.** Use **Read only** for a question. The default **Suggest edits** gives you a [private preview](docs/MANUAL.md#review-suggestions-in-chat) where you can edit the wording and apply selected notes. **Direct edit** applies to one message. When a tool asks for permission, approve it once or decline it in chat.
+- **Decide what can change.** Use **Read only** for a question. The default **Propose** gives you a [private preview](docs/MANUAL.md#review-suggestions-in-chat) where you can edit the wording and apply selected notes. **Direct write** applies to one message. The shield menu sets provider permissions separately. When a tool asks for permission, approve it once or decline it in chat.
 - **Follow other chats.** Collapse the session list for more room. Hover over the sessions button or focus it with Tab to see what’s running, how long it’s taken and which chat needs your input.
 - **Check usage.** [Usage](docs/GUIDE.md#assistant-usage) shows tokens, estimated costs and remaining allowances when your provider reports them for runs on this computer.
 

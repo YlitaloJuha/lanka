@@ -122,7 +122,7 @@ test('an answer’s steps fold into one line that opens; its footer and the note
   await expect(card.getByLabel('12 lines added, 3 removed').first()).toBeVisible();
 });
 
-test('Direct edit and Web search apply to one message and Shift-Tab toggles edit mode', async ({ page, request }) => {
+test('Direct write and Web search apply to one message and Shift-Tab toggles edit mode', async ({ page, request }) => {
   const AGENT = `E2E edit agent ${TAG}`;
   await page.goto('/');
   const { auth } = await ownAgent(page, AGENT);
@@ -132,33 +132,33 @@ test('Direct edit and Web search apply to one message and Shift-Tab toggles edit
   await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
   const chat = page.getByRole('region', { name: `Chat with ${AGENT}` });
   const box = chat.getByLabel(`Message to ${AGENT}`);
-  const mode = chat.getByRole('button', { name: /Suggest edits|Direct edit|Read only/ });
-  await expect(mode).toHaveText('Suggest edits');
+  const mode = chat.getByRole('button', { name: /Propose|Direct write|Read only/ });
+  await expect(mode).toHaveText('Propose');
   await mode.click();
   const access = chat.getByRole('menu', { name: 'Canvas access' });
-  await expect(access.getByRole('menuitemradio', { name: /^Suggest edits/ })).toBeChecked();
+  await expect(access.getByRole('menuitemradio', { name: /^Propose/ })).toBeChecked();
   await page.keyboard.press('ArrowRight');
-  await expect(access.getByRole('menuitemradio', { name: /^Direct edit/ })).toBeFocused();
+  await expect(access.getByRole('menuitemradio', { name: /^Direct write/ })).toBeFocused();
   await expect(access.locator('.chat-access-preview')).toContainText('next message only');
-  await expect(mode).toHaveText('Suggest edits');
-  await access.getByRole('menuitemradio', { name: /^Direct edit/ }).click();
-  await expect(mode).toHaveText('Direct edit');
+  await expect(mode).toHaveText('Propose');
+  await access.getByRole('menuitemradio', { name: /^Direct write/ }).click();
+  await expect(mode).toHaveText('Direct write');
   await mode.click();
-  await access.getByRole('menuitemradio', { name: /^Suggest edits/ }).click();
+  await access.getByRole('menuitemradio', { name: /^Propose/ }).click();
   const search = chat.getByRole('button', { name: 'Web search', exact: true });
   await expect(search).toHaveAttribute('aria-pressed', 'false');
   await search.click();
   await expect(search).toHaveAttribute('aria-pressed', 'true');
   await box.fill('Rework the checkout');
   await box.press('Shift+Tab');
-  await expect(mode).toHaveText('Direct edit');
+  await expect(mode).toHaveText('Direct write');
   await box.press('Shift+Tab');
-  await expect(mode).toHaveText('Suggest edits');
+  await expect(mode).toHaveText('Propose');
   await box.press('Shift+Tab');
   await box.press('Enter');
-  await expect(mode).toHaveText('Suggest edits');
+  await expect(mode).toHaveText('Propose');
   await expect(search).toHaveAttribute('aria-pressed', 'false');
-  await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('direct edit');
+  await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('direct write');
   await expect(chat.locator('.chat-group.is-mine .chat-time')).toContainText('web search');
   const pending = async () => (await (await request.get('/api/v1/requests', { headers: auth })).json() as {
     requests: { id: string; message: string; editMode: string; webSearch?: boolean }[];
@@ -230,7 +230,7 @@ test('publish a private canvas from chat and open the approved notes', async ({ 
   const { id } = await pending();
   const draft = await (await request.post('/api/v1/canvases', { headers, data: { title } })).json();
   expect(draft.suggested).toBe(true);
-  const note = await (await request.post(`/api/v1/canvases/${draft.id}/notes`, { headers, data: { text: 'Windows installer' } })).json();
+  const note = await (await request.post(`/api/v1/canvases/${draft.id}/notes`, { headers, data: { text: '# Windows installer\n\n**Ready**\n\n- Check the release' } })).json();
   expect(note.suggested).toBe(true);
   const overlap = await request.post(`/api/v1/canvases/${draft.id}/notes`, { headers, data: { text: 'Mac installer', x: note.x, y: note.y } });
   expect((await overlap.json()).suggested).toBe(true);
@@ -242,12 +242,17 @@ test('publish a private canvas from chat and open the approved notes', async ({ 
   await expect(preview).toContainText('planned');
   await preview.getByRole('button', { name: 'Next suggestion' }).click();
   const first = preview.locator('.proposal-note').filter({ hasText: 'Windows installer' });
+  await expect(first.locator('h1')).toHaveText('Windows installer');
+  await expect(first.locator('.proposal-words strong')).toHaveText('Ready');
+  await expect(first.locator('li')).toHaveText('Check the release');
   await first.getByRole('checkbox').click({ trial: true, timeout: 2500 });
   await preview.getByRole('button', { name: 'Next suggestion' }).click();
   await preview.locator('.proposal-note').filter({ hasText: 'Mac installer' }).getByRole('checkbox').uncheck();
   await preview.getByRole('button', { name: 'Changes', exact: true }).click();
   await expect(preview.getByRole('checkbox', { name: /Include Mac installer/ })).not.toBeChecked();
   const windows = preview.locator('.proposal-group').filter({ hasText: 'Windows installer' });
+  await expect(windows.locator('.proposal-formatted h1')).toHaveText('Windows installer');
+  await windows.getByText('Compare Markdown').click();
   await expect(windows.locator('.proposal-lines.is-add')).toContainText('Windows installer');
   await windows.locator('.proposal-fold').click();
   await expect(windows.locator('.proposal-lines')).toHaveCount(0);

@@ -43,7 +43,7 @@ pub(super) struct Turn<'a> {
 
 pub(super) fn unsupported() -> ApiErr {
     ApiErr::forbidden(
-        "Suggest edits supports adding and editing Markdown notes, status changes and new canvases. Describe other changes in your reply. Nothing was published.",
+        "Propose supports adding and editing Markdown notes, status changes and new canvases. Describe other changes in your reply. Nothing was published.",
     )
 }
 

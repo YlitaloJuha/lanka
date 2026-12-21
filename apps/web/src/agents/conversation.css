@@ -1294,7 +1294,7 @@
 }
 
 .menu.chat-access-menu {
-  width: 290px;
+  width: min(336px, 100vw - 16px);
   padding: var(--space-5);
   gap: var(--space-4);
 }
@@ -1311,6 +1311,10 @@
 
 .menu .chat-access-options button {
   flex: 1;
+  flex-direction: column;
+  height: auto;
+  padding: var(--space-3) var(--space-1);
+  font-size: var(--text-small);
   justify-content: center;
   outline-offset: -2px;
 }
@@ -1334,4 +1338,34 @@
   color: var(--muted);
   line-height: 1.4;
   min-height: 2lh;
+}
+
+.menu.provider-modes {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, 100vw - 16px);
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+.provider-modes .chat-access-heading, .provider-modes p { margin: var(--space-3); }
+.menu.provider-modes button {
+  justify-content: space-between;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  padding: var(--space-3);
+}
+.provider-modes button[aria-checked=true] { background: var(--accent-soft); color: var(--accent-strong); }
+.provider-modes small, .provider-modes p {
+  display: block;
+  line-height: 1.4;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+.chat-chip.provider-permissions.is-elevated { color: var(--warning-strong); background: var(--button-pressed); }
+.chat-chip.provider-permissions span { max-width: 13ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container composer (max-width: 600px) {
+  .chat-actions .provider-permissions:not(.is-elevated) span { display: none; }
 }

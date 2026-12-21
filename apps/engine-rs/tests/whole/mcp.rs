@@ -438,8 +438,16 @@ fn claude_separates_web_search_from_ordinary_chats() {
             .to_string()
     };
     let web = open();
-    e.post(&format!("/api/agent-chats/{web}/messages"), json!({"text":"Public timeline","webSearch":true}))
-        .ok(201);
+    e.post(
+        &format!("/api/agent-chats/{web}/messages"),
+        json!({"text":"Invalid","providerMode":"workspace-write"}),
+    )
+    .ok(400);
+    e.post(
+        &format!("/api/agent-chats/{web}/messages"),
+        json!({"text":"Public timeline","webSearch":true,"providerMode":"acceptEdits"}),
+    )
+    .ok(201);
     let local = open();
     assert_ne!(web, local);
     let reply = |id: &str| rpc("tools/call", json!({"name":"reply_to_request","arguments":{"requestId":id,"text":"Done"}}));
@@ -484,6 +492,8 @@ mkfifo "$pipe"
         assert_eq!(requests[0]["webSearch"] == true, mode == "web");
         assert_eq!(requests[0]["editMode"], "suggest");
         let args = read("args");
+        let permission = if mode == "web" { "acceptEdits" } else { "default" };
+        assert!(args.contains(&format!("--permission-mode\n{permission}\n")));
         let deny = args.split("--disallowedTools\n").nth(1).unwrap().lines().next().unwrap();
         assert!(deny.contains("WebFetch") && deny.contains("Bash"));
         assert_eq!(deny.contains("WebSearch"), mode == "local");
@@ -561,8 +571,11 @@ echo '{{"type":"turn.completed","usage":{{"input_tokens":100,"cached_input_token
     for index in [1, 3, 5] {
         let search = index == 3;
         if index > 1 {
-            e.post(&format!("{path}/messages"), json!({"text":"Another private question", "webSearch":search}))
-                .ok(201);
+            e.post(
+                &format!("{path}/messages"),
+                json!({"text":"Another private question", "webSearch":search, "providerMode":if search {"on-request"} else {"read-only"}}),
+            )
+            .ok(201);
         }
         let approval = eventually("one confirmation for this private request", 10, || {
             e.get(&path).ok(200)["approvals"].as_array()?.iter().find(|a| a["state"] == "waiting").cloned()
@@ -582,7 +595,12 @@ echo '{{"type":"turn.completed","usage":{{"input_tokens":100,"cached_input_token
         let mode = if search { "live" } else { "disabled" };
         assert!(args.contains(&format!("web_search=\"{mode}\"")), "{args}");
         assert_eq!(args.matches("web_search=").count(), 1);
-        assert!(args.contains("--sandbox\nread-only") && args.contains("features.shell_tool=false"));
+        let sandbox = if search { "workspace-write" } else { "read-only" };
+        assert!(args.contains(&format!("--sandbox\n{sandbox}\n")) && args.contains("features.shell_tool=false"));
+        if search {
+            assert!(args.contains("approval_policy=\"on-request\""));
+            assert_eq!(e.get(&path).ok(200)["messages"][index - 1]["providerMode"], "on-request");
+        }
         let prompt = std::fs::read_to_string(w.path("codex-home/prompt")).unwrap();
         assert_eq!(prompt.contains("Use web search"), search);
         assert_eq!(e.get(&path).ok(200)["messages"][index - 1]["webSearch"] == true, search);

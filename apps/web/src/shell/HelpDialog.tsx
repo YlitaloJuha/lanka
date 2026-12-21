@@ -85,7 +85,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Assistant',
     [
-      ['Shift+Tab', 'In the message box, switch between Suggest edits (private preview) and Direct edit (live for one message)'],
+      ['Shift+Tab', 'In the message box, switch between Propose (private preview) and Direct write (live for one message)'],
       [`${mod}V`, 'Paste a picture into an assistant chat or a comment (or drop one there); 4 per message'],
       ['Picture ▾', 'A picture of the focus, or of what the canvas shows, drawn as it looks'],
       ['← →  (picture)', 'Previous or next picture in the viewer; Esc closes it'],

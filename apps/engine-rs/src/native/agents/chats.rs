@@ -116,6 +116,9 @@ fn read_message(v: &Value) -> Option<Value> {
     if let Some(drafts) = r.get("suggestions").and_then(Value::as_array).filter(|a| !a.is_empty()) {
         o.insert("suggestions".into(), json!(drafts));
     }
+    if let Some(mode) = r.get("providerMode").and_then(Value::as_str) {
+        o.insert("providerMode".into(), json!(mode));
+    }
     if r.get("direct") == Some(&json!(true)) {
         o.insert("direct".into(), json!(true));
     }
@@ -303,6 +306,7 @@ pub struct NewMessage {
     pub canvas_id: Option<String>,
     pub area: Option<Value>,
     pub options: Vec<String>,
+    pub provider_mode: Option<String>,
     pub direct: bool,
     pub read_only: bool,
     pub web_search: bool,
@@ -326,10 +330,17 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     }
     if !input.by_agent
         && chat.messages.last().is_some_and(|last| {
-            last["byAgent"] != true && last["cancelled"] != true && ((last["direct"] == true) != input.direct || (last["readOnly"] == true) != input.read_only)
+            last["byAgent"] != true
+                && last["cancelled"] != true
+                && ((last["direct"] == true) != input.direct
+                    || (last["readOnly"] == true) != input.read_only
+                    || last["providerMode"].as_str() != input.provider_mode.as_deref())
         })
     {
-        return Err("Finish or cancel the current request before switching edit modes".into());
+        return Err("Finish or cancel the current request before switching edit modes or provider permissions".into());
+    }
+    if input.provider_mode.is_some() && input.by_agent {
+        return Err("Only the person can select provider permissions".into());
     }
     if input.read_only && (input.direct || input.by_agent) {
         return Err("Choose one canvas access mode for your message".into());
@@ -373,6 +384,9 @@ pub fn add_message(doc: &Doc, chat_id: &str, input: &NewMessage, at: &str) -> Re
     }
     if !input.options.is_empty() {
         msg.insert("options".into(), json!(input.options));
+    }
+    if let Some(mode) = &input.provider_mode {
+        msg.insert("providerMode".into(), json!(mode));
     }
     if input.direct {
         msg.insert("direct".into(), json!(true));
@@ -737,6 +751,9 @@ pub fn to_message(m: &Value, titles: &dyn Fn(&str) -> Option<String>, files: Opt
     if let Some(drafts) = m.get("suggestions").and_then(Value::as_array).filter(|a| !a.is_empty()) {
         o.insert("suggestions".into(), json!(drafts));
     }
+    if let Some(mode) = m.get("providerMode").and_then(Value::as_str) {
+        o.insert("providerMode".into(), json!(mode));
+    }
     if m.get("direct") == Some(&json!(true)) {
         o.insert("direct".into(), json!(true));
     }
@@ -805,6 +822,7 @@ pub struct ChatInfo {
 /// An ongoing chat to an agent where the person wrote after the agent last answered.
 pub struct PendingChat {
     pub message_id: String,
+    pub provider_mode: Option<String>,
     pub direct: bool,
     pub read_only: bool,
     pub chat_id: String,
@@ -1074,6 +1092,7 @@ impl Engine {
                 let last = c.messages.iter().rfind(|m| m["byAgent"] != true)?;
                 crate::native::comments::store::is_waiting(person.as_deref(), agent.as_deref(), c.picked_at.as_deref()).then(|| PendingChat {
                     message_id: last["id"].as_str().unwrap_or("").into(),
+                    provider_mode: last["providerMode"].as_str().map(str::to_owned),
                     direct: last["direct"] == true && last["readOnly"] != true,
                     read_only: last["readOnly"] == true,
                     chat_id: c.id,
@@ -1285,6 +1304,42 @@ mod tests {
         };
         add_message(&doc, &chat, &input, T1).unwrap();
         assert_eq!(chat_of(&doc, &chat).unwrap().messages[0]["files"], json!(["edited", "older"]));
+    }
+
+    #[test]
+    fn only_the_person_can_set_provider_permissions_and_only_between_turns() {
+        let doc = Doc::new();
+        let chat = start_chat(&doc, "a1", "Claude (Ann)", T0);
+        let mode = Some("plan".to_string());
+        add_message(
+            &doc,
+            &chat,
+            &NewMessage {
+                provider_mode: mode.clone(),
+                ..msg("Plan")
+            },
+            T0,
+        )
+        .unwrap();
+        assert!(add_message(&doc, &chat, &msg("Switch modes"), T1).is_err());
+        assert!(
+            add_message(
+                &doc,
+                &chat,
+                &NewMessage {
+                    provider_mode: mode,
+                    ..agent_msg("Set permissions")
+                },
+                T1
+            )
+            .is_err()
+        );
+        add_message(&doc, &chat, &agent_msg("Ready"), T1).unwrap();
+        add_message(&doc, &chat, &NewMessage { direct: true, ..msg("Go") }, T1).unwrap();
+        let c = chat_of(&doc, &chat).unwrap();
+        assert_eq!(c.messages[0]["providerMode"], "plan");
+        assert_ne!(c.messages[0]["direct"], true);
+        assert!(c.messages[2].get("providerMode").is_none());
     }
 
     #[test]

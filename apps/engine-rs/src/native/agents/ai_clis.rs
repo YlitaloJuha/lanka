@@ -65,6 +65,13 @@ impl Cli {
         }
     }
 
+    pub(super) fn accepts_mode(self, mode: &str) -> bool {
+        match self {
+            Cli::Claude => matches!(mode, "manual" | "plan" | "acceptEdits" | "dontAsk" | "auto" | "bypassPermissions"),
+            Cli::Codex => matches!(mode, "read-only" | "untrusted" | "on-request" | "never" | "danger-full-access"),
+        }
+    }
+
     /// What connecting does, for the dialog.
     pub fn what(self) -> &'static str {
         match self {
@@ -202,7 +209,15 @@ fn codex_allows(entry: &Item, tool: &str) -> bool {
 }
 
 /// Narrow the user's configuration for this run alone. Keep authentication, model and tool restrictions.
-fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, effort: &str, web_search: bool, confirm: bool) -> Option<Vec<String>> {
+fn codex_run_args(
+    doc: &DocumentMut,
+    expected: &McpCommand,
+    model: &str,
+    effort: &str,
+    web_search: bool,
+    confirm: bool,
+    mode: Option<&str>,
+) -> Option<Vec<String>> {
     if !matches_bridge(doc, expected) {
         return None;
     }
@@ -237,9 +252,17 @@ fn codex_run_args(doc: &DocumentMut, expected: &McpCommand, model: &str, effort:
             return None;
         }
     }
-    let mut args = ["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "--json"]
+    let (sandbox, approval) = match mode {
+        Some("danger-full-access") => ("danger-full-access", "never"),
+        Some(policy @ ("on-request" | "never" | "untrusted")) => ("workspace-write", policy),
+        _ => ("read-only", "never"),
+    };
+    let mut args = ["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", sandbox, "--json"]
         .map(str::to_string)
         .to_vec();
+    if mode.is_some() {
+        args.extend(["-c".into(), format!("approval_policy=\"{approval}\"")]);
+    }
     args.extend(codex_flags(model, effort));
     for opt in [
         "features.shell_tool=false",
@@ -349,10 +372,10 @@ impl Engine {
                 .is_some_and(|entry| codex_allows(entry, "permission_prompt") && codex_allows(entry, tool))
     }
 
-    pub(super) fn codex_run_args(&self, web_search: bool, confirm: bool) -> Option<Vec<String>> {
+    pub(super) fn codex_run_args(&self, web_search: bool, confirm: bool, mode: Option<&str>) -> Option<Vec<String>> {
         let doc = read_text(&codex_path()).ok()??.parse::<DocumentMut>().ok()?;
         let (model, effort) = self.codex_thinking();
-        codex_run_args(&doc, &self.mcp_command(Cli::Codex).ok()?, &model, &effort, web_search, confirm)
+        codex_run_args(&doc, &self.mcp_command(Cli::Codex).ok()?, &model, &effort, web_search, confirm, mode)
     }
 
     /// The command a CLI runs for Lanka's MCP server: the desktop app, else this engine's own executable (it answers `--mcp` too).
@@ -809,8 +832,23 @@ mod tests {
                 .replace("[mcp_servers.lanka]", &format!("[mcp_servers.lanka]\n{settings}"))
                 .parse()
                 .unwrap();
-            codex_run_args(&doc, &cmd(), "my-model", "high", false, true)
+            codex_run_args(&doc, &cmd(), "my-model", "high", false, true, None)
         };
+        let doc = original.parse().unwrap();
+        for (mode, sandbox, policy) in [
+            ("read-only", "read-only", "never"),
+            ("untrusted", "workspace-write", "untrusted"),
+            ("on-request", "workspace-write", "on-request"),
+            ("never", "workspace-write", "never"),
+            ("danger-full-access", "danger-full-access", "never"),
+        ] {
+            assert!(Cli::Codex.accepts_mode(mode));
+            assert!(!Cli::Claude.accepts_mode(mode));
+            let args = codex_run_args(&doc, &cmd(), "", "", false, true, Some(mode)).unwrap();
+            assert!(args.windows(2).any(|p| p == ["--sandbox", sandbox]));
+            assert!(args.contains(&format!("approval_policy=\"{policy}\"")));
+            assert!(args.contains(&"features.shell_tool=false".into()));
+        }
         let args = run("disabled_tools=['edit_note']").unwrap();
         assert!(codex_flags("", "").is_empty());
         assert!(args.windows(2).any(|p| p == ["-c", "model_reasoning_effort='high'"]));
@@ -820,7 +858,7 @@ mod tests {
         assert!(!args.join(" ").contains("edit_note"));
         assert!(args.join(" ").contains("permission_prompt"));
         assert!(!run("disabled_tools=['permission_prompt']").unwrap().join(" ").contains("permission_prompt"));
-        let public = codex_run_args(&original.parse().unwrap(), &cmd(), "", "", false, false).unwrap();
+        let public = codex_run_args(&original.parse().unwrap(), &cmd(), "", "", false, false, None).unwrap();
         assert!(!public.join(" ").contains("permission_prompt"));
         let limited = run("enabled_tools=['wait_for_requests','reply_to_request']").unwrap();
         assert!(!limited.join(" ").contains("add_note"));
