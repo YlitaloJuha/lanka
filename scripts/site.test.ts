@@ -67,6 +67,16 @@ describe('the landing page', () => {
     for (const meta of [...html.matchAll(/content="(https:[^"]*)"/g)].map((m) => m[1]!)) expect(meta.startsWith(PAGES), meta).toBe(true);
   });
 
+  it('offers the Mac, Windows x64 and Windows ARM64 downloads in both sections and the README', () => {
+    const version = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')).version;
+    const readme = readFileSync(path.join(REPO, 'README.md'), 'utf8');
+    for (const suffix of ['aarch64.dmg', 'x64-setup.exe', 'arm64-setup.exe']) {
+      const url = `${REPO_URL}/releases/download/v${version}/Lanka_${version}_${suffix}`;
+      expect(attrs('a', 'href').filter((href) => href === url)).toHaveLength(2);
+      expect(readme).toContain(url);
+    }
+  });
+
   it('points in-page links at ids that exist', () => {
     for (const href of attrs('a', 'href').filter((h) => h.startsWith('#'))) expect(html, href).toContain(`id="${href.slice(1)}"`);
     for (const use of [...html.matchAll(/<use href="#([^"]+)"/g)].map((m) => m[1]!)) expect(html, use).toContain(`<symbol id="${use}"`);

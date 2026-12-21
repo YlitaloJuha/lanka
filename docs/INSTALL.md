@@ -1,12 +1,14 @@
 # Install Lanka
 
-**The app** is for each person, on a Mac or Windows: Lanka on your computer, yours alone ([The desktop app](#the-desktop-app)). **A team** shares projects through a **host**, a small sync server you can run over HTTPS or a private SSH tunnel ([A team host](#a-team-host)). **From source**, the Rust engine runs for development ([From source](#from-source)). The Windows app is new and not yet tried by hand.
+**The app** is for each person, on a Mac or Windows: Lanka on your computer, yours alone ([The desktop app](#the-desktop-app)). **A team** shares projects through a **host**, a small sync server you can run over HTTPS or a private SSH tunnel ([A team host](#a-team-host)). **From source**, the Rust engine runs for development ([From source](#from-source)).
 
 ## The desktop app
 
-Choose the [Lanka 1.0.0 release](https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0) for installers or [build the desktop app](#building-the-app) from source. On Apple silicon, open the disk image and drag Lanka to Applications. The Windows x64 installer lacks a publisher signature and may trigger a SmartScreen warning. Check the source and verify the download against the release checksum before running it.
+Choose the [Lanka 1.0.0 release](https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0) for installers or [build the desktop app](#building-the-app) from source. Check the download against the [release checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS) before running it.
 
-**Install on a Mac.** Open the disk image, drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
+**Install on Windows.** Choose [Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe) for Intel or AMD PCs, or [Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe) for Windows on Arm. Check **Settings → System → About → System type** if you are unsure. Neither installer has a publisher signature, so Windows may show a SmartScreen warning.
+
+**Install on a Mac.** Open the [Apple silicon disk image](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg), drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
 
 **Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.0. This version upgrades the journal to schema 56 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
 

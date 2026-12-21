@@ -5,7 +5,7 @@ What changed in each version of Lanka. Versions follow [semantic versioning](htt
 ## 1.0.0 — 2026-12-19
 
 ### Lanka 1.0
-- Download the Apple silicon disk image or the Windows x64 installer from this release. The Mac app is signed and notarized. The Windows installer has no publisher signature, so Windows may show a SmartScreen warning. Both platforms verify signed app updates.
+- Choose the Apple silicon disk image or a Windows installer for x64 or ARM64. The Mac app is signed and notarized. Neither Windows installer has a publisher signature, so Windows may show a SmartScreen warning. Both platforms verify signed app updates.
 - If a note cannot be saved on quit, Lanka keeps pending changes in the journal and retries on startup. A backup now reports a failed save, and an interrupted upgrade keeps the original canvas data for retry.
 - Large canvases show note text while the editors load. Selecting a note gives its editor priority.
 
