@@ -4,13 +4,13 @@
 
 ## The desktop app
 
-Choose the [Lanka 1.0.0 release](https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0) for installers or [build the desktop app](#building-the-app) from source. Check the download against the [release checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS) before running it.
+Choose the [Lanka 1.0.1 release](https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.1) for installers or [build the desktop app](#building-the-app) from source. Check the download against the [release checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/SHA256SUMS) before running it.
 
-**Install on Windows.** Choose [Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe) for Intel or AMD PCs, or [Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe) for Windows on Arm. Check **Settings → System → About → System type** if you are unsure. Neither installer has a publisher signature, so Windows may show a SmartScreen warning.
+**Install on Windows.** Choose [Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_x64-setup.exe) for Intel or AMD PCs, or [Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_arm64-setup.exe) for Windows on Arm. Check **Settings → System → About → System type** if you are unsure. Neither installer has a publisher signature, so Windows may show a SmartScreen warning.
 
-**Install on a Mac.** Open the [Apple silicon disk image](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg), drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
+**Install on a Mac.** Open the [Apple silicon disk image](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.1/Lanka_1.0.1_aarch64.dmg), drag Lanka onto Applications, then launch it from Applications and eject the disk. When replacing an older copy, choose **Quit Lanka** in the menu bar first. A local build uses an ad hoc signature and has no Apple notarization.
 
-**Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.0. This version upgrades the journal to schema 56 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
+**Upgrading an existing library?** Quit Lanka and copy the app’s data folder before starting 1.0.1. If you are upgrading from a pre-1.0 release, Lanka upgrades the journal to schema 56 on first open. Older builds cannot read the upgraded journal. To go back, quit the new app and restore the complete copy you saved. Keep the newer folder separately if it contains work you need.
 
 On first launch, enter your name and choose Mouse or Trackpad. You can start working locally without creating a team account.
 
@@ -114,7 +114,7 @@ For an existing HTTPS proxy, change `LANKA_HOST_HTTP_PORT` and the proxy target 
 
 **Test the desktop tunnel locally.** On macOS or Linux with OpenSSH, leave loopback port 3400 free. Build the web app with `pnpm build` and both binaries with `cargo build --locked -p lanka-engine -p lanka-host`. In a disposable Python 3.11+ virtual environment, install `asyncssh` (tested with 2.25.0) and run `python scripts/ssh-smoke.py`. The test uses an ephemeral SSH server and fresh data directories. It checks server identity, authorization, a WebSocket upgrade, reconnection, setup and publication of a canvas. It never uses an operator's SSH account.
 
-**For release maintainers.** Protect the `host-image` GitHub environment with required reviewers and restrict deployment to release tags. The [image workflow](../.github/workflows/host-image.yml) tests the exact image before publishing. A matching stable version tag such as `v1.0.0` can publish when the repository variable `LANKA_PUBLISH_HOST` equals `1` or when an operator runs the workflow on that tag with **publish** selected. Check package visibility and share the resulting digest with operators.
+**For release maintainers.** Protect the `host-image` GitHub environment with required reviewers and restrict deployment to release tags. The [image workflow](../.github/workflows/host-image.yml) tests the exact image before publishing. A matching stable version tag such as `v1.0.1` can publish when the repository variable `LANKA_PUBLISH_HOST` equals `1` or when an operator runs the workflow on that tag with **publish** selected. Check package visibility and share the resulting digest with operators.
 
 ### Optional invitation email
 
