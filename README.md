@@ -14,6 +14,7 @@
   <strong>Download Lanka 1.0.0</strong><br>
   <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg">Mac (Apple silicon)</a> ·
   <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe">Windows (x64)</a> ·
+  <a href="https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe">Windows (ARM64)</a> ·
   <a href="https://github.com/YlitaloJuha/lanka/releases/tag/v1.0.0">Release notes</a>
 </p>
 
@@ -133,7 +134,10 @@ If you return with view-only access, you can copy your edits or keep them on you
 ## Get Lanka
 
 - **[Download for Mac](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_aarch64.dmg)** · Apple silicon · Signed and notarized disk image (.dmg)
-- **[Download for Windows](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe)** · x64 · Unsigned installer (.exe). Windows SmartScreen may show a warning.
+- **[Windows x64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_x64-setup.exe)** · Intel and AMD PCs
+- **[Windows ARM64](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/Lanka_1.0.0_arm64-setup.exe)** · Windows on Arm PCs
+
+Both Windows installers are unsigned and may trigger a SmartScreen warning.
 
 [Verify the checksums](https://github.com/YlitaloJuha/lanka/releases/download/v1.0.0/SHA256SUMS) or [read the installation guide](docs/INSTALL.md). If you have an older library, [back it up before opening it with 1.0.0](docs/INSTALL.md#the-desktop-app).
 
