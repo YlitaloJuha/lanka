@@ -57,10 +57,11 @@ test('Codex effort supports the keyboard and saves independently of Claude', asy
   await expect(models.getByRole('menuitemradio')).toHaveAccessibleName('GPT-6 Luna');
   await expect(models.getByRole('menuitemradio')).toBeChecked();
   const popover = chat.getByRole('dialog', { name: 'Model and reasoning' });
-  await popover.getByRole('button', { name: 'Suggest edits' }).click();
-  await popover.getByRole('menuitemradio', { name: 'Read only' }).click();
+  await expect(popover.getByRole('button', { name: 'Propose' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
+  await chat.getByRole('button', { name: 'Propose' }).click();
+  await chat.getByRole('menuitemradio', { name: 'Read only' }).click();
   await expect(chat.getByRole('button', { name: 'Read only' })).toBeVisible();
 });
 
@@ -109,3 +110,67 @@ test('an effort that can’t be saved goes back, says so, and leaves no /effort 
   await expect(chat.getByRole('button', { name: 'Model: Sonnet 5.5' })).toBeVisible();
   await expect(chat.getByRole('button', { name: 'Copy /model claude-sonnet-5-5' })).toBeVisible();
 });
+
+for (const [cli, provider, initial, choice, mode, elevated] of [
+  ['codex', 'Codex', 'Read only', 'Workspace', 'on-request', 'Full access'],
+  ['claude', 'Claude Code', 'Ask first', 'Plan', 'plan', 'Bypass permissions'],
+] as const) {
+  test(`${provider} permissions are independent of canvas access and sent with the message`, async ({ page }) => {
+    const name = `E2E ${provider} permissions`;
+    await page.goto('/');
+    const { id, auth } = await ownAgent(page, name);
+    await page.route('**/api/tokens', async (route) => {
+      const res = await route.fetch();
+      const { tokens } = await res.json();
+      await route.fulfill({ response: res, json: { tokens: tokens.map((t: { id: string }) => t.id === id ? { ...t, connect: true, cli, ready: true } : t) } });
+    });
+    await page.reload();
+    await newCanvas(page, name);
+    await clickCanvas(page);
+    await openAgents(page);
+    await newChat(page).click();
+    const chat = page.getByRole('region', { name: `Chat with ${name}` });
+    const chip = (label: string) => chat.getByRole('button', { name: `${provider} permissions, ${label}`, exact: true });
+    const menu = chat.getByRole('menu', { name: `${provider} permissions` });
+    if (cli === 'claude') await page.setViewportSize({ width: 520, height: 610 });
+    await chip(initial).press('ArrowDown');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(menu.getByRole('menuitemradio', { name: initial, exact: true })).toBeFocused();
+    await menu.getByRole('menuitemradio', { name: choice, exact: true }).click();
+    await chat.getByRole('button', { name: 'Propose' }).click();
+    await chat.getByRole('menuitemradio', { name: 'Direct write' }).click();
+    await chip(choice).click();
+    await menu.getByRole('menuitemradio', { name: elevated }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(chip(choice)).toBeVisible();
+    await expect(chat.getByRole('button', { name: 'Direct write' })).toBeVisible();
+
+    // The test token has no real CLI. Capture the runner option before forwarding to the test agent.
+    const path = '**/api/agent-chats/*/messages';
+    const sent: unknown[] = [];
+    await page.route(path, async (route) => {
+      const data = route.request().postDataJSON();
+      sent.push({ ...data });
+      delete data.providerMode;
+      await route.continue({ postData: JSON.stringify(data) });
+    });
+    const box = chat.getByLabel(`Message to ${name}`);
+    await box.fill('Update the title');
+    await box.press('Enter');
+    await expect(chat.getByRole('button', { name: 'Propose' })).toBeVisible();
+    await expect(chip(choice)).toBeVisible();
+    expect(sent).toMatchObject([{ providerMode: mode, direct: true }]);
+    const [turn] = (await (await page.request.get('/api/v1/requests', { headers: auth })).json()).requests;
+    expect((await page.request.post(`/api/v1/requests/${turn.id}/reply`, { headers: auth, data: { text: 'Updated title' } })).ok()).toBe(true);
+    await expect(chat.getByText('Updated title')).toBeVisible();
+    await chip(choice).click();
+    await menu.getByRole('menuitemradio', { name: elevated }).click();
+    await page.getByRole('button', { name: 'Allow for one message' }).click();
+    await expect(chip(elevated)).toBeVisible();
+    await box.fill('Draft a new note');
+    await box.press('Enter');
+    await expect(chip(choice)).toBeVisible();
+    expect(sent[1]).toMatchObject({ providerMode: cli === 'codex' ? 'danger-full-access' : 'bypassPermissions' });
+    expect(sent[1]).not.toHaveProperty('direct');
+  });
+}

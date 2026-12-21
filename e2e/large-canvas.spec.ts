@@ -33,3 +33,14 @@ test('large canvases show words before all editors mount and keep the last note 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('group', { name: /Note: Release item 83/ }).locator('strong')).toHaveText('Details');
 });
+
+test('Windows desktop isolates the moving grid even without window blur', async ({ page, request }) => {
+  await page.goto('/');
+  const id = await apiCanvas(request, await tokenOf(page, 'E2E Windows grid'), 'Windows grid');
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'platform', { value: 'Win32' });
+    Object.defineProperty(window, 'lankaApp', { value: { isApp: true } });
+  });
+  await page.goto(`/c/${id}`);
+  await expect(page.locator('.lk-canvas .react-flow__background')).toHaveCSS('will-change', 'transform');
+});

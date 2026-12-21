@@ -4,6 +4,7 @@ import { Background, ReactFlow, ReactFlowProvider, useReactFlow, type Node, type
 import '@xyflow/react/dist/style.css';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Eye, FileDiff, LockKeyhole, Maximize, Minus, Pencil, Plus, X } from 'lucide-react';
 import { diffLines, displayTitle, type CanvasSuggestion, type PreviewNote } from '@lanka/core';
+import { Markdown, mentionsToMarkdown } from '../markdown/Markdown.tsx';
 import { api } from '../api.ts';
 import { announce } from '../ui/announce.ts';
 import { Modal } from '../ui/Modal.tsx';
@@ -45,11 +46,15 @@ function Difference({ before, after }: { before: string; after: string }) {
   return parts.map(({ op, text }, i) => op === 'del' ? <del key={i}>{text}</del> : op === 'add' ? <ins key={i}>{text}</ins> : text);
 }
 
+function FormattedNote({ text }: { text: string }) {
+  return text.trim() ? <Markdown source={mentionsToMarkdown(text)} /> : <span className="muted">Empty note</span>;
+}
+
 function Note({ note }: { note: PreviewNote }) {
   return (
     <article className="proposal-note is-live nowheel">
       {note.title && note.title !== displayTitle(undefined, note.text) && <strong>{note.title}</strong>}
-      <div>{note.text}</div>
+      <FormattedNote text={note.text} />
       {note.state && <small>{note.state}</small>}
     </article>
   );
@@ -125,8 +130,17 @@ function ChangeGroup({ change: { before, note }, selected, onToggle, text, onTex
         {before && (before.x !== note.x || before.y !== note.y || before.w !== note.w) &&
           <p>Position and width · ({before.x}, {before.y}) {before.w}px → ({note.x}, {note.y}) {note.w}px</p>}
         {editing ? <textarea aria-label="Suggested Markdown" value={text} onChange={(e) => onText(e.target.value)} maxLength={200_000} rows={8} />
-          : diff?.groups.map(({ op, lines }, i) => op === 'same' ? <ContextLines key={i} lines={lines} />
-            : <div key={i} className={`proposal-lines is-${op}`}><span aria-hidden>{op === 'add' ? '+' : '−'}</span>{lines.join('\n')}</div>)}
+          : <>
+            <div className="proposal-formatted">
+              {before && original !== text && <section><h3>Before</h3><FormattedNote text={original} /></section>}
+              <section><h3>{before ? 'Proposed' : 'New note'}</h3><FormattedNote text={text} /></section>
+            </div>
+            {original !== text && <details className="proposal-source">
+              <summary>Compare Markdown</summary>
+              {diff?.groups.map(({ op, lines }, i) => op === 'same' ? <ContextLines key={i} lines={lines} />
+                : <div key={i} className={`proposal-lines is-${op}`}><span aria-hidden>{op === 'add' ? '+' : '−'}</span>{lines.join('\n')}</div>)}
+            </details>}
+          </>}
       </div>}
     </article>
   );
@@ -151,7 +165,7 @@ function SuggestedNote({ change: { before, note }, selected, onToggle, text, onT
         : note.title && note.title !== displayTitle(undefined, (before ?? note).text) && <strong>{note.title}</strong>}
       {editing
         ? <textarea className="nopan" aria-label="Suggested Markdown" value={text} onChange={(e) => onText(e.target.value)} maxLength={200_000} rows={6} />
-        : <div className="proposal-words nopan">{before ? <Difference before={before.text} after={text} /> : text}</div>}
+        : <div className="proposal-words nopan"><FormattedNote text={text} /></div>}
       {before?.state !== note.state && <small>State　<del>{before?.state ?? 'None'}</del> → <ins>{note.state ?? 'None'}</ins></small>}
       {moved && <small>Position {note.x}, {note.y} · Width {note.w}</small>}
     </article>

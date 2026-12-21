@@ -1,7 +1,7 @@
 // The model and effort of the CLI runs Lanka starts, and the canvas access of a chat message.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
-import { Check, ChevronDown, Globe, Lock, Pencil, Plus, Search, ShieldCheck, ShieldOff, SlidersHorizontal, Star, Zap } from 'lucide-react';
+import { Check, ChevronDown, Globe, Lock, Pencil, Plus, Search, FilePenLine, PencilLine, SlidersHorizontal, Star, Zap } from 'lucide-react';
 import { AGENT_EFFORTS, AI_MODELS, CODEX_EFFORTS, MODEL_ID, modelName, type AgentEffort, type AgentThinking, type AiCli, type AiCliId } from '@lanka/core';
 import { ProviderLogo } from './ProviderLogo.tsx';
 import { api } from '../api.ts';
@@ -85,8 +85,6 @@ interface RunPickerProps {
     stateText: string;
     warn?: boolean;
     onConnect(): void;
-    access: CanvasAccess;
-    onAccess(value: CanvasAccess): void;
   };
 }
 
@@ -417,7 +415,6 @@ export function RunControls({ cli = 'claude', labelled = false, up = false, onCh
                     {provider.idle ? 'Start session' : `New chat with ${provider.name}`}
                   </button>
                 ) : <span>{provider.name} · {provider.state}</span>}
-                <EditMode value={chat.access} onChange={chat.onAccess} />
               </div>
             )}
             {error && <span className="form-error small" role="alert">{error}</span>}
@@ -453,8 +450,8 @@ export function WebSearch({ on, onChange }: { on: boolean; onChange(on: boolean)
 
 const ACCESS = [
   { id: 'read-only', name: 'Read only', icon: Lock, note: 'Answer questions without proposing or applying canvas changes.' },
-  { id: 'suggest', name: 'Suggest edits', icon: ShieldCheck, note: 'Keep changes private until you review and apply them.' },
-  { id: 'direct', name: 'Direct edit', icon: ShieldOff, note: 'Allow live canvas changes for the next message only.' },
+  { id: 'suggest', name: 'Propose', icon: FilePenLine, note: 'Keep changes private until you review and apply them.' },
+  { id: 'direct', name: 'Direct write', icon: PencilLine, note: 'Allow live canvas changes for the next message only.' },
 ] as const;
 export type CanvasAccess = (typeof ACCESS)[number]['id'];
 
@@ -502,7 +499,7 @@ export function EditMode({ value, onChange }: { value: CanvasAccess; onChange(va
               <button type="button" key={a.id} aria-label={a.name} aria-describedby={id + a.id} role="menuitemradio" aria-checked={a.id === value} tabIndex={a.id === value ? 0 : -1}
                 onFocus={() => setPreview(a.id)} onPointerEnter={() => setPreview(a.id)}
                 onClick={() => { onChange(a.id); setOpen(false); trigger.current?.focus(); }}>
-                <a.icon size={15} aria-hidden />
+                <a.icon size={15} aria-hidden /><span>{a.name}</span>
                 <span className="sr-only" id={id + a.id}>{a.note}</span>
               </button>
             ))}

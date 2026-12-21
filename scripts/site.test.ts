@@ -68,12 +68,25 @@ describe('the landing page', () => {
   });
 
   it('offers the Mac, Windows x64 and Windows ARM64 downloads in both sections and the README', () => {
-    const version = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')).version;
+    // The package version advances before the signed artifacts are published. Keep public links on the
+    // release advertised in the install guide until all three installers are available.
+    const install = readFileSync(path.join(REPO, 'docs/INSTALL.md'), 'utf8');
+    const version = /\[Lanka (\d+\.\d+\.\d+) release\]/.exec(install)?.[1];
+    expect(version).toBeDefined();
     const readme = readFileSync(path.join(REPO, 'README.md'), 'utf8');
+    expect(html).toContain(`Lanka ${version} · Mac and Windows`);
+    expect(readme).toContain(`Download Lanka ${version}`);
+    const tag = `${REPO_URL}/releases/tag/v${version}`;
+    const base = `${REPO_URL}/releases/download/v${version}`;
+    for (const page of [html, readme, install]) {
+      expect(page).toContain(tag);
+      expect(page).toContain(`${base}/SHA256SUMS`);
+    }
     for (const suffix of ['aarch64.dmg', 'x64-setup.exe', 'arm64-setup.exe']) {
-      const url = `${REPO_URL}/releases/download/v${version}/Lanka_${version}_${suffix}`;
+      const url = `${base}/Lanka_${version}_${suffix}`;
       expect(attrs('a', 'href').filter((href) => href === url)).toHaveLength(2);
-      expect(readme).toContain(url);
+      expect(readme.split(url)).toHaveLength(3);
+      expect(install).toContain(url);
     }
   });
 

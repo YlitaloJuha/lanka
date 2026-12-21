@@ -57,10 +57,10 @@ export const TOUR_STOPS: readonly TourStop[] = [
   { id: 'search', targets: ['search'], title: 'Search and actions', text: 'Use ⌘K to jump to a note, canvas or project. You can also create a canvas or open Help from here.' },
   { id: 'tasks', targets: ['tasks'], title: 'My tasks', text: 'See tasks assigned to you across projects, ordered by due date. Open one to see it on the canvas or tick it off here.' },
   { id: 'panel', targets: ['panel'], panel: 'tasks', canvas: true, title: 'The panel', text: 'Press ⌘. for Tasks, Changes and Comments. Select a note to see its Details and History. In Details you can assign an owner, set dates or mark a blocker.' },
-  { id: 'agents', targets: ['assistant'], assistant: true, title: 'The Assistant', text: 'Press ⌘J to chat with Claude Code or Codex CLI. Suggest edits lets you review changes privately. Press Shift+Tab in chat for a direct edit on the next message. Your assistant can', abilities: true, action: 'ai' },
+  { id: 'agents', targets: ['assistant'], assistant: true, title: 'The Assistant', text: 'Press ⌘J to chat with Claude Code or Codex CLI. Propose lets you review changes privately. Press Shift+Tab in chat for a direct edit on the next message. Your assistant can', abilities: true, action: 'ai' },
   { id: 'notifications', targets: ['notifications'], menu: 'inbox', title: 'Notifications', text: 'Check the bell for mentions, replies, assignments and answers from your assistant.' },
   { id: 'view', targets: ['view', 'status', 'read'], canvas: true, title: 'Canvas view', text: 'Click the percentage to fit the canvas. Choose Read to step through notes, then Exit reading or Esc to return. Status shows blockers and acceptance checks.' },
-  { id: 'menus', targets: ['sidebar-actions'], title: 'Sidebar actions', text: 'Choose Connect AI to set up an assistant or Usage to check its activity. Help has shortcuts and this tour. Select your initials to change the theme or open Personalize.' },
+  { id: 'menus', targets: ['sidebar-actions'], title: 'Sidebar actions', text: 'Choose Connect AI to set up an assistant. Open Settings → Usage to check its activity. Help has shortcuts and this tour. Select your initials to change the theme or open Personalize.' },
   { id: 'hosting', targets: ['settings'], action: 'hosting', title: 'Settings', text: 'Manage team hosts, backups and Git in Settings. Open Advanced for API tokens.' },
 ];
 

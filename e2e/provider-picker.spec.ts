@@ -37,7 +37,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
   const assistant = await openAgents(page);
   await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
   const claudeChat = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
-  const picker = claudeChat.getByRole('button', { name: /^Claude Code/ });
+  const picker = claudeChat.getByRole('button', { name: /^Claude Code, Model:/ });
   await expect(picker).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(claudeChat.locator('.chat-state .provider-logo[data-cli="claude"]')).toHaveAttribute('aria-hidden', 'true');
 
@@ -63,7 +63,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(assistant).toBeVisible();
     await page.getByRole('navigation', { name: 'Chats and asks' }).getByRole('button', { name: 'New chat', exact: true }).click();
     const empty = page.getByRole('region', { name: `Chat with ${CLAUDE}` });
-    await empty.getByRole('button', { name: /^Claude Code/ }).click();
+    await empty.getByRole('button', { name: /^Claude Code, Model:/ }).click();
     const codex = menu.locator('button[data-cli="codex"]');
     await expect(codex).toHaveAccessibleName(/Ready/);
     const none = await mcp(request, 'codex', 'wait_for_requests', { timeoutSeconds: 1 });
@@ -78,10 +78,10 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(menu.locator('button[data-cli="codex"]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
-    await expect(empty.getByRole('button', { name: /^Claude Code/ })).toBeFocused();
+    await expect(empty.getByRole('button', { name: /^Claude Code, Model:/ })).toBeFocused();
 
     // Picking Codex in an empty chat: a chat with Codex's own agent, the empty one closed; what I write goes to Codex only
-    await empty.getByRole('button', { name: /^Claude Code/ }).click();
+    await empty.getByRole('button', { name: /^Claude Code, Model:/ }).click();
     await menu.locator('button[data-cli="codex"]').click();
     await expect(codex).toBeChecked();
     await expect(empty).toBeVisible();
@@ -94,7 +94,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(codexChat.getByRole('button', { name: /^Codex CLI, Model: GPT-6\.2 Sol/ })).toBeVisible();
     expect(thinking).toEqual({ model: '', effort: 'medium', models: { codex: 'gpt-6.2-sol' } });
     await expect(codexChat.locator('.chat-empty .provider-logo[data-cli="codex"]')).toBeVisible();
-    await expect(codexChat.getByRole('button', { name: /^Codex CLI/ })).toHaveAttribute('title', /^Codex CLI: Listening/);
+    await expect(codexChat.getByRole('button', { name: /^Codex CLI, Model:/ })).toHaveAttribute('title', /^Codex CLI: Listening/);
     const search = codexChat.getByRole('button', { name: 'Web search', exact: true });
     await expect(search).toHaveAttribute('aria-pressed', 'false');
     await search.click();
@@ -114,7 +114,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: message }).click();
 
     // A chat with words in it: picking another provider starts a new chat and keeps this one
-    await codexChat.getByRole('button', { name: /^Codex CLI/ }).click();
+    await codexChat.getByRole('button', { name: /^Codex CLI, Model:/ }).click();
     await menu.locator('button[data-cli="claude"]').click();
     await expect(models.getByRole('menuitemradio', { name: 'Opus 5.5' })).toBeVisible();
     await models.getByRole('menuitemradio', { name: /^Default/ }).click();
@@ -125,7 +125,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     await expect(page.getByRole('navigation', { name: 'Chats and asks' }).locator('.msg-row').filter({ hasText: message })).toHaveCount(1);
 
     // The menu is whole inside the page, not clipped by the panel
-    await newChat.getByRole('button', { name: /^Claude Code/ }).click();
+    await newChat.getByRole('button', { name: /^Claude Code, Model:/ }).click();
     await expect(menu).toBeVisible();
     await page.waitForTimeout(500);
     expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(0);
@@ -142,7 +142,7 @@ test('the provider selector lists both CLIs with their state and chats with the 
     // A chat without messages can already contain a draft. It stays in the list and keeps that draft.
     const draft = newChat.getByRole('textbox', { name: /^Message to/ });
     await draft.fill('Still writing');
-    await newChat.getByRole('button', { name: /^Claude Code/ }).click();
+    await newChat.getByRole('button', { name: /^Claude Code, Model:/ }).click();
     await codex.click();
     await models.getByRole('menuitemradio', { name: /^Default/ }).click();
     await expect(codexChat).toBeVisible();

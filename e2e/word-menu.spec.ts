@@ -302,14 +302,14 @@ test('Ask the Assistant: a shortcut sends the words to the chat, with the note a
   await expect(chat.locator('.cm-text').last()).toContainText('“hub motor”');
   await expect(chat.getByText(/focus: 1 note/i).last()).toBeVisible();
 
-  await chat.getByRole('button', { name: 'Suggest edits' }).click();
-  await chat.getByRole('menuitemradio', { name: /^Direct edit/ }).click();
-  await expect(chat.getByRole('button', { name: 'Direct edit' })).toBeVisible();
+  await chat.getByRole('button', { name: 'Propose' }).click();
+  await chat.getByRole('menuitemradio', { name: /^Direct write/ }).click();
+  await expect(chat.getByRole('button', { name: 'Direct write' })).toBeVisible();
   // A spike: for what isn't known yet, and with no stray colon after a question
   menu = await rightClickWords(page, 'hub motor');
   await menu.getByRole('menuitem', { name: 'Make a spike' }).click();
   await expect(chat.locator('.cm-text').last()).toContainText('Make a spike for this: a small time-boxed task');
-  await expect(chat.getByRole('button', { name: 'Suggest edits' })).toBeVisible();
+  await expect(chat.getByRole('button', { name: 'Propose' })).toBeVisible();
   await expect(chat.locator('.cm-text').last()).toContainText('“hub motor”');
 
   menu = await rightClickWords(page, 'hub motor');

@@ -2,6 +2,20 @@
 
 What changed in each version of Lanka. Versions follow [semantic versioning](https://semver.org): before 1.0, a minor version (0.x) may change the data format or settings, and its notes say so. A release is a `v<version>` tag; pushing one publishes it on GitHub, where installed apps find it.
 
+## 1.0.1 — not released yet
+
+### Lanka 1.0.1
+
+- Panning and zooming are smoother on large Windows canvases. The moving grid now renders on a separate layer.
+- Choose Codex or Claude Code permissions from the shield in chat. Canvas access is separate. **Propose** keeps changes private until you apply them. **Direct write** allows live changes for one message. **Read only** keeps the canvas unchanged.
+- Review formatted notes and compare the original with the proposed text. Expand **Compare Markdown** to inspect the source.
+- Find assistant activity, costs and limits in **Settings → Usage**. The Settings navigation stays visible while you review them.
+- Incremental backups now check file contents before reusing a previous copy. The onboarding example follows a city bike share pilot.
+
+Download the signed and notarized Mac disk image for Apple silicon or the Windows installer for x64 or ARM64. The Windows installers have no publisher signature and may trigger a SmartScreen warning. All three builds verify signed app updates.
+
+Before upgrading, quit Lanka and back up your data folder. See the [installation guide](https://github.com/YlitaloJuha/lanka/blob/main/docs/INSTALL.md) and [full changelog](https://github.com/YlitaloJuha/lanka/blob/main/docs/CHANGELOG.md).
+
 ## 1.0.0 — 2026-12-19
 
 ### Lanka 1.0

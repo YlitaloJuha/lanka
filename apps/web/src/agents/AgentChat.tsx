@@ -25,6 +25,7 @@ import { ReplyProgress } from './ReplyProgress.tsx';
 import { TROUBLE, useConnecting, useNobodyCame } from './connecting.ts';
 import { StartSession } from './StartSession.tsx';
 import { ApprovalRow, ChangesCard, StepsLine, TurnFooter } from './ChatTurn.tsx';
+import { elevated, permissionName, ProviderPermissions } from './ProviderPermissions.tsx';
 import { cliOf, EditMode, WebSearch, type CanvasAccess } from './RunPickers.tsx';
 import { asking, useAsking } from './asks.ts';
 import { useKept } from '../ui/useKept.ts';
@@ -121,6 +122,19 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
   const [effortNote, setEffortNote] = useState<string | null>();
   const [draft, setDraft] = useKept(`agent-chat:${chatId}`, '');
   const [readOnly, setReadOnly] = useKept(`agent-chat-read-only:${chatId}`, false);
+  const name = chat?.agentName ?? agent?.name ?? 'your agent';
+  const cli = agent ? agentCli(agent) : cliOf(name);
+  const local = agent?.cli;
+  const [mode, setMode] = useKept(`agent-provider:${chatId}:${cli}`, '');
+  const [once, setOnce] = useState<{ chatId: string; mode: string }>();
+  const providerMode = once?.chatId === chatId ? once.mode : mode;
+  const selectMode = (next: string) => {
+    if (elevated(next)) setOnce({ chatId, mode: next });
+    else {
+      setOnce(undefined);
+      setMode(next);
+    }
+  };
   const [direct, setDirect] = useState(false);
   const access = readOnly ? 'read-only' : direct ? 'direct' : 'suggest';
   const setAccess = (value: CanvasAccess) => {
@@ -128,7 +142,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
     setDirect(value === 'direct');
   };
   const [webSearch, setWebSearch] = useKept(`agent-chat-web:${chatId}`, false);
-  const messageOptions = { ...(readOnly ? { readOnly: true } : direct ? { direct: true } : {}), ...(webSearch ? { webSearch: true } : {}) };
+  const messageOptions = { ...(local && providerMode ? { providerMode } : {}), ...(readOnly ? { readOnly: true } : direct ? { direct: true } : {}), ...(webSearch ? { webSearch: true } : {}) };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const scroller = useRef<HTMLDivElement>(null);
@@ -211,10 +225,11 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
       return;
     }
     sentFrom.current = composer.current?.querySelector('.chat-send')?.getBoundingClientRect();
-    api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area, ...(readOnly ? { readOnly: true } : {}) }).then(
+    api.sendAgentChat(chat.id, { text: q.text, canvasId: q.canvasId, area: q.area, ...(local && mode ? { providerMode: mode } : {}), ...(readOnly ? { readOnly: true } : {}) }).then(
       () => {
         markStep('ask');
         setDirect(false);
+        setOnce(undefined);
         setWebSearch(false);
         asking.clear();
         reload();
@@ -261,6 +276,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
       });
       markStep('ask');
       setDirect(false);
+      setOnce(undefined);
       setWebSearch(false);
       // Only what went: words typed meanwhile stay for the next message
       setDraft((now) => (now.startsWith(written) ? now.slice(written.length).trimStart() : now));
@@ -279,7 +295,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
       setAccess(access === 'suggest' ? 'direct' : 'suggest');
-      announce(access === 'suggest' ? 'Direct edit for the next message' : 'Suggest edits');
+      announce(access === 'suggest' ? 'Direct write for the next message' : 'Propose');
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -296,6 +312,7 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
     try {
       await api.sendAgentChat(chat.id, { text: option, ...(canvas ? { canvasId: canvas.id } : {}), ...(focus ? { area: focus } : {}), ...messageOptions });
       setDirect(false);
+      setOnce(undefined);
       setWebSearch(false);
       asking.clear();
       reload();
@@ -319,8 +336,6 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
   };
 
   const [tools, setTools] = useKept(`agent-chat-tools:${chatId}`, false);
-  const name = chat?.agentName ?? agent?.name ?? 'your agent';
-  const cli = agent ? agentCli(agent) : cliOf(name);
   const state = agentStateText(agent, connecting);
   const head = (
     <PaneHead
@@ -410,8 +425,9 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
                       )}
                     </div>
                     <TurnFooter at={m.at} {...(m.run ? { run: m.run } : {})} extra={[
+                      ...(m.providerMode ? [`${CLI_NAMES[cli]} · ${permissionName(cli, m.providerMode)}`] : []),
                       ...(m.readOnly ? ['read only'] : []),
-                      ...(m.direct ? ['direct edit'] : []),
+                      ...(m.direct ? ['direct write'] : []),
                       ...(m.webSearch ? ['web search'] : []),
                       ...(m.area ? [`focus: ${describe(m.area).toLowerCase()}`] : []),
                       ...(m.cancelled ? ['cancelled'] : []),
@@ -549,10 +565,11 @@ export function AgentChat({ chatId, visible, me, agent, agents, canvas, workspac
               <ProviderPicker
                 cli={cli} agents={agents} current={agent} stateText={state.text} warn={state.warn}
                 onPick={(id) => onPickAgent(id, !!draft || !!pictures.list.length || busy)}
-                onConnect={onConnect} onChanged={setEffortNote} access={access} onAccess={setAccess}
+                onConnect={onConnect} onChanged={setEffortNote}
               />
               <div className="chat-actions">
                 <WebSearch on={webSearch} onChange={setWebSearch} />
+                {local && <ProviderPermissions cli={local} value={providerMode} onChange={selectMode} />}
                 <EditMode value={access} onChange={setAccess} />
                 {chat.waiting && (
                   <button type="button" className="btn destructive chat-stop" title="Cancel reply" aria-label="Cancel reply" disabled={busy || retrying} onClick={() => void cancel()}>

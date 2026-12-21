@@ -196,7 +196,7 @@ test('suggestions stay on Ann’s private canvas until she applies selected note
   const ask = async () => (await (await ann.request.get('/api/v1/requests', { headers })).json()).requests[0];
   await expect.poll(async () => (await ask())?.editMode).toBe('suggest');
   const request = await ask();
-  const edit = await ann.request.patch(`${path}/${nodeId}`, { headers, data: { replace: [{ old: 'Friday morning', new: 'Monday afternoon' }] } });
+  const edit = await ann.request.patch(`${path}/${nodeId}`, { headers, data: { replace: [{ old: 'Friday morning', new: '**Monday afternoon**' }] } });
   expect((await edit.json()).suggested).toBe(true);
   const add = await ann.request.post(path, { headers, data: { text: 'Send reminder', near: nodeId } });
   expect((await add.json()).suggested).toBe(true);
@@ -204,8 +204,12 @@ test('suggestions stay on Ann’s private canvas until she applies selected note
   expect((await ann.request.post(path, { headers, data: { text: 'Too late' } })).status()).toBe(409);
   await ann.getByRole('button', { name: /Review 2 suggestions/ }).click();
   const view = ann.getByRole('dialog', { name: 'Review suggestions' });
-  await expect(view.locator('ins')).toHaveText('Monday afternoon');
-  await expect(view.locator('del')).toHaveText('Friday morning');
+  await expect(view.locator('.proposal-words strong')).toHaveText('Monday afternoon');
+  await expect(view).not.toContainText('**Monday afternoon**');
+  await view.getByRole('button', { name: 'Changes', exact: true }).click();
+  await expect(view.locator('.proposal-formatted')).toContainText(['Launch on Friday morning']);
+  await expect(view.locator('.proposal-formatted strong')).toHaveText('Monday afternoon');
+  await view.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(view).toContainText('Send reminder');
   await expect(view.getByRole('checkbox').first()).toBeVisible();
   await expect(bea.getByText('Launch on Friday').first()).toBeVisible();

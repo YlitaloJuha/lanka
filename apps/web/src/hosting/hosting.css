@@ -1,4 +1,4 @@
-/* Settings and Usage share the same native dialog over the live workspace. */
+/* Settings opens over the live workspace. */
 dialog.modal.settings-window {
   --inset: 40px;
   position: fixed;
@@ -164,7 +164,7 @@ dialog.modal.settings-window::backdrop {
   padding: clamp(var(--space-6), 4cqi, 32px) clamp(var(--space-5), 4cqi, 32px) 64px;
 }
 
-.hp-main > .hosting-inner:has(> .look-layout) {
+.hp-main > .hosting-inner:has(> .look-layout, > .ai-usage) {
   height: 100%;
   padding: 0;
 }

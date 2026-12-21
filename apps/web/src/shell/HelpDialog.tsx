@@ -23,7 +23,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Sidebar and panel',
     [
-      ['Sidebar', 'Search, My tasks, Assistant, your projects and Deleted. At the bottom, open Settings, Usage, Connect AI or Help. Choose your initials for Profile.'],
+      ['Sidebar', 'Search, My tasks, Assistant, your projects and Deleted. At the bottom, open Settings, Connect AI or Help. Find Usage under Assistant in Settings. Choose your initials for Profile.'],
       ['Profile', 'Open Accounts, change the theme, choose Personalize or see About Lanka.'],
       ['Settings', 'Press / to search, ↑ or ↓ to move between pages, and Enter to open one. Esc clears the search or closes Settings.'],
       ['Panel', 'Nothing selected: the canvas’s Tasks, Changes (Recently deleted in its ⋯) and Comments. A note selected: its Details (state, assignee, dates, labels, milestone), Comments and History'],
@@ -85,7 +85,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Assistant',
     [
-      ['Shift+Tab', 'In the message box, switch between Suggest edits (private preview) and Direct edit (live for one message)'],
+      ['Shift+Tab', 'In the message box, switch between Propose (private preview) and Direct write (live for one message)'],
       [`${mod}V`, 'Paste a picture into an assistant chat or a comment (or drop one there); 4 per message'],
       ['Picture ▾', 'A picture of the focus, or of what the canvas shows, drawn as it looks'],
       ['← →  (picture)', 'Previous or next picture in the viewer; Esc closes it'],

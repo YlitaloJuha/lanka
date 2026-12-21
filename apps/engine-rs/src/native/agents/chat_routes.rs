@@ -230,6 +230,7 @@ fn message_schema() -> S {
                 "files",
                 S::Arr(4, Box::new(S::Obj(vec![("id", id_schema()), ("alt", S::Str(0, 200))], &["id"]))),
             ),
+            ("providerMode", S::Str(1, 32)),
             ("direct", S::Bool),
             ("readOnly", S::Bool),
             ("webSearch", S::Bool),
@@ -293,7 +294,14 @@ fn write_now(e: &Engine, chat_id: &str, b: &Value) -> Response<Body> {
             return error(400, "Agent chats take pictures, not PDFs");
         }
     }
+    let provider_mode = b["providerMode"].as_str();
+    if let Some(mode) = provider_mode
+        && !e.runner_agent_of(&info.token_id).is_some_and(|cli| cli.accepts_mode(mode))
+    {
+        return error(400, "Choose a permission mode for this chat’s local provider");
+    }
     let new = NewMessage {
+        provider_mode: provider_mode.map(str::to_owned),
         text,
         canvas_id: canvas.clone(),
         area: if canvas.is_some() { focus } else { None },

@@ -169,14 +169,13 @@ dialog.proposal-dialog {
 }
 
 .proposal-note label { cursor: pointer; min-height: var(--control-sm); }
-.proposal-note input { accent-color: var(--accent-fill); width: 15px; height: 15px; margin: 0; }
+.proposal-note header input { accent-color: var(--accent-fill); width: 15px; height: 15px; margin: 0; }
 .proposal-note textarea { width: 100%; resize: vertical; font: inherit; }
-.proposal-note strong { display: block; margin-bottom: var(--space-2); }
+.proposal-note > strong { display: block; margin-bottom: var(--space-2); }
 .proposal-note small { display: block; color: var(--muted); font-size: var(--text-small); margin-top: var(--space-4); }
 .proposal-note > div {
   max-height: 40vh;
   overflow: auto;
-  white-space: pre-wrap;
   user-select: text;
   cursor: text;
 }
@@ -274,7 +273,7 @@ dialog.proposal-dialog {
   user-select: text;
 }
 
-.proposal-diff p { margin: var(--space-2) var(--space-5); color: var(--fg-2); }
+.proposal-diff > p { margin: var(--space-2) var(--space-5); color: var(--fg-2); }
 .proposal-diff textarea { width: 100%; font-family: var(--mono); resize: vertical; }
 .proposal-lines {
   position: relative;
@@ -307,4 +306,24 @@ dialog.proposal-dialog {
   .proposal-head .proposal-switch { order: 2; width: 100%; }
   .proposal-switch.segmented button { padding-inline: var(--space-2); }
   .proposal-group > header { padding-inline: var(--space-3); }
+}
+
+.proposal-formatted {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+.proposal-formatted section { min-width: 0; overflow-x: auto; }
+.proposal-formatted section > h3 {
+  color: var(--accent-strong);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-small);
+}
+.proposal-formatted section:not(:last-child) > h3 { color: var(--muted); }
+.proposal-source summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--text-small);
+  padding: var(--space-3) var(--space-5);
 }

@@ -30,6 +30,7 @@ export function setFrostTheme(theme: 'light' | 'dark' | null) {
 /** The app's window blurs what's behind it: the frame and canvas let it through (styles.css `data-frost`); on a Mac its top strip holds the
  *  window buttons and moves the window. */
 export function applyFrost() {
+  if (isApp() && navigator.platform.startsWith('Win')) document.documentElement.dataset.webview2 = '';
   const frost = bridge()?.frost;
   if (frost !== 'mac' && frost !== 'win') return;
   const root = document.documentElement;

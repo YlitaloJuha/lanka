@@ -212,7 +212,7 @@ export const api = {
   suggestionContext: (id: string) => request<{ notes: import('@lanka/core').PreviewNote[] }>('GET', `/api/v1/canvases/${encodeURIComponent(id)}`),
   decideSuggestions: (id: string, messageId: string, revision: string, selected?: { id: string; text?: string }[]) =>
     request<{ canvasId?: string }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/suggestions`, { messageId, revision, ...(selected ? { selected } : { discard: true }) }),
-  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; direct?: boolean; readOnly?: boolean; webSearch?: boolean }) =>
+  sendAgentChat: (id: string, body: { text: string; canvasId?: string; area?: CanvasArea; files?: { id: string; alt?: string }[]; direct?: boolean; readOnly?: boolean; providerMode?: string; webSearch?: boolean }) =>
     request<AgentChatMessage>('POST', `/api/agent-chats/${encodeURIComponent(id)}/messages`, body),
   archiveAgentChat: (id: string) => request<void>('POST', `/api/agent-chats/${encodeURIComponent(id)}/archive`),
   unarchiveAgentChat: (id: string) => request<{ current: boolean }>('POST', `/api/agent-chats/${encodeURIComponent(id)}/unarchive`),

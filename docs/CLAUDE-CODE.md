@@ -51,6 +51,8 @@ Quiet hours cost nothing: no model call runs until the ring says something waits
 
 ## Private chat edit modes
 
+The shield in a local chat sets the CLI’s permission mode for runs Lanka starts. Canvas access is enforced separately. A provider’s permission to use a tool never grants permission to publish a draft.
+
 Codex CLI and Claude Code receive `messageId` and `editMode` with each chat request. The engine enforces the mode for both MCP and HTTP tools. The person chooses it in the composer’s canvas access menu.
 
 - In `read-only`, read the context and answer in chat. The engine rejects both draft and live canvas writes.
@@ -70,7 +72,7 @@ The desktop app's own Lanka needs no listening session: `apps/engine-rs/src/nati
 
 ## Codex CLI
 
-When a private background run needs confirmation of a permitted canvas action, Codex can call `permission_prompt` with that action and its input. The bridge checks the active message, session, token, access and enabled tools. The answer applies only to the request. The tool neither performs the edit nor changes permissions. Suggestions remain private until reviewed. The native CLI still runs noninteractively, with its shell tool disabled and a read-only filesystem sandbox.
+When a private background run needs confirmation of a permitted canvas action, Codex can call `permission_prompt` with that action and its input. The bridge checks the active message, session, token, access and enabled tools. The answer applies only to the request. The tool neither performs the edit nor changes permissions. Suggestions remain private until reviewed. The native CLI still runs noninteractively, with its shell tool disabled. The filesystem sandbox defaults to read-only and follows the selected Codex permission mode.
 
 Codex CLI uses the same stdio bridge as Claude Code. Connect AI creates or reuses the “Codex CLI on this computer” token. The bridge passes `--as codex` to route requests to this agent. When no terminal is listening, a new message starts one [non-interactive Codex run](https://developers.openai.com/codex/noninteractive/). It calls `wait_for_requests` with a zero timeout and answers through `reply_to_request`. The chat’s **Retry** action wakes the agent again for pending work without inserting another message. Disconnect removes the server entry and token.
 

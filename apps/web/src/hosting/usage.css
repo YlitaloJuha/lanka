@@ -51,12 +51,6 @@
   font-weight: 500;
 }
 
-.usage-controls h1 {
-  margin: 0 var(--space-2) 0 0;
-  color: inherit;
-  font: inherit;
-}
-
 .usage-controls .popover-wrap {
   margin-right: auto;
 }

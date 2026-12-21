@@ -58,6 +58,7 @@ struct Batch {
     chat: Option<String>,
     message: Option<String>,
     suggest: bool,
+    provider_mode: Option<String>,
     read_only: bool,
     web_search: bool,
 }
@@ -672,7 +673,7 @@ impl Drop for RunJob {
 }
 
 impl Engine {
-    fn runner_agent_of(&self, token_id: &str) -> Option<Cli> {
+    pub(super) fn runner_agent_of(&self, token_id: &str) -> Option<Cli> {
         let db = self.db.lock().expect("db");
         let person = self.person_id();
         crate::native::tokens::agent_user(&db, &person, token_id)?;
@@ -680,11 +681,14 @@ impl Engine {
         Cli::parse(token["cli"].as_str()?)
     }
 
-    fn runner_cli(&self, token_id: &str, web_search: bool, confirm: bool) -> Option<(Cli, PathBuf, Vec<String>)> {
+    fn runner_cli(&self, token_id: &str, web_search: bool, confirm: bool, mode: Option<&str>) -> Option<(Cli, PathBuf, Vec<String>)> {
         let cli = self.runner_agent_of(token_id)?;
+        if mode.is_some_and(|m| !cli.accepts_mode(m)) {
+            return None;
+        }
         let binary = super::claude::find_cli(cli.id())?;
         let flags = match cli {
-            Cli::Codex => self.codex_run_args(web_search, confirm)?,
+            Cli::Codex => self.codex_run_args(web_search, confirm, mode)?,
             Cli::Claude if self.claude_here() => vec![],
             Cli::Claude => return None,
         };
@@ -739,6 +743,7 @@ impl Engine {
                 chat: Some(p.chat_id),
                 message: Some(p.message_id),
                 suggest: !p.direct,
+                provider_mode: p.provider_mode,
                 read_only: p.read_only,
                 web_search: p.web_search,
             })
@@ -748,6 +753,7 @@ impl Engine {
                 chat: None,
                 message: None,
                 suggest: false,
+                provider_mode: None,
                 read_only: false,
                 web_search: false,
             });
@@ -821,7 +827,7 @@ impl Engine {
 
     async fn runner_batch(self: &Arc<Self>, token_id: &str, batch: &Batch, stop: Arc<tokio::sync::Notify>) -> Option<&'static str> {
         let web_search = batch.web_search;
-        let (cli, binary, flags) = self.runner_cli(token_id, web_search, batch.chat.is_some() && !batch.read_only)?;
+        let (cli, binary, flags) = self.runner_cli(token_id, web_search, batch.chat.is_some() && !batch.read_only, batch.provider_mode.as_deref())?;
         if batch.suggest
             && let (Some(chat), Some(message)) = (&batch.chat, &batch.message)
             && self.reset_failed_drafts(chat, message).is_err()
@@ -848,7 +854,7 @@ impl Engine {
                 "stream-json",
                 "--verbose",
                 "--permission-mode",
-                "default",
+                batch.provider_mode.as_deref().unwrap_or("default"),
                 "--settings",
             ]
             .iter()
@@ -1002,7 +1008,7 @@ impl Engine {
 
     /// Lanka can answer on this token by itself.
     pub fn runner_ready(&self, token_id: &str) -> bool {
-        self.runner_cli(token_id, false, false).is_some()
+        self.runner_cli(token_id, false, false, None).is_some()
     }
 
     pub fn runner_trouble(&self, token_id: &str) -> Option<&'static str> {
@@ -1068,6 +1074,7 @@ fn live_summary_only_shows_the_running_chat_and_latest_message() {
             chat: Some(chat.clone()),
             message: Some(message),
             suggest: false,
+            provider_mode: None,
             read_only: true,
             web_search: true,
         },

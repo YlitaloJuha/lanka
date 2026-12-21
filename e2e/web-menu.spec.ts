@@ -1,4 +1,4 @@
-// The sidebar's fixed shortcuts and floating Settings and Usage windows.
+// The sidebar's fixed shortcuts and floating Settings window.
 
 import { expect, test, type Page } from './test.ts';
 import { stateOf } from './people.ts';
@@ -8,18 +8,19 @@ test.use({ storageState: stateOf('ann') });
 const tools = (page: Page) => page.getByRole('group', { name: 'Sidebar actions' });
 const shortcut = (page: Page, name: string) => tools(page).getByRole('button', { name, exact: true });
 
-test('five visible shortcuts stay at the foot of the sidebar', async ({ page }) => {
+test('four visible shortcuts stay at the foot of the sidebar', async ({ page }) => {
   await page.goto('/tasks');
   const bar = tools(page);
   await expect(bar).toBeVisible();
+  await expect(shortcut(page, 'Usage')).toHaveCount(0);
   expect((await bar.boundingBox())!.y).toBeGreaterThan(page.viewportSize()!.height - 85);
   await expect(page.getByRole('button', { name: 'Lanka menu' })).toHaveCount(0);
-  for (const name of ['Settings', 'Usage', 'Connect AI', 'Help', 'Profile']) await expect(shortcut(page, name)).toBeInViewport();
+  for (const name of ['Settings', 'Connect AI', 'Help', 'Profile']) await expect(shortcut(page, name)).toBeInViewport();
   await shortcut(page, 'Help').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-  for (const name of ['Settings', 'Usage', 'Connect AI', 'Help', 'Profile']) await expect(shortcut(page, name)).toBeInViewport();
+  for (const name of ['Settings', 'Connect AI', 'Help', 'Profile']) await expect(shortcut(page, name)).toBeInViewport();
 });
 
 test('Profile keeps Personalize and the device preferences', async ({ page }) => {
@@ -79,19 +80,33 @@ test('Settings floats over the same workspace and closes back to it after changi
   await expect(page).toHaveURL(/\/tasks$/);
 });
 
-test('Usage has its own full-width window and restores the underlying page on close', async ({ page }) => {
+test('Usage stays inside Settings with navigation, search and workspace history', async ({ page }) => {
   await page.goto('/tasks');
-  await shortcut(page, 'Usage').click();
-  const usage = page.getByRole('dialog', { name: 'Usage' });
-  await expect(usage).toBeVisible();
-  await expect(usage.getByRole('navigation', { name: 'Settings pages' })).toHaveCount(0);
+  await shortcut(page, 'Settings').click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const nav = dialog.getByRole('navigation', { name: 'Settings pages' });
+  const usage = nav.getByRole('link', { name: 'Usage' });
+  await usage.click();
+  await expect(usage).toHaveAttribute('aria-current', 'page');
+  await expect(dialog.getByRole('heading', { name: 'Usage', level: 1 })).toHaveCount(1);
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole('tab', { name: 'Tokens' })).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/usage$/);
   await page.reload();
-  await expect(usage).toBeVisible();
+  await expect(usage).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('/');
+  const search = nav.getByRole('searchbox');
+  await expect(search).toBeFocused();
+  await search.fill('limits');
+  await search.press('Enter');
+  await expect(search).toHaveValue('');
+  await nav.getByRole('link', { name: 'Providers' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Providers', level: 1 })).toBeVisible();
+  await usage.click();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goForward();
-  await expect(usage).toBeVisible();
+  await expect(dialog).toBeVisible();
 });
 
 test('Settings searches controls and supports keyboard navigation and deep links', async ({ page }) => {

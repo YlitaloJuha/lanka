@@ -5,7 +5,7 @@ import { api } from '../api.ts';
 import { refreshAgents } from '../account/tokens.ts';
 import { announce } from '../ui/announce.ts';
 import { expectAgent } from './connecting.ts';
-import { cliOf, RunPickers, type CanvasAccess } from './RunPickers.tsx';
+import { cliOf, RunPickers } from './RunPickers.tsx';
 
 export const CLI_ORDER: readonly AiCliId[] = ['claude', 'codex'];
 export const CLI_NAMES: Record<AiCliId, string> = { claude: 'Claude Code', codex: 'Codex CLI' };
@@ -26,11 +26,9 @@ interface Props {
   onPick(tokenId: string): Promise<void>;
   onConnect(): void;
   onChanged(command: string | null): void;
-  access: CanvasAccess;
-  onAccess(value: CanvasAccess): void;
 }
 
-export function ProviderPicker({ cli, agents, current, stateText, warn, onPick, onConnect, onChanged, access, onAccess }: Props) {
+export function ProviderPicker({ cli, agents, current, stateText, warn, onPick, onConnect, onChanged }: Props) {
   const providers = CLI_ORDER.toReversed().map((id) => {
     const agent = (id === cli && current) || agentOf(agents, id);
     const idle = !!agent && !agent.listening && !agent.ready && !agent.trouble;
@@ -52,6 +50,6 @@ export function ProviderPicker({ cli, agents, current, stateText, warn, onPick, 
 
   return (
     <RunPickers cli={cli} up onChanged={onChanged}
-      chat={{ providers, stateText, warn, onConnect, access, onAccess }} />
+      chat={{ providers, stateText, warn, onConnect }} />
   );
 }

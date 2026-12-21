@@ -1737,6 +1737,8 @@ export interface AgentChatMessage {
   run?: AgentRunFacts;
   /** The agent asks back: answers its person can pick (buttons), or write their own. */
   options?: string[];
+  /** Native permission mode for the provider process Lanka starts for this turn. */
+  providerMode?: string;
   /** Only the person can authorize live edits, for one message. */
   direct?: true;
   /** The agent can read and reply but cannot stage or publish canvas edits. */
