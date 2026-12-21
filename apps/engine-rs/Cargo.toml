@@ -1,6 +1,6 @@
 [package]
 name = "lanka-engine"
-version = "1.0.0"
+version = "1.0.1"
 description = "Lanka's engine in Rust: the desktop app's engine, bundled as its sidecar"
 edition.workspace = true
 license.workspace = true

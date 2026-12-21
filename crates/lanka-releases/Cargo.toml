@@ -1,6 +1,6 @@
 [package]
 name = "lanka-releases"
-version = "1.0.0"
+version = "1.0.1"
 description = "Manual GitHub release checks for Lanka's desktop engine and team host"
 edition.workspace = true
 license.workspace = true

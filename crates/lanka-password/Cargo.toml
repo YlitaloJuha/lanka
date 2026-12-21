@@ -1,6 +1,6 @@
 [package]
 name = "lanka-password"
-version = "1.0.0"
+version = "1.0.1"
 description = "Lanka's shared OPAQUE password suite for the desktop engine and team host"
 edition.workspace = true
 license.workspace = true

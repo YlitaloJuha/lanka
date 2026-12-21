@@ -2,7 +2,7 @@
 
 What changed in each version of Lanka. Versions follow [semantic versioning](https://semver.org): before 1.0, a minor version (0.x) may change the data format or settings, and its notes say so. A release is a `v<version>` tag; pushing one publishes it on GitHub, where installed apps find it.
 
-## 1.0.1 — not released yet
+## 1.0.1 — 2026-12-21
 
 ### Lanka 1.0.1
 

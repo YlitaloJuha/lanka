@@ -3009,7 +3009,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-desktop"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
@@ -3037,7 +3037,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-engine"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes-gcm",
  "avif-parse",
@@ -3087,7 +3087,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-host"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-password"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.23.1",
  "opaque-ke",
@@ -3126,7 +3126,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-releases"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.23.1",
  "http",
@@ -3141,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "lanka-sync"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde_json",
 ]
