@@ -33,6 +33,11 @@
   --xy-background-color: transparent;
 }
 
+/* Let WebView2 repaint the moving SVG grid separately from the notes. */
+:root[data-webview2] .lk-canvas .react-flow__background {
+  will-change: transform;
+}
+
 :root[data-frost][data-translucent] .lk-canvas .react-flow {
   --xy-background-color: color-mix(in srgb, var(--bg) var(--frame-opacity), transparent);
 }
