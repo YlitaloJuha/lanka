@@ -1,7 +1,7 @@
 # Standalone Linux x86-64 deployment. Use a published release or set LANKA_HOST_IMAGE to its digest.
 services:
   lanka:
-    image: ${LANKA_HOST_IMAGE:-ghcr.io/ylitalojuha/lanka-host:1.0.0}
+    image: ${LANKA_HOST_IMAGE:-ghcr.io/ylitalojuha/lanka-host:1.0.1}
     restart: unless-stopped
     stop_grace_period: 30s
     read_only: true

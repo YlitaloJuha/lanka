@@ -1,6 +1,6 @@
 [package]
 name = "lanka-host"
-version = "1.0.0"
+version = "1.0.1"
 description = "Lanka's team host: sync, accounts and teams for hosted projects"
 edition.workspace = true
 license.workspace = true
