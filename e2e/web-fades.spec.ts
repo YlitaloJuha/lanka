@@ -85,18 +85,43 @@ test('a page change fades, and a click on another canvas while it fades is not l
   await fadesDone(page);
   const b2 = await steady(rowOf(page, `E2E Fade two ${TAG}`));
   const b3 = await steady(rowOf(page, `E2E Fade three ${TAG}`));
-  // As a person does: one click, then a second a moment later (the fade takes --motion-fast + --motion, 280 ms)
+  // Click again once the first fade has a snapshot, even on a slow renderer.
+  const before = await vt(page);
   await page.mouse.click(b2.x + 20, b2.y + b2.height / 2);
-  await page.waitForTimeout(90);
+  await expect(page).toHaveURL(new RegExp(`/c/${two}`));
+  await expect.poll(async () => (await vt(page)).ready).toBe(before.ready + 1);
   // What the second click will hit, as the browser sees it now
   const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName.toLowerCase(), { x: b3.x + 20, y: b3.y + b3.height / 2 });
   test.info().annotations.push({ type: 'under the pointer mid-fade', description: String(under) });
   await page.mouse.click(b3.x + 20, b3.y + b3.height / 2);
-  await expect.poll(() => vt(page).then((v) => v.started)).toBeGreaterThanOrEqual(1);
+  await expect.poll(async () => (await vt(page)).started).toBe(before.started + 2);
   await expect(page, `the second click took effect (under the pointer mid-fade: <${under}>)`).toHaveURL(new RegExp(`/c/${three}`), { timeout: 3000 });
   await expect(titleShown(page)).toHaveValue(`E2E Fade three ${TAG}`);
   expect((await vt(page)).skipped).toEqual([]);
-  void two;
+});
+
+test('a sidebar press that spans the end of a page fade opens the selected canvas', async ({ page, request }) => {
+  const [one, two, three] = await canvases(page, request);
+  await watchTransitions(page);
+  await page.goto(`/c/${one}`);
+  await projectsOpen(page);
+  await fadesDone(page);
+  // Hold the animation so the press always starts during it, regardless of renderer speed.
+  const paused = await page.addStyleTag({ content: '::view-transition-new(lk-page) { animation-play-state: paused; }' });
+  const before = (await vt(page)).ready;
+  await rowOf(page, `E2E Fade two ${TAG}`).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${two}`));
+  await expect.poll(async () => (await vt(page)).ready).toBe(before + 1);
+  const target = await steady(rowOf(page, `E2E Fade three ${TAG}`));
+  await page.mouse.move(target.x + 20, target.y + target.height / 2);
+  await page.mouse.down();
+  const during = await vt(page);
+  expect(during.finished).toBeLessThan(during.started);
+  await paused.evaluate((style) => style.remove());
+  await fadesDone(page);
+  await page.mouse.up();
+  await expect(page).toHaveURL(new RegExp(`/c/${three}`));
+  await expect(titleShown(page)).toHaveValue(`E2E Fade three ${TAG}`);
 });
 
 test('quick changes, one after another: each lands, Back and Forward walk through them and always show the page they name', async ({ page, request }) => {
