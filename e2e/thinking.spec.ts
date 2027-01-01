@@ -6,6 +6,11 @@ import { newCanvas, openAgents, stateOf, clickCanvas, newChat, ownAgent } from '
 
 test.use({ storageState: stateOf('ann') });
 
+// A token refresh can still be reading its response when the last assertion passes.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('Codex effort supports the keyboard and saves independently of Claude', async ({ page }) => {
   const thinking = { model: 'opus', effort: 'max', models: { codex: 'gpt-6.2-sol' } };
   await page.route('**/api/claude/local', (route) => route.fulfill({ json: { thinking, claude: null, connected: true, claudeDesktop: false } }));
