@@ -208,13 +208,14 @@ test('a look survives a reload, and switching theme while it is on swaps every t
   // The system is light: that look lands, its fade over, before the system switches
   await expect.poll(() => inlineTokens(page)).toEqual(light);
   await expect(page.locator('html')).not.toHaveClass(/is-look-change/);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => inlineTokens(page)).toEqual(dark);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect.poll(() => inlineTokens(page)).toEqual(light);
-  // The body follows: no light surface left under a dark theme
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  // The new colours appear during the fade. Check the settled page before the next OS change.
+  const root = page.locator('html');
+  for (const colorScheme of ['dark', 'light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(root).toHaveAttribute('data-theme', colorScheme);
+    await expect(root).not.toHaveClass(/is-look-change/);
+    expect(await inlineTokens(page)).toEqual(colorScheme === 'dark' ? dark : light);
+  }
   await page.keyboard.press('Escape');
   await page.evaluate(() => {
     localStorage.removeItem('lanka.look');
