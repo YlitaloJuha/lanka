@@ -2830,14 +2830,14 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-html-to-image 1.11.13
+html-to-image 2.3.80
 Licence: MIT
 By: bubkooo
 Home: https://github.com/bubkoo/html-to-image#readme
 
 MIT License
 
-Copyright (c) 2017-2025 W.Y.
+Copyright (c) 2017-2026 W.Y.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
