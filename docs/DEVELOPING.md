@@ -1,6 +1,6 @@
 # Developing Lanka
 
-This guide expands on the commands in [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md). It covers the test harness, desktop builds, releases and the Rust engine. See [Contributing](CONTRIBUTING.md) for setup and testing conventions and [Architecture](ARCHITECTURE.md) for processes and ports.
+This guide expands on the commands in [AGENTS.md](../AGENTS.md). It covers the test harness, desktop builds, releases and the Rust engine. See [Contributing](CONTRIBUTING.md) for setup and testing conventions and [Architecture](ARCHITECTURE.md) for processes and ports.
 
 ## Pushing
 

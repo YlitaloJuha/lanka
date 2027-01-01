@@ -27,7 +27,7 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
-const DOCS = [...readdirSync(path.join(REPO, 'docs')).filter((f) => f.endsWith('.md') && f !== 'CHANGELOG.md').map((f) => `docs/${f}`), 'README.md', 'AGENTS.md', 'CLAUDE.md'];
+const DOCS = [...readdirSync(path.join(REPO, 'docs')).filter((f) => f.endsWith('.md') && f !== 'CHANGELOG.md').map((f) => `docs/${f}`), 'README.md', 'AGENTS.md'];
 
 /** Paths a doc names: backticked words that look like repo files, and relative link targets. */
 export function namedPaths(text: string): string[] {

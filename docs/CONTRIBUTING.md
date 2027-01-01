@@ -85,7 +85,7 @@ Lanka is under the [MIT License](../LICENSE). What you contribute is under the s
 
 ## Docs
 
-When behaviour changes, update the README and the guides (`docs/GUIDE.md`, `docs/MANUAL.md`, `docs/INSTALL.md`, `docs/ADMIN.md`), `docs/CODE-MAP.md` (code map), AGENTS.md and CLAUDE.md (commands and rules for every session), `docs/DEVELOPING.md` (the working detail behind those commands) and `CHANGELOG.md` under the next version. A new or changed security measure also updates `docs/HARDENING.md` (and `SECURITY.md` for agents). A change to the library format also updates `packages/core/src/agents/readme.ts`.
+When behaviour changes, update the README and the guides (`docs/GUIDE.md`, `docs/MANUAL.md`, `docs/INSTALL.md`, `docs/ADMIN.md`), `docs/CODE-MAP.md` (code map), AGENTS.md (commands and rules for every session), `docs/DEVELOPING.md` (the working detail behind those commands) and `CHANGELOG.md` under the next version. A new or changed security measure also updates `docs/HARDENING.md` (and `SECURITY.md` for agents). A change to the library format also updates `packages/core/src/agents/readme.ts`.
 
 `scripts/docs.test.ts` (in `pnpm test`) fails when a doc names a repo path that doesn't exist, in backticks or a relative link. Fix the doc; for a file that a build, a test or the running app makes, add it to the test's `MADE` list. An example path from someone else's repo goes without backticks.
 
