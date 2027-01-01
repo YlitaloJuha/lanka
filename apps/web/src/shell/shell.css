@@ -1433,7 +1433,18 @@ dialog.modal.palette[open] {
   width: auto;
   font: inherit;
 }
-/* A new page: the old one fades out, then the new one in; the frame around it stays */
+/* Fade the page alone. A sidebar press must reach the same link even if the fade ends before release.
+   Theme changes still take a picture of the whole window. */
+html:not(.is-look-change) {
+  view-transition-name: none;
+}
+html:not(.is-look-change)::view-transition {
+  pointer-events: none;
+}
+/* Inside the changing page, motion.ts passes clicks through once the new content is ready. */
+::view-transition-group(lk-page) {
+  pointer-events: auto;
+}
 .shell-page {
   view-transition-name: lk-page;
 }

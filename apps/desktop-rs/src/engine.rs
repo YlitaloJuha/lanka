@@ -82,12 +82,15 @@ impl EnginePaths {
 
 /// A port to listen on: `wanted` when it's free, else any free one.
 pub fn free_port(wanted: Option<u16>) -> std::io::Result<u16> {
-    if let Some(p) = wanted
-        && let Ok(l) = TcpListener::bind(("127.0.0.1", p))
-    {
-        return l.local_addr().map(|a| a.port());
-    }
-    TcpListener::bind(("127.0.0.1", 0))?.local_addr().map(|a| a.port())
+    choose_port(wanted, |port| TcpListener::bind(("127.0.0.1", port)))
+}
+
+fn choose_port(wanted: Option<u16>, bind: impl Fn(u16) -> std::io::Result<TcpListener>) -> std::io::Result<u16> {
+    let listener = match wanted {
+        Some(port) => bind(port).or_else(|_| bind(0))?,
+        None => bind(0)?,
+    };
+    listener.local_addr().map(|a| a.port())
 }
 
 pub fn saved_port(file: &Path) -> Option<u16> {
@@ -344,18 +347,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("engine.json");
         assert_eq!(saved_port(&file), None);
-        let port = free_port(None).unwrap();
+        // Keep ownership throughout. A port released for a later bind can be taken by another process.
+        let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = held.local_addr().unwrap().port();
         save_state(&file, port, "k").unwrap();
-        assert_eq!(saved_port(&file), Some(port));
-        assert_eq!(free_port(Some(port)).unwrap(), port);
+        let saved = saved_port(&file);
+        assert_eq!(saved, Some(port));
+        // Model a successful first bind with our own listener, then try the occupied port for real.
+        let chosen = choose_port(saved, |requested| {
+            assert_eq!(requested, port);
+            held.try_clone()
+        });
+        assert_eq!(chosen.unwrap(), port);
+        assert_ne!(free_port(saved).unwrap(), port);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
         }
-        let held = TcpListener::bind(("127.0.0.1", port)).unwrap();
-        assert_ne!(free_port(Some(port)).unwrap(), port);
-        drop(held);
         fs::write(&file, r#"{"port":70000}"#).unwrap();
         assert_eq!(saved_port(&file), None);
     }
