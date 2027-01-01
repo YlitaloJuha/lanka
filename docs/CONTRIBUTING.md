@@ -91,7 +91,7 @@ When behaviour changes, update the README and the guides (`docs/GUIDE.md`, `docs
 
 ## Dependencies and security
 
-Dependabot opens grouped pull requests each Monday (npm, Cargo, Actions). After a dependency change, run `node scripts/notices.ts`. Report security problems as [SECURITY.md](SECURITY.md) says.
+Dependabot opens grouped pull requests each month (npm, Cargo, Actions). After a dependency change, run `node scripts/notices.ts`. Report security problems as [SECURITY.md](SECURITY.md) says.
 
 ## Releases
 

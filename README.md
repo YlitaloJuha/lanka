@@ -174,6 +174,8 @@ docs              Guide, manual, install, admin, architecture, changelog
 
 ## Develop
 
+**Maintenance mode.** New features are on hold. Updates focus on security, compatibility and bugs that affect existing workflows.
+
 Read [ARCHITECTURE.md](docs/ARCHITECTURE.md) and [DEVELOPING.md](docs/DEVELOPING.md), then [CONTRIBUTING.md](docs/CONTRIBUTING.md). Ideas go to Discussions, bugs to the issue forms, and security problems privately, as [SECURITY.md](docs/SECURITY.md) says.
 
 ## Licence
