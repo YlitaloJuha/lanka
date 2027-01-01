@@ -28,6 +28,31 @@ describe('quotableText', () => {
     expect(quotableText('# Title\n\nSome **bold** and _soft_ words, `code`, a [link](https://x.test) and ~~gone~~.')).toBe('Title Some bold and soft words, code, a link and gone.');
   });
 
+  it('maps each repeated label back through heading marks, pictures, tags and link destinations', () => {
+    const md = '## ![map][id] [map](a(b c)/d  "A title") <i>[map][id]</i> ![map](img) `` map `` ###  ';
+    expect(quotableText(md)).toBe('map map map');
+    for (const [nth, start] of [md.indexOf('map]('), md.indexOf('map][', md.indexOf('<i>')), md.lastIndexOf('map')].entries()) {
+      const q = quoteOf(md, 'map', 0, nth);
+      expect(quoteSpan(md, q)).toEqual({ start, end: start + 3 });
+      expect(quoteOfSource(md, start, start + 3, 0)).toEqual(q);
+    }
+  });
+
+  it('keeps auto-link addresses and leaves incomplete link and tag syntax visible', () => {
+    expect(quotableText('<https://x.test> <mailto:a@b.test> <b>here</b> <br')).toBe('https://x.test mailto:a@b.test here <br');
+    expect(quotableText('[x](bad title) [ok](a(b)) [y](oops [z]() [ref][open')).toBe('[x](bad title) ok [y](oops z [ref][open');
+    expect(quotableText('![unfinished](abc ![hidden][] [visible]')).toBe('![unfinished](abc [visible]');
+    expect(quotableText('> [!note]  +  # C# ###  \nNext #hash  ')).toBe('C# Next #hash');
+  });
+
+  it('matches code delimiters greedily and keeps literal markup in their bodies', () => {
+    expect(quotableText('Use ``a ` b`` with `[c](d)` or `<b>`')).toBe('Use a ` b with [c](d) or <b>');
+    expect(quotableText('Run ``a` or `b``')).toBe('Run a` or `b');
+    expect(quotableText('Run ``a`')).toBe('Run `a');
+    expect(quotableText('Only ``` and a space')).toBe('Only ` and a space');
+    expect(quotableText('One `line\u2028next`')).toBe('One `line next`');
+  });
+
   it('keeps list, quote and callout words', () => {
     expect(quotableText('- one\n- [x] two\n  1. three\n> said\n> [!note] Heads up\n> body')).toBe('one two three said Heads up body');
   });
