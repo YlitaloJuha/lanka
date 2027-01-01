@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - apps/desktop-rs/src/vault.rs
+      - apps/engine-rs/src/native/agents/code_folders.rs
       - apps/engine-rs/src/native/folders.rs
       - packages/core/src/canvases/format.ts
       - .github/workflows/windows-storage.yml

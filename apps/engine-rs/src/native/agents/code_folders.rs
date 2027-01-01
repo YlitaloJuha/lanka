@@ -158,7 +158,7 @@ mod tests {
         std::fs::create_dir_all(home.join("code/app")).unwrap();
         std::fs::create_dir_all(home.join("Library/Mobile Documents")).unwrap();
         let ok = check_folder("~/code/app", &home).expect("a project folder");
-        assert!(ok.ends_with("code/app"));
+        assert_eq!(Path::new(&ok), std::fs::canonicalize(home.join("code/app")).unwrap());
         assert!(check_folder("~/code", &home).is_err());
         assert!(check_folder("~", &home).is_err());
         assert!(check_folder("~/Library/Mobile Documents", &home).is_err());
