@@ -188,3 +188,12 @@ describe('link notes', () => {
     expect(linkNoteText('https://example.com', 'More')).toBe('https://example.com\n\nMore');
   });
 });
+
+it('protects the Windows device stem and leaves a valid end after truncation', () => {
+  expect(sanitizeFolderName('CON.txt')).toBe('CON-.txt');
+  expect(sanitizeFolderName('lPt².report.md')).toBe('lPt²-.report.md');
+  expect(sanitizeFolderName('com1')).toBe('com1-');
+  expect(sanitizeFolderName('company')).toBe('company');
+  expect(sanitizeFolderName('a'.repeat(118) + ' .later')).toBe('a'.repeat(118));
+  expect(sanitizeFolderName('a'.repeat(119) + '🦊')).toBe('a'.repeat(119));
+});

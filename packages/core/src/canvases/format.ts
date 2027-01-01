@@ -493,11 +493,11 @@ export function newBlock(fields: Partial<BlockManifest> = {}, now = isoNow()): B
 
 /** Folder name for a canvas title: path and Windows-reserved characters become '-'. */
 export function sanitizeFolderName(title: string): string {
-  const cleaned = title
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
-    .replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
-    .slice(0, 120);
-  if (cleaned === '') return DEFAULT_CANVAS_TITLE;
-  // Names Windows keeps for itself: Explorer can't open or delete such a folder
-  return /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i.test(cleaned) ? `${cleaned}-` : cleaned;
+  const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[\s.]+/, '');
+  let end = Math.min(clean.length, 120);
+  if (end && /[\ud800-\udbff]/.test(clean[end - 1]!)) end--;
+  while (end && /[\s.]/.test(clean[end - 1]!)) end--;
+  if (!end) return DEFAULT_CANVAS_TITLE;
+  // A Windows device name remains reserved even when it has an extension.
+  return clean.slice(0, end).replace(/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?=\.|$)/i, '$1-');
 }

@@ -96,8 +96,17 @@ pub fn sanitize_folder_name(title: &str) -> String {
         .chars()
         .map(|c| if "\\/:*?\"<>|".contains(c) || (c as u32) < 0x20 { '-' } else { c })
         .collect();
-    let trimmed = replaced.trim_matches(|c: char| c == '.' || (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}');
-    let cleaned = slice16(trimmed, 120);
+    let edge = |c: char| c == '.' || (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}';
+    let mut units = 0;
+    let truncated: String = replaced
+        .trim_start_matches(edge)
+        .chars()
+        .take_while(|c| {
+            units += c.len_utf16();
+            units <= 120
+        })
+        .collect();
+    let cleaned = truncated.trim_end_matches(edge);
     if cleaned.is_empty() {
         return "Untitled Canvas".into();
     }
@@ -108,7 +117,11 @@ pub fn sanitize_folder_name(title: &str) -> String {
             stem.strip_prefix(p)
                 .is_some_and(|d| d.chars().count() == 1 && d.chars().all(|c| c.is_ascii_digit() || "¹²³".contains(c)))
         });
-    if reserved { format!("{cleaned}-") } else { cleaned }
+    let mut name = cleaned.to_owned();
+    if reserved {
+        name.insert(stem.len(), '-');
+    }
+    name
 }
 
 /// core `projectFolderName`.
@@ -357,11 +370,25 @@ mod tests {
     fn folder_names_as_core_makes_them() {
         assert_eq!(sanitize_folder_name(" a/b: c? "), "a-b- c-");
         assert_eq!(sanitize_folder_name("..."), "Untitled Canvas");
-        assert_eq!(sanitize_folder_name("CON.txt"), "CON.txt-");
+        assert_eq!(sanitize_folder_name("CON.txt"), "CON-.txt");
         assert_eq!(sanitize_folder_name("com1"), "com1-");
+        assert_eq!(sanitize_folder_name("lPt².report.md"), "lPt²-.report.md");
+        assert_eq!(sanitize_folder_name(&format!("{} .later", "a".repeat(118))), "a".repeat(118));
+        assert_eq!(sanitize_folder_name(&format!("{}🦊", "a".repeat(119))), "a".repeat(119));
         assert_eq!(sanitize_folder_name("company"), "company");
         assert_eq!(project_folder_name("Files"), "Files project");
         assert_eq!(project_folder_name("  "), "Project");
+    }
+
+    #[test]
+    fn folders_named_after_devices_can_be_renamed_and_reopened() {
+        let d = tempfile::tempdir().unwrap();
+        let initial = d.path().join(project_folder_name("CON.txt"));
+        let renamed = d.path().join(project_folder_name("LPT2.notes"));
+        std::fs::create_dir(&initial).unwrap();
+        std::fs::write(initial.join("note.md"), "Title").unwrap();
+        std::fs::rename(initial, &renamed).unwrap();
+        assert_eq!(std::fs::read_to_string(renamed.join("note.md")).unwrap(), "Title");
     }
 
     #[test]

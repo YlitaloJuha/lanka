@@ -186,6 +186,8 @@ Point at a row or column for its grip: the row's on the left, the column's above
 - **The hint.** While you edit, a faint line at the right of the line you're on says **Use / for blocks and right-click selected text**, with a right-click symbol. It shows where it fits: beside your words, on two lines beside a note's last line, or under an empty note's **Write Markdown…**. It steps aside when your words reach it, while you select, and while a menu or the format bar is open.
 - **The format bar.** Selecting words with the mouse shows a small bar over them: bold, italic, strikethrough, code, a link, a heading, lists and a quote, lit up when the words already have them. Selecting with the keys keeps it away; **⌥F10** (Alt+F10) brings it and moves into it, **← →** go along it, **Esc** goes back to the words. Typing puts it away.
 
+**Very long lines.** Inline styles, highlights and link commands leave the selection unchanged if a line would exceed 8,000 UTF-16 units before or after the edit. Most characters count as one unit and many emoji count as two. You can still edit the Markdown directly. Quotes from longer lines include the Markdown as written. Split the line to use formatting shortcuts again.
+
 **Callouts.** A quote that starts with a kind becomes a coloured box:
 
 ```markdown

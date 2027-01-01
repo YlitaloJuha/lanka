@@ -229,3 +229,11 @@ it('preserves labels, spacing, activation signs and colons in messages', () => {
   expect(parsed.items[1]).toMatchObject({ at: ['A', 'Q'], text: 'Batch: 1' });
   expect(parsed.items[2]).toMatchObject({ from: 'Q', to: 'A', deactivate: true, text: 'Done' });
 });
+
+it('ignores alias separators in participant metadata and keeps them in the alias', () => {
+  const m = parse('sequenceDiagram\n  participant D@{ "type": "database", "label": "Data as code" } as DB as service\n  D->>A: hi');
+  expect(m.participants).toEqual([
+    { id: 'D', label: 'DB as service', kind: 'database' },
+    { id: 'A', label: 'A', kind: 'participant' },
+  ]);
+});

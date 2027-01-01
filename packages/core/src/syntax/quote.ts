@@ -227,7 +227,9 @@ function wordsOfLine(line: string, base: number | undefined, cells: boolean): Tr
   t = sub(t, /\\([!-/:-@[-`{-~])/dg, (m) => m[1]!);
   t = sub(t, /&(#x[0-9a-f]+|#\d+|[a-z]+);/dgi, (m) => {
     const e = m[1]!;
-    return e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m[0]);
+    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m[0];
+    const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return !n || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? '�' : String.fromCodePoint(n);
   });
   return sub(t, /\u0001(\d+)\u0002/dg, (m) => code[Number(m[1])]!);
 }
@@ -452,7 +454,7 @@ export function quoteSpan(markdown: string, quote: Pick<NoteQuote, 'text' | 'at'
 /** The highlight on the stretch set to `colour`, or off (null); undefined when that would change the words a reader sees or lose formatting. */
 export function setMarked(markdown: string, start: number, end: number, colour: MarkerColour | null): string | undefined {
   const next = markWords(markdown, start, end, colour);
-  if (quotableText(next) !== quotableText(markdown)) return undefined;
+  if (next === markdown || quotableText(next) !== quotableText(markdown)) return undefined;
   const now = formatCounts(next);
   return Object.entries(formatCounts(markdown)).every(([kind, n]) => (now[kind] ?? 0) >= n) ? next : undefined;
 }

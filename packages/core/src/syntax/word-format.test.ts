@@ -392,3 +392,28 @@ it('leaves oversized single lines intact during inline analysis', () => {
   expect(inlinePairs('**Title** ' + 'item '.repeat(LIMITS.text / 5))).toEqual([]);
   expect(inlinePairs('**Title**')).toHaveLength(1);
 });
+
+it('keeps edits within the inline analysis budget, including the resulting marks', () => {
+  const full = 'Word '.padEnd(LIMITS.text - 1, 'x');
+  expect(styleWords(full, 0, 4, 'bold') === full).toBe(true);
+  expect(markWords(full, 0, 4, 'pink') === full).toBe(true);
+  expect(linkWords(full, 0, 4, 'https://example.com') === full).toBe(true);
+  expect(styleCaret(full, 4, 'bold')).toEqual({ md: full, at: 4 });
+  const marked = '**Word** ' + full;
+  expect(styleWords(marked, 2, 6, 'bold') === marked).toBe(true);
+  expect(markWords(marked, 2, 6, 'yellow') === marked).toBe(true);
+  const two = 'First\n' + full;
+  expect(styleWords(two, 0, two.length, 'bold') === two).toBe(true);
+  expect(markWords(two, 0, two.length, 'yellow') === two).toBe(true);
+  expect(styleWords(two, 0, 5, 'bold')).toBe('**First**\n' + full);
+});
+
+it('can toggle marks that fit exactly at the inline limit', () => {
+  const line = 'Word '.padEnd(LIMITS.text - 4, 'x');
+  const bold = styleWords(line, 0, 4, 'bold');
+  expect(bold.length).toBe(LIMITS.text);
+  expect(styleWords(bold, 2, 6, 'bold')).toBe(line);
+  const marked = markWords(line, 0, 4, 'yellow');
+  expect(marked.length).toBe(LIMITS.text);
+  expect(markWords(marked, 2, 6, null)).toBe(line);
+});

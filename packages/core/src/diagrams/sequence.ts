@@ -77,6 +77,18 @@ function message(text: string) {
   return undefined;
 }
 
+// Find the first alias separator outside participant metadata.
+function aliasAt(declaration: string): number {
+  for (let i = 0; i < declaration.length; i++) {
+    if (declaration.startsWith('@{', i)) {
+      const close = declaration.indexOf('}', i + 2);
+      if (close < 0) break;
+      i = close;
+    } else if (declaration.startsWith('as', i) && /\s/.test(declaration[i - 1] ?? '') && /\s/.test(declaration[i + 2] ?? '')) return i;
+  }
+  return -1;
+}
+
 const PARTICIPANT = /^(create\s+)?(participant|actor)\s([\s\S]+)$/i;
 const NOTE = /^note\s+(left of|right of|over)\s+([^\s:][^:]*):([\s\S]*)$/i;
 const START = /^(loop|alt|opt|par|par_over|critical|break|rect)\b([\s\S]*)$/;
@@ -157,9 +169,9 @@ export function parseSequence(code: string): SequenceModel | { error: string } {
     else if (IGNORED.test(t)) continue;
     else if ((m = PARTICIPANT.exec(t))) {
       const declaration = m[3]!.trim();
-      const as = /\sas\s/.exec(declaration);
-      const label = as && declaration.slice(as.index + as[0].length).trim();
-      const spec = as ? declaration.slice(0, as.index).trimEnd() : declaration;
+      const alias = aliasAt(declaration);
+      const label = alias < 0 ? undefined : declaration.slice(alias + 2).trim();
+      const spec = alias < 0 ? declaration : declaration.slice(0, alias).trimEnd();
       // Only a trailing metadata block counts. A closing brace earlier in the ID is literal.
       const start = spec.endsWith('}') ? spec.indexOf('@{', spec.lastIndexOf('}', spec.length - 2) + 1) : -1;
       const meta = start < 0 ? '' : spec.slice(start + 2, -1);
