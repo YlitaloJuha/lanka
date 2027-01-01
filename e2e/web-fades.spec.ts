@@ -117,7 +117,7 @@ test('a sidebar press that spans the end of a page fade opens the selected canva
   await page.mouse.down();
   const during = await vt(page);
   expect(during.finished).toBeLessThan(during.started);
-  await paused.evaluate((style) => style.remove());
+  await paused.evaluate((style) => (style as HTMLStyleElement).remove());
   await fadesDone(page);
   await page.mouse.up();
   await expect(page).toHaveURL(new RegExp(`/c/${three}`));
