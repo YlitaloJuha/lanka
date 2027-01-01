@@ -305,8 +305,8 @@ importers:
         specifier: ^13.1.0
         version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       html-to-image:
-        specifier: ^2.3.80
-        version: 2.3.80
+        specifier: ^2.3.82
+        version: 2.3.82
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
@@ -1624,8 +1624,8 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
-  html-to-image@2.3.80:
-    resolution: {integrity: sha512-oFVOZC0K/Viw44S1cpEgoJLZpMfy0ZT0n8cY8ZTD9qDV6C57sUcYdEC7Wup/rzvAbgwSFxa1Tz13sex2Kavscw==}
+  html-to-image@2.3.82:
+    resolution: {integrity: sha512-B7qBqlbXG229FeveycyhXFzlU3JQWXy18CUHo+LQnnSQvmfO2hlkevngxSVY598uzDCMP0dAf1aJ5M+4z+gRdw==}
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
@@ -3364,7 +3364,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  html-to-image@2.3.80: {}
+  html-to-image@2.3.82: {}
 
   html-url-attributes@3.0.1: {}
 
