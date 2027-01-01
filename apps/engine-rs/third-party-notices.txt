@@ -16444,7 +16444,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-fancy-regex 0.21.0
+fancy-regex 0.22.0
 Licence: MIT
 By: Raph Levien <raph@google.com>, Robin Stocker <robin@nibor.org>, Keith Hall <keith.hall@available.systems>
 Home: https://github.com/fancy-regex/fancy-regex
@@ -18266,7 +18266,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-flate2 1.1.11
+flate2 1.2.0
 Licence: MIT OR Apache-2.0
 By: Alex Crichton <alex@alexcrichton.com>, Josh Triplett <josh@joshtriplett.org>
 Home: https://github.com/rust-lang/flate2-rs
@@ -24743,7 +24743,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-hyper-util 0.1.22
+hyper-util 0.1.23
 Licence: MIT
 By: Sean McArthur <sean@seanmonstar.com>
 Home: https://github.com/hyperium/hyper-util
@@ -38431,7 +38431,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-reqwest 0.13.5
+reqwest 0.13.6
 Licence: MIT OR Apache-2.0
 By: Sean McArthur <sean@seanmonstar.com>
 Home: https://github.com/seanmonstar/reqwest
@@ -49123,7 +49123,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ------------------------------------------------------------------------------
-tokio 1.55.0
+tokio 1.55.1
 Licence: MIT
 By: Tokio Contributors <team@tokio.rs>
 Home: https://github.com/tokio-rs/tokio
@@ -50407,7 +50407,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-tower-http 0.6.11
+tower-http 0.7.1
 Licence: MIT
 By: Tower Maintainers <team@tower-rs.com>
 Home: https://github.com/tower-rs/tower-http
