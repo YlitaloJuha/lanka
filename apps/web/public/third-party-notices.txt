@@ -2830,7 +2830,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-html-to-image 2.3.80
+html-to-image 2.3.82
 Licence: MIT
 By: bubkooo
 Home: https://github.com/bubkoo/html-to-image#readme
