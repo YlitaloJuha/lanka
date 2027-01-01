@@ -9,8 +9,8 @@ export const treeOf = (page: Page) => page.getByRole('navigation', { name: 'Canv
 
 export type Holder = { id: string; note: string };
 
-export async function flowCanvas(request: APIRequestContext, auth: Auth, title: string): Promise<Holder> {
-  const id = await apiCanvas(request, auth, title);
+export async function flowCanvas(request: APIRequestContext, auth: Auth, title: string, projectId?: string): Promise<Holder> {
+  const id = await apiCanvas(request, auth, title, 'project', projectId);
   const note = await apiNote(request, auth, id, FLOW, { x: 40, y: 160, w: 520 });
   return { id, note };
 }

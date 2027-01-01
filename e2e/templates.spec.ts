@@ -132,7 +132,8 @@ test('the optional welcome canvas teaches visual Markdown with a local cover', a
   await expect(badge).toBeVisible();
   await expect.poll(() => badge.evaluate((el) => {
     const bounds = el.getBoundingClientRect();
-    const clip = el.closest('.cm-scroller')!.getBoundingClientRect();
+    const clip = el.closest('.cm-scroller')?.getBoundingClientRect();
+    if (!el.isConnected || !clip || !bounds.width || !bounds.height) return false;
     return bounds.top >= clip.top && bounds.bottom <= clip.bottom && bounds.left >= clip.left && bounds.right <= clip.right;
   })).toBe(true);
 });
