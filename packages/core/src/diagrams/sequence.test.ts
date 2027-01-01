@@ -25,6 +25,14 @@ describe('sequence diagrams: the text', () => {
     ]);
   });
 
+  it('only treats a complete trailing block as participant metadata', () => {
+    const m = parse('sequenceDiagram\n  participant A@{old}@{ type: queue } as Jobs\n  participant B@{unfinished');
+    expect(m.participants).toEqual([
+      { id: 'A@{old}', label: 'Jobs', kind: 'queue' },
+      { id: 'B@{unfinished', label: 'B@{unfinished', kind: 'participant' },
+    ]);
+  });
+
   it('reads every arrow kind', () => {
     const arrows = ['->', '-->', '->>', '-->>', '<<->>', '<<-->>', '-x', '--x', '-)', '--)'];
     const m = parse(`sequenceDiagram\n${arrows.map((a) => `  A${a}B: ${a}`).join('\n')}`);

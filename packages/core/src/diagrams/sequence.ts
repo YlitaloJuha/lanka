@@ -160,10 +160,12 @@ export function parseSequence(code: string): SequenceModel | { error: string } {
       const as = /\sas\s/.exec(declaration);
       const label = as && declaration.slice(as.index + as[0].length).trim();
       const spec = as ? declaration.slice(0, as.index).trimEnd() : declaration;
-      const meta = /@\{([^}]*)\}$/.exec(spec);
-      const id = meta ? spec.slice(0, meta.index).trimEnd() : spec;
+      // Only a trailing metadata block counts. A closing brace earlier in the ID is literal.
+      const start = spec.endsWith('}') ? spec.indexOf('@{', spec.lastIndexOf('}', spec.length - 2) + 1) : -1;
+      const meta = start < 0 ? '' : spec.slice(start + 2, -1);
+      const id = start < 0 ? spec : spec.slice(0, start).trimEnd();
       if (!id) return wrong;
-      const typed = /"?type"?\s*:\s*"?([a-z]+)"?/i.exec(meta?.[1] ?? '')?.[1]?.toLowerCase() as SeqKind | undefined;
+      const typed = /"?type"?\s*:\s*"?([a-z]+)"?/i.exec(meta)?.[1]?.toLowerCase() as SeqKind | undefined;
       const kind: SeqKind = typed && KINDS.has(typed) ? typed : (m[2]!.toLowerCase() as SeqKind);
       const existing = participants.find((x) => x.id === id);
       if (existing) Object.assign(existing, { kind, ...(label ? { label } : {}) });
