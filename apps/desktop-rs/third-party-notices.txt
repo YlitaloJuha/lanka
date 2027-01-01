@@ -6,7 +6,7 @@ The web app it serves is built from the packages in the web app's third-party no
 
 Licences used:
   MIT OR Apache-2.0: 301
-  MIT: 153
+  MIT: 154
   Apache-2.0 OR MIT: 81
   Zlib OR Apache-2.0 OR MIT: 21
   Unicode-3.0: 18
@@ -27682,7 +27682,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-field-offset 0.3.6
+field-offset 0.3.8
 Licence: MIT OR Apache-2.0
 By: Diggory Blake <diggsey@googlemail.com>
 Home: https://github.com/Diggsey/rust-field-offset
@@ -97935,7 +97935,7 @@ Home: https://github.com/y-crdt/y-crdt/
 No licence file in the crate: the standard MIT text is at the end of this file.
 
 ------------------------------------------------------------------------------
-zbus 5.19.0
+zbus 5.19.3
 Licence: MIT
 By: Zeeshan Ali Khan <zeeshanak@gnome.org>
 Home: https://github.com/z-galaxy/zbus/
@@ -97967,9 +97967,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zbus 6.6.0
+zbus 6.12.0
 Licence: MIT
-By: Zeeshan Ali Khan <zeeshanak@gnome.org>
+By: Zeeshan Ali Khan <zeenix@z-gala.xyz>
 Home: https://github.com/z-galaxy/zbus/
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
@@ -97999,7 +97999,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zbus_macros 5.19.0
+zbus_macros 5.19.3
 Licence: MIT
 By: Marc-André Lureau <marcandre.lureau@redhat.com>, Zeeshan Ali Khan <zeeshanak@gnome.org>
 Home: https://github.com/z-galaxy/zbus/
@@ -98031,9 +98031,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zbus_macros 6.6.0
+zbus_macros 6.12.0
 Licence: MIT
-By: Marc-André Lureau <marcandre.lureau@redhat.com>, Zeeshan Ali Khan <zeeshanak@gnome.org>
+By: Marc-André Lureau <marcandre.lureau@redhat.com>, Zeeshan Ali Khan <zeenix@z-gala.xyz>
 Home: https://github.com/z-galaxy/zbus/
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
@@ -98095,9 +98095,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zbus_utils 6.2.0
+zbus_utils 6.3.0
 Licence: MIT
-By: Zeeshan Ali Khan <zeeshanak@gnome.org>, turbocooler <turbocooler@cocaine.ninja>
+By: Zeeshan Ali Khan <zeenix@z-gala.xyz>, turbocooler <turbocooler@cocaine.ninja>
 Home: https://github.com/z-galaxy/zbus/
 
 Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
@@ -99984,9 +99984,41 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zruntime 0.2.4
+zocket 0.3.0
 Licence: MIT
-By: Zeeshan Ali Khan <zeeshanak@gnome.org>
+By: Zeeshan Ali Khan <zeenix@gmail.com>
+Home: https://github.com/z-galaxy/zocket
+
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+zruntime 0.3.1
+Licence: MIT
+By: Zeeshan Ali Khan <zeenix@z-gala.xyz>
 Home: https://github.com/z-galaxy/zruntime
 
 Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
@@ -100015,9 +100047,10 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
-The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
-benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
-(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+The broadcast channel (`src/broadcast/` and `src/sync/broadcast.rs`), its tests
+(`src/tests/broadcast.rs`) and its benchmark (`benches/broadcast.rs`) come from the
+async-broadcast crate (https://github.com/smol-rs/async-broadcast), under the license above and
+this notice:
 
 Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
 
@@ -100521,7 +100554,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------------
-zvariant 5.15.1
+zvariant 5.15.3
 Licence: MIT
 By: Zeeshan Ali Khan <zeeshanak@gnome.org>
 Home: https://github.com/z-galaxy/zbus/
@@ -100585,7 +100618,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-zvariant_utils 4.2.0
+zvariant_utils 4.2.2
 Licence: MIT
 By: Zeeshan Ali Khan <zeeshanak@gnome.org>, turbocooler <turbocooler@cocaine.ninja>
 Home: https://github.com/z-galaxy/zbus/
