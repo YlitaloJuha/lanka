@@ -526,6 +526,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -1228,6 +1229,7 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -3824,9 +3826,9 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "opaque-ke"
-version = "5.0.0-pre.0"
+version = "5.0.0-pre.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fcb98b5f65f45e88fd18fadda77a042aa9c322e92a66ee42e08aa9c2cda2cca5"
+checksum = "054d5621a5b515b72c636c6b997d4958265bc869fbf759c4cbefad4266e96c96"
 dependencies = [
  "argon2",
  "curve25519-dalek",
@@ -6423,9 +6425,9 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "voprf"
-version = "0.6.0-pre.2"
+version = "0.6.0-pre.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0bdbec5804fff4ed1fbbf7ca7aaa433b6f105d4622e3b134186fdad2be6e6392"
+checksum = "8b432ab454ca04dd2857b3a08ccbfe13c4b651e2f8c6a15b8f7a4d4fa521e840"
 dependencies = [
  "curve25519-dalek",
  "derive-where",
