@@ -179,8 +179,25 @@ const isTableRule = (line: string) => {
   return cells.every((c) => /^\s*:?-+:?\s*$/.test(c));
 };
 
+// Remove complete inline comments while preserving the original offsets of adjacent text.
+function withoutComments(t: Traced): Traced {
+  let at = 0;
+  const parts: Traced[] = [];
+  while (at < t.s.length) {
+    const start = t.s.indexOf('<!--', at);
+    if (start < 0) break;
+    const end = t.s.indexOf('-->', start + 4);
+    if (end < 0) break;
+    parts.push(part(t, at, start));
+    at = end + 3;
+  }
+  return at ? joined([...parts, part(t, at, t.s.length)]) : t;
+}
+
 function wordsOfLine(line: string, base: number | undefined, cells: boolean): Traced {
   let t = traced(line, base);
+  // A single oversized line stays searchable with exact offsets, without repeated inline parsing.
+  if (line.length > LIMITS.text) return t;
   t = sub(sub(t, /^\s*(?:>\s?)+/dg, dropped), /^\[![A-Za-z]+\][ \t]*[+-]?[ \t]*/dg, dropped);
   if (/^\s{0,3}\[[^\]]+\]:\s*\S/.test(t.s)) return NOTHING;
   if (/^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,}|=+)\s*$/.test(t.s)) return NOTHING;
@@ -194,7 +211,7 @@ function wordsOfLine(line: string, base: number | undefined, cells: boolean): Tr
     const body = group(2);
     return `\u0001${code.push(body.s.trim() ? trimmed(body) : body) - 1}\u0002`;
   });
-  t = sub(t, /<!--.*?-->/dg, dropped);
+  t = withoutComments(t);
   t = sub(t, /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/dg, dropped);
   t = sub(t, /<((?:https?|mailto):[^>\s]+)>/dg, keep(1));
   t = sub(t, /\[([^\]]*)\]\((?:[^()\s]|\([^)]*\))*(?:\s+"[^"]*")?\)/dg, keep(1));
@@ -210,7 +227,9 @@ function wordsOfLine(line: string, base: number | undefined, cells: boolean): Tr
   t = sub(t, /\\([!-/:-@[-`{-~])/dg, (m) => m[1]!);
   t = sub(t, /&(#x[0-9a-f]+|#\d+|[a-z]+);/dgi, (m) => {
     const e = m[1]!;
-    return e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (ENTITIES[e.toLowerCase()] ?? m[0]);
+    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m[0];
+    const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return !n || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? '�' : String.fromCodePoint(n);
   });
   return sub(t, /\u0001(\d+)\u0002/dg, (m) => code[Number(m[1])]!);
 }
@@ -266,8 +285,8 @@ type Found = { start: number; end: number; exact: boolean };
 export function findQuote(text: string, q: Pick<NoteQuote, 'text' | 'prefix' | 'suffix' | 'at'>): Found | undefined {
   const exact = squash(q.text);
   if (!exact || !text) return undefined;
-  const prefix = q.prefix.replace(/^\s+/, '');
-  const suffix = q.suffix.replace(/\s+$/, '');
+  const prefix = q.prefix.trimStart();
+  const suffix = q.suffix.trimEnd();
   const distance = (pos: number) => Math.abs(pos - q.at) / Math.max(1, text.length, q.at);
   const contextAt = (s: number, e: number) => sharedTail(text.slice(Math.max(0, s - QUOTE.context), s).trimEnd(), prefix.trimEnd()) + sharedHead(text.slice(e, e + QUOTE.context).trimStart(), suffix.trimStart());
 
@@ -435,7 +454,7 @@ export function quoteSpan(markdown: string, quote: Pick<NoteQuote, 'text' | 'at'
 /** The highlight on the stretch set to `colour`, or off (null); undefined when that would change the words a reader sees or lose formatting. */
 export function setMarked(markdown: string, start: number, end: number, colour: MarkerColour | null): string | undefined {
   const next = markWords(markdown, start, end, colour);
-  if (quotableText(next) !== quotableText(markdown)) return undefined;
+  if (next === markdown || quotableText(next) !== quotableText(markdown)) return undefined;
   const now = formatCounts(next);
   return Object.entries(formatCounts(markdown)).every(([kind, n]) => (now[kind] ?? 0) >= n) ? next : undefined;
 }

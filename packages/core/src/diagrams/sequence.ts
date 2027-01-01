@@ -59,12 +59,40 @@ const ARROWS: [string, Pick<Extract<SeqItem, { kind: 'message' }>, 'line' | 'hea
   ['-->', { line: 'dotted', head: 'none' }],
   ['->', { line: 'solid', head: 'none' }],
 ];
-const ARROW = ARROWS.map(([a]) => a.replace(/[()]/g, '\\$&')).join('|');
-const MESSAGE = new RegExp(`^([^:]+?)\\s*(${ARROW})\\s*([+-]?)\\s*([^:+-][^:]*?)\\s*(?::\\s*([\\s\\S]*))?$`);
-const PARTICIPANT = /^(create\s+)?(participant|actor)\s+(.+)$/i;
-const NOTE = /^note\s+(left of|right of|over)\s+([^:]+?)\s*:\s*(.*)$/i;
-const START = /^(loop|alt|opt|par|par_over|critical|break|rect)\b\s*(.*)$/;
-const ELSE = /^(else|and|option)\b\s*(.*)$/;
+// The spelling and precedence of each arrow live in ARROWS. Parse the endpoints separately.
+function message(text: string) {
+  const colon = text.indexOf(':');
+  const line = colon < 0 ? text : text.slice(0, colon);
+  for (let i = 1; i < line.length; i++) {
+    if (!'<-'.includes(line[i]!)) continue;
+    const match = ARROWS.find(([token]) => line.startsWith(token, i));
+    if (!match) continue;
+    const [token, arrow] = match;
+    const dest = line.slice(i + token.length).trim();
+    const sign = dest.startsWith('+') || dest.startsWith('-') ? dest[0] : undefined;
+    const to = sign ? dest.slice(1).trimStart() : dest;
+    if (!to || /^[+-]/.test(to)) return undefined;
+    return { from: line.slice(0, i).trim(), to, sign, arrow, text: colon < 0 ? '' : text.slice(colon + 1).trim() };
+  }
+  return undefined;
+}
+
+// Find the first alias separator outside participant metadata.
+function aliasAt(declaration: string): number {
+  for (let i = 0; i < declaration.length; i++) {
+    if (declaration.startsWith('@{', i)) {
+      const close = declaration.indexOf('}', i + 2);
+      if (close < 0) break;
+      i = close;
+    } else if (declaration.startsWith('as', i) && /\s/.test(declaration[i - 1] ?? '') && /\s/.test(declaration[i + 2] ?? '')) return i;
+  }
+  return -1;
+}
+
+const PARTICIPANT = /^(create\s+)?(participant|actor)\s([\s\S]+)$/i;
+const NOTE = /^note\s+(left of|right of|over)\s+([^\s:][^:]*):([\s\S]*)$/i;
+const START = /^(loop|alt|opt|par|par_over|critical|break|rect)\b([\s\S]*)$/;
+const ELSE = /^(else|and|option)\b([\s\S]*)$/;
 const ELSE_OF: Record<string, SeqBlock> = { else: 'alt', and: 'par', option: 'critical' };
 const IGNORED = /^(links?|properties|details)\b/;
 
@@ -109,7 +137,7 @@ export function parseSequence(code: string): SequenceModel | { error: string } {
   let i = 0;
   while (i < raw.length && !raw[i]!.trim()) i++;
   if (raw[i]?.trim() === '---') {
-    for (i++; i < raw.length && raw[i]!.trim() !== '---'; i++) front ??= /^title\s*:\s*(.*)$/.exec(raw[i]!)?.[1]?.trim().replace(/^(["'])(.*)\1$/, '$2');
+    for (i++; i < raw.length && raw[i]!.trim() !== '---'; i++) front ??= /^title\s*:([\s\S]*)$/.exec(raw[i]!)?.[1]?.trim().replace(/^(["'])(.*)\1$/, '$2');
     i++;
   }
   for (; i < raw.length; i++) {
@@ -133,37 +161,43 @@ export function parseSequence(code: string): SequenceModel | { error: string } {
         .map((x) => x.trim())
         .filter(Boolean)
         .join('\n');
-    } else if ((m = /^accDescr\s*:\s*(.*)$/.exec(t))) description = m[1];
-    else if ((m = /^accTitle\s*:\s*(.*)$/.exec(t))) title ??= m[1];
-    else if ((m = /^title(?:\s*:\s*|\s+)(.*)$/.exec(t))) title = m[1];
+    } else if ((m = /^accDescr\s*:([\s\S]*)$/.exec(t))) description = m[1]!.trimStart();
+    else if ((m = /^accTitle\s*:([\s\S]*)$/.exec(t))) title ??= m[1]!.trimStart();
+    else if ((m = /^title(?:\s*:|\s)([\s\S]*)$/.exec(t))) title = m[1]!.trimStart();
     else if ((m = /^autonumber(?:\s+(\d+))?(?:\s+(\d+))?$/.exec(t))) autonumber = { start: Number(m[1] ?? 1), step: Number(m[2] ?? 1) };
     else if (t === 'autonumber off') autonumber = undefined;
     else if (IGNORED.test(t)) continue;
     else if ((m = PARTICIPANT.exec(t))) {
-      const p = /^(.+?)(?:\s*@\{([^}]*)\})?(?:\s+as\s+(.+))?$/.exec(m[3]!.trim());
-      if (!p) return wrong;
-      const typed = /"?type"?\s*:\s*"?([a-z]+)"?/i.exec(p[2] ?? '')?.[1]?.toLowerCase() as SeqKind | undefined;
+      const declaration = m[3]!.trim();
+      const alias = aliasAt(declaration);
+      const label = alias < 0 ? undefined : declaration.slice(alias + 2).trim();
+      const spec = alias < 0 ? declaration : declaration.slice(0, alias).trimEnd();
+      // Only a trailing metadata block counts. A closing brace earlier in the ID is literal.
+      const start = spec.endsWith('}') ? spec.indexOf('@{', spec.lastIndexOf('}', spec.length - 2) + 1) : -1;
+      const meta = start < 0 ? '' : spec.slice(start + 2, -1);
+      const id = start < 0 ? spec : spec.slice(0, start).trimEnd();
+      if (!id) return wrong;
+      const typed = /"?type"?\s*:\s*"?([a-z]+)"?/i.exec(meta)?.[1]?.toLowerCase() as SeqKind | undefined;
       const kind: SeqKind = typed && KINDS.has(typed) ? typed : (m[2]!.toLowerCase() as SeqKind);
-      const id = p[1]!.trim();
       const existing = participants.find((x) => x.id === id);
-      if (existing) Object.assign(existing, { kind, ...(p[3] ? { label: p[3].trim() } : {}) });
-      else known(id, kind, p[3]?.trim() ?? id);
+      if (existing) Object.assign(existing, { kind, ...(label ? { label } : {}) });
+      else known(id, kind, label ?? id);
       if (m[1]) items.push({ kind: 'create', who: id });
-    } else if ((m = /^destroy\s+(.+)$/.exec(t))) items.push({ kind: 'destroy', who: known(m[1]!.trim()).id });
-    else if ((m = /^(activate|deactivate)\s+(.+)$/.exec(t))) items.push({ kind: m[1] as 'activate' | 'deactivate', who: known(m[2]!.trim()).id });
+    } else if ((m = /^destroy\s([\s\S]+)$/.exec(t))) items.push({ kind: 'destroy', who: known(m[1]!.trim()).id });
+    else if ((m = /^(activate|deactivate)\s([\s\S]+)$/.exec(t))) items.push({ kind: m[1] as 'activate' | 'deactivate', who: known(m[2]!.trim()).id });
     else if ((m = NOTE.exec(t))) {
       const at = m[2]!.split(',').map((x) => known(x.trim()).id);
       const place = m[1]!.toLowerCase().startsWith('left') ? 'left' : m[1]!.toLowerCase().startsWith('right') ? 'right' : 'over';
       items.push({ kind: 'note', place, at: place === 'over' ? at.slice(0, 2) : at.slice(0, 1), text: m[3]!.trim() });
-    } else if ((m = /^box\b\s*(.*)$/.exec(t))) {
-      const { color, label } = colourFirst(m[1]!);
+    } else if ((m = /^box\b([\s\S]*)$/.exec(t))) {
+      const { color, label } = colourFirst(m[1]!.trimStart());
       open.push({ box: boxes.length });
       boxes.push({ label, ...(color ? { color } : {}), members: [] });
     } else if ((m = START.exec(t))) {
       const type = (m[1] === 'par_over' ? 'par' : m[1]) as SeqBlock;
       open.push({ block: type });
       if (type === 'rect') {
-        const { color, label } = colourFirst(m[2]!);
+        const { color, label } = colourFirst(m[2]!.trimStart());
         items.push({ kind: 'start', type, label, ...(color ? { color } : {}) });
       } else items.push({ kind: 'start', type, label: m[2]!.trim() });
     } else if ((m = ELSE.exec(t))) {
@@ -175,12 +209,13 @@ export function parseSequence(code: string): SequenceModel | { error: string } {
       const closed = open.pop();
       if (!closed) return { error: `Line ${no}: end without a block` };
       if ('block' in closed) items.push({ kind: 'end' });
-    } else if ((m = MESSAGE.exec(t))) {
-      const arrow = ARROWS.find(([a]) => a === m![2])![1];
-      const from = known(m[1]!.trim()).id;
-      const to = known(m[4]!.trim()).id;
-      items.push({ kind: 'message', from, to, text: (m[5] ?? '').trim(), ...arrow, ...(m[3] === '+' ? { activate: true } : m[3] === '-' ? { deactivate: true } : {}) });
-    } else return wrong;
+    } else {
+      const flow = message(t);
+      if (!flow) return wrong;
+      const from = known(flow.from).id;
+      const to = known(flow.to).id;
+      items.push({ kind: 'message', from, to, text: flow.text, ...flow.arrow, ...(flow.sign === '+' ? { activate: true } : flow.sign === '-' ? { deactivate: true } : {}) });
+    }
   }
   if (!header) return { error: 'A sequence diagram starts with sequenceDiagram' };
   const left = open.at(-1);

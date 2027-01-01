@@ -241,9 +241,9 @@ type Line =
 
 const ID = /^[\p{L}\p{N}_]+/u;
 const OPAQUE = /^(%%|classDef\s|class\s|style\s|linkStyle\s|click\s|direction\s|accTitle\s*:|accDescr\b)/;
-const SUBGRAPH = /^subgraph(?:\s+([\s\S]*?))?\s*;?$/;
+const SUBGRAPH = /^subgraph(?:\s([\s\S]*))?$/;
 const END = /^end\s*;?$/;
-const HEADER = /^(graph|flowchart(?:-elk)?)(?:\s+(TB|TD|BT|RL|LR))?\s*;?\s*$/;
+const HEADER = /^(graph|flowchart(?:-elk)?)(?:\s+(TB|TD|BT|RL|LR))?$/;
 
 // Longest openers first
 const OPENERS: [string, string[]][] = [
@@ -284,13 +284,14 @@ function parseExpanded(s: string, at: number): { tok: ShapeTok; end: number } | 
   let quoted = false;
   const extra: string[] = [];
   for (const part of parts) {
-    const m = /^([\w-]+)\s*:\s*(.*)$/.exec(part);
+    const m = /^([\w-]+)\s*:([\s\S]*)$/.exec(part);
     if (!m) return undefined;
-    const [, key, raw] = m;
-    if (key === 'shape') name = raw!.replace(/^"|"$/g, '');
+    const key = m[1]!;
+    const raw = m[2]!.trimStart();
+    if (key === 'shape') name = raw.replace(/^"|"$/g, '');
     else if (key === 'label') {
-      quoted = raw!.startsWith('"');
-      label = raw!.replace(/^"|"$/g, '');
+      quoted = raw.startsWith('"');
+      label = raw.replace(/^"|"$/g, '');
     } else extra.push(part);
   }
   return { tok: { open: '@{', close: '}', label: label ?? '', quoted, expanded: { name, extra } }, end: i + 1 };
@@ -343,7 +344,7 @@ function parseRef(s: string, at: number): { ref: RefTok; end: number } | undefin
 
 const PLAIN_LINK = /^(?:<|o|x)?(?:-{2,}|={2,}|-\.+-|~{3,})(?:>|o|x)?/;
 // `-- text -->`, `-. text .->`, `== text ==>`; the spaces around the text are optional (`-.text.->`)
-const INLINE_LINK = /^(<?)(--|==|-\.)\s*([^|>\-=.\s][^|>]*?)\s*(-{2,}>|-{3,}|={2,}>|={3,}|\.-+>|\.-+)/;
+const INLINE_LINK = /^(<?)(--|==|-\.)\s*([^|>\-=.\s][^|>]*?)(-{2,}>|-{3,}|={2,}>|={3,}|\.-+>|\.-+)/;
 
 const EDGE_ID = /^([\p{L}\p{N}_]+)@(?=[<ox]?[-=~.])/u;
 
@@ -420,16 +421,17 @@ function parseStatement(body: string): Statement | undefined {
 function parseLine(text: string): Line | undefined {
   const t = text.trim();
   if (!t) return { kind: 'blank', text };
-  const header = HEADER.exec(t);
+  const body = t.endsWith(';') ? t.slice(0, -1).trimEnd() : t;
+  const header = HEADER.exec(body);
   if (header) return { kind: 'header', text, keyword: header[1]!, direction: header[2] as Direction | undefined };
   if (OPAQUE.test(t)) return { kind: 'opaque', text };
-  const sub = SUBGRAPH.exec(t);
+  const sub = SUBGRAPH.exec(body);
   if (sub) return { kind: 'subgraph', text, key: '', ...subgraphName(sub[1] ?? '') };
   if (END.test(t)) return { kind: 'end', text };
   const indent = /^\s*/.exec(text)![0];
-  const m = /^([\s\S]*?)(\s*;?\s*)$/.exec(text.slice(indent.length))!;
-  const stmt = parseStatement(m[1]!);
-  return stmt ? { kind: 'stmt', text, indent, body: m[1]!, trailing: m[2]!, stmt } : undefined;
+  const stmt = parseStatement(body);
+  const trailing = text.slice(indent.length + body.length);
+  return stmt ? { kind: 'stmt', text, indent, body, trailing, stmt } : undefined;
 }
 
 /** `UI["Title"]`, `UI [Title]` or `UI`; a bare title with spaces or quotes has no id. */
@@ -439,7 +441,7 @@ function subgraphName(rest: string): { id?: string; title?: string } {
   const m = ID.exec(t);
   const after = m ? t.slice(m[0].length).trim() : t;
   if (m && (!after || after.startsWith('['))) {
-    const title = /^\[\s*"?([\s\S]*?)"?\s*\]$/.exec(after)?.[1];
+    const title = after.endsWith(']') ? after.slice(1, -1).trim().replace(/^"|"$/g, '') : '';
     return { id: m[0], title: title || m[0] };
   }
   return { title: t.replace(/^"([\s\S]*)"$/, '$1') };
@@ -764,10 +766,10 @@ export function cleanCss(text: string): FlowCss {
   }
   parts.push(cur);
   for (const part of parts) {
-    const m = /^\s*([a-z-]+)\s*:\s*([\s\S]*?)\s*$/i.exec(part);
-    if (!m) continue;
-    const key = m[1]!.toLowerCase();
-    const value = m[2]!.replace(/\s*!important\s*$/i, '').trim();
+    const colon = part.indexOf(':');
+    if (colon < 0) continue;
+    const key = part.slice(0, colon).trim().toLowerCase();
+    const value = part.slice(colon + 1).trim().replace(/!important$/i, '').trimEnd();
     if (!CSS_KEYS.has(key) || !value || value.length > 64) continue;
     const safe = value.includes('(') ? /^(rgba?|hsla?)\([\d\s.,%/]+\)$/i.test(value) : /^[#\w.%\s-]+$/.test(value);
     if (safe) out[key] = value;

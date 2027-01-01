@@ -2,6 +2,7 @@
 // the editor's keys for them, and its lists (tasks ticked, items nested and numbered).
 
 import { mapPos, textChanges } from '../base/diff.ts';
+import { LIMITS } from '../base/limits.ts';
 import type { MarkerColour } from '../base/marker-colours.ts';
 import { balanceWords, inlinePairs, isWhole, markOpen, marksOfLine, type InlinePair } from './marked-words.ts';
 
@@ -36,6 +37,15 @@ function lineAt(md: string, at: number) {
   return { from, to, text: md.slice(from, to) };
 }
 
+// Apply a selection atomically, only when every touched line can still be parsed after the edit.
+function inlineEdit(md: string, start: number, end: number, edit: () => string): string {
+  const { from, to } = touchedLines(md, start, end);
+  const fits = (value: string) => value.slice(from, to + value.length - md.length).split('\n').every((line) => line.length <= LIMITS.text);
+  if (!fits(md)) return md;
+  const next = edit();
+  return fits(next) ? next : md;
+}
+
 /** The stretch's text without the marks of pairs wholly inside it, those `which` picks. */
 function withoutMarks(md: string, start: number, end: number, which: (p: InlinePair) => boolean): string {
   const line = lineAt(md, start);
@@ -52,6 +62,10 @@ const removing = (md: string, line: { from: number }, p: InlinePair) => `${md.sl
 
 /** `style` on the words from start to end, or off them when they have it. Across lines, each line's words get it, past any list or heading mark. */
 export function styleWords(md: string, start: number, end: number, style: WordStyle): string {
+  return inlineEdit(md, start, end, () => styleSelection(md, start, end, style));
+}
+
+function styleSelection(md: string, start: number, end: number, style: WordStyle): string {
   const mark = WORD_STYLES[style];
   const [s, e] = hug(md, start, end);
   if (s === e) return md;
@@ -90,6 +104,10 @@ export function markColourAt(md: string, start: number, end: number): MarkerColo
  * since marks must stand clear of them. Nothing but the highlighter's own marks changes, except bold or italic cut in two.
  */
 export function markWords(md: string, start: number, end: number, colour: MarkerColour | null): string {
+  return inlineEdit(md, start, end, () => markSelection(md, start, end, colour));
+}
+
+function markSelection(md: string, start: number, end: number, colour: MarkerColour | null): string {
   let [s, e] = hug(md, start, end);
   if (s === e) return md;
   if (md.slice(s, e).includes('\n')) {
@@ -98,7 +116,7 @@ export function markWords(md: string, start: number, end: number, colour: Marker
     let at = e;
     for (const text of lines.toReversed()) {
       const prefix = LINE_PREFIX.exec(text)?.[0].length ?? 0;
-      out = markWords(out, at - text.length + prefix, at, colour);
+      out = markSelection(out, at - text.length + prefix, at, colour);
       at -= text.length + 1;
     }
     return out;
@@ -169,6 +187,10 @@ export function clearWords(md: string, start: number, end: number): string {
 
 /** The words as a link to `url`. */
 export function linkWords(md: string, start: number, end: number, url: string): string {
+  return inlineEdit(md, start, end, () => linkSelection(md, start, end, url));
+}
+
+function linkSelection(md: string, start: number, end: number, url: string): string {
   const [s, e] = hug(md, start, end);
   if (s === e) return md;
   const b = balanceWords(md, s, e);
@@ -258,6 +280,7 @@ export function styleCaret(md: string, at: number, style: WordStyle): { md: stri
   const mark = WORD_STYLES[style];
   const line = lineAt(md, at);
   const t = line.text;
+  if (t.length > LIMITS.text) return { md, at };
   const pos = at - line.from;
   let left = pos;
   while (left > 0 && t[left - 1] === mark[0]) left--;
@@ -276,6 +299,7 @@ export function styleCaret(md: string, at: number, style: WordStyle): { md: stri
     const next = styleWords(md, line.from + a, line.from + b, style);
     return { md: next, at: mapPos(textChanges(md, next), at, 1) };
   }
+  if (t.length + 2 * mark.length > LIMITS.text) return { md, at };
   return { md: splice(md, at, at, mark + mark), at: at + mark.length };
 }
 

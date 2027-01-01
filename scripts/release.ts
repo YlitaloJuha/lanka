@@ -70,12 +70,14 @@ function versions(version: string) {
 /** The changelog section for a version: from its heading to the next one. */
 function notes(version: string): string {
   const text = readFileSync(CHANGELOG, 'utf8');
-  const start = text.search(new RegExp(`^## ${version.replace(/\./g, '\\.')}( |$)`, 'm'));
+  const heading = `## ${version}`;
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line === heading || line.startsWith(heading + ' '));
   if (start < 0) fail(`CHANGELOG.md has no "## ${version}" section`);
   // The full development history can be much longer than a release description.
-  const rest = text.slice(start).split('<!-- end release notes -->', 1)[0]!;
-  const next = rest.slice(3).search(/^## /m);
-  return (next < 0 ? rest : rest.slice(0, next + 3)).replace(/^## .*\n/, '').trim() + '\n';
+  const next = lines.findIndex((line, i) => i > start && line.startsWith('## '));
+  const body = lines.slice(start + 1, next < 0 ? undefined : next).join('\n');
+  return body.split('<!-- end release notes -->', 1)[0]!.trim() + '\n';
 }
 
 const [flag, arg] = process.argv.slice(2);
@@ -87,7 +89,8 @@ if (flag === '--check') {
   notes(arg);
   console.log(`All packages at ${arg}, with changelog notes`);
 } else if (flag === '--notes') {
-  process.stdout.write(notes(arg!));
+  if (!arg || !SEMVER.test(arg)) fail('Usage: node scripts/release.ts --notes <version>');
+  process.stdout.write(notes(arg));
 } else {
   const version = flag;
   if (!version || !SEMVER.test(version)) fail('Usage: node scripts/release.ts <version>, e.g. 0.2.0');
@@ -95,10 +98,12 @@ if (flag === '--check') {
   if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') fail('Release from main');
   if (git('tag', '--list', `v${version}`)) fail(`v${version} already exists`);
   const text = readFileSync(CHANGELOG, 'utf8');
-  const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')}( — not released yet)?$`, 'm');
-  if (!heading.test(text)) fail(`Write a "## ${version}" section in CHANGELOG.md first`);
+  const lines = text.split('\n');
+  const index = lines.findIndex((line) => line.trimEnd() === `## ${version}` || line.trimEnd() === `## ${version} — not released yet`);
+  if (index < 0) fail(`Write a "## ${version}" section in CHANGELOG.md first`);
   for (const [file, text] of versions(version).files) writeFileSync(path.join(root, file), text);
-  writeFileSync(CHANGELOG, text.replace(heading, `## ${version} — ${new Date().toISOString().slice(0, 10)}`));
+  lines[index] = `## ${version} — ${new Date().toISOString().slice(0, 10)}${lines[index]!.endsWith('\r') ? '\r' : ''}`;
+  writeFileSync(CHANGELOG, lines.join('\n'));
   git('commit', '-am', `Release ${version}`);
   const tag = `v${version}`;
   git('tag', '-a', tag, '-m', `Lanka ${version}`);

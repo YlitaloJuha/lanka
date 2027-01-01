@@ -1,0 +1,31 @@
+name: Windows storage
+on:
+  pull_request:
+    paths:
+      - apps/desktop-rs/src/vault.rs
+      - apps/engine-rs/src/native/agents/code_folders.rs
+      - apps/engine-rs/src/native/folders.rs
+      - packages/core/src/canvases/format.ts
+      - .github/workflows/windows-storage.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-storage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  storage:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Check Windows vault recovery with temporary files
+        run: cargo test --locked -p lanka-desktop --bin lanka-desktop vault::tests
+      - name: Create, rename and reopen project folders
+        run: cargo test --locked -p lanka-engine --lib folders::tests

@@ -87,3 +87,11 @@ it('publishes the summary and retains the detailed changelog', () => {
   expect(run('--notes', '1.2.3').stdout).toBe('Summary.\n');
   expect(read('docs/CHANGELOG.md')).toBe(full);
 });
+
+it('matches only the requested version and handles an empty section or Windows line endings', () => {
+  put('docs/CHANGELOG.md', '## 1.2.30\r\nLater.\r\n## 1.2.3 — 2026-01-01\r\nSelected.\r\n## 1.2.2\r\n');
+  expect(run('--notes', '1.2.3').stdout).toBe('Selected.\n');
+  expect(run('--notes', '1.2.2').stdout).toBe('\n');
+  expect(run('--notes', '1.2').status).toBe(1);
+  expect(run('--notes').status).toBe(1);
+});

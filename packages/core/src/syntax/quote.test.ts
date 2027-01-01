@@ -307,3 +307,24 @@ describe('the highlighter on words', () => {
     expect(toggleMarked('text', { text: 'gone', at: 0 })).toBeUndefined();
   });
 });
+
+it('drops only complete comments and keeps quoted code literal', () => {
+  expect(quotableText('One<!-- hidden --> two <!-- second -->three')).toBe('One two three');
+  expect(quotableText('Still <!-- unfinished')).toBe('Still <!-- unfinished');
+  expect(quotableText('`<!-- code -->`')).toBe('<!-- code -->');
+});
+
+it('keeps an oversized single line as plain text and parses the next line normally', () => {
+  const line = '**Title** ' + 'item '.repeat(LIMITS.text / 5);
+  expect(quotableText(line + '\n**Next**')).toBe(line + 'Next');
+  expect(setMarked(line, 2, 7, 'yellow')).toBeUndefined();
+});
+
+it('keeps offsets after invalid decimal and hexadecimal entities', () => {
+  const md = 'See &#1114112; &#x110000; &#xD800; &#128512; here';
+  expect(quotableText(md)).toBe('See � � � 😀 here');
+  const at = md.indexOf('&#128512;');
+  const quote = quoteOfSource(md, at, at + 9, 0)!;
+  expect(quote.text).toBe('😀');
+  expect(quoteSpan(md, quote)).toEqual({ start: at, end: at + 9 });
+});

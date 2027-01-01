@@ -163,8 +163,8 @@ export function displayTitle(title: unknown, body: string | undefined): string {
   const custom = typeof title === 'string' ? title.trim() : '';
   if (custom) return custom;
   const lines = body?.split('\n');
-  const cover = /^!\[cover:\s*([^\]]*)\]\(.+\)\s*$/i.exec(lines?.[0] ?? '');
-  const first = lines?.find((l, i) => (i !== 0 || !cover) && l.trim() !== '') || cover?.[1];
+  const cover = /^!\[cover:([^\]]*)\]\(.+\)\s*$/i.exec(lines?.[0] ?? '');
+  const first = lines?.find((l, i) => (i !== 0 || !cover) && l.trim() !== '') || cover?.[1]?.trimStart();
   return first ? unmarked(first.replace(/^\s*#{1,6}\s+/, '')).trim() : '';
 }
 

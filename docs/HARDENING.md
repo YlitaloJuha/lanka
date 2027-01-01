@@ -56,7 +56,7 @@ What Lanka does to keep your data safe, in the desktop app's engine and on a tea
 
 - **Updates** come from the GitHub release through Tauri's updater (`apps/desktop-rs/src/updates.rs`), which checks each download against the owner's minisign key built into the app; without that key the app only points at the release.
 - **Builds:** the desktop app is Tauri 2 and its engine Rust, built from `Cargo.lock` with the toolchain `rust-toolchain.toml` pins.
-- **Checks:** CI runs lint, types, unit tests with coverage, a licence check, `pnpm audit --prod` and the browser tests. Dependabot proposes grouped updates each Monday for npm, the Rust crates (`Cargo.lock`) and Actions, and its alerts cover both lock files; every change asks the owner for review.
+- **Checks:** CI runs lint, types, unit tests with coverage, a licence check, `pnpm audit --prod` and the browser tests. Dependabot proposes grouped updates each month for npm, the Rust crates (`Cargo.lock`) and Actions, and its alerts cover both lock files; every change asks the owner for review.
 
 ## Not built
 

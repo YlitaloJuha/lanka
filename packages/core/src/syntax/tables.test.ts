@@ -163,3 +163,12 @@ describe('cellEdit keeps a table’s structure', () => {
     expect(cellEdit(t, 4, 5, '')).toEqual([]);
   });
 });
+
+it('requires a valid delimiter in every column with or without outer pipes', () => {
+  const delimiter = (line: string) => tableLines('one|two\n' + line)[1]!.delimiter;
+  expect(delimiter('  | :--- | --: |  ')).toBe(true);
+  expect(delimiter(' :---: | - ')).toBe(true);
+  expect(delimiter('| --- |   |')).toBe(false);
+  expect(delimiter(' --- || --- ')).toBe(false);
+  expect(delimiter(' --- \\| --- ')).toBe(false);
+});

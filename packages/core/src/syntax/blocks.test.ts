@@ -8,7 +8,8 @@ const shown = (r: { md: string; anchor: number; head: number }) =>
 /** Picks `id` for the `/query` that ends the text before `|`. */
 function pick(text: string, id: BlockId) {
   const at = text.indexOf('|');
-  const md = text.replace('|', '');
+  if (at < 0) throw new Error('Expected a cursor marker');
+  const md = text.slice(0, at) + text.slice(at + 1);
   const from = md.lastIndexOf('/', at);
   return shown(insertBlock(md, from, at, id));
 }

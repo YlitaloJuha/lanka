@@ -8,7 +8,7 @@ use std::path::Path;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
-/// Undefined without real safe storage. A key the system can't open any more is replaced: its sessions show signed out.
+/// Without access to an existing key, use session-only storage and leave the file for a later restart.
 /// `LANKA_DESKTOP_VAULT=off`: none. An e2e build's `=test`: the system's store stays untouched, and the password is
 /// `LANKA_DESKTOP_VAULT_TEST_PASSWORD` (the desktop e2e; a rebuilt test binary would meet the Keychain's access prompt).
 pub fn vault_key(app_data: &Path) -> Option<Vec<u8>> {
@@ -17,13 +17,19 @@ pub fn vault_key(app_data: &Path) -> Option<Vec<u8>> {
         return None;
     }
     let store = SafeStorage::open(app_data, mode == "test")?;
+    open_vault(app_data, &store)
+}
+
+fn open_vault(app_data: &Path, store: &SafeStorage) -> Option<Vec<u8>> {
     let file = app_data.join("vault.key");
-    if let Ok(sealed) = fs::read(&file)
-        && let Some(text) = store.decrypt(&sealed)
-        && let Ok(key) = STANDARD.decode(text.trim())
-        && key.len() == 32
-    {
-        return Some(key);
+    match fs::read(&file) {
+        Ok(sealed) => {
+            let text = store.decrypt(&sealed)?;
+            let key = STANDARD.decode(text.trim()).ok()?;
+            return (key.len() == 32).then_some(key);
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return None,
     }
     let mut key = vec![0u8; 32];
     getrandom::fill(&mut key).ok()?;
@@ -59,24 +65,27 @@ impl SafeStorage {
     /// The Keychain items, by name (the first is the older name).
     const NAMES: [(&str, &str); 2] = [("@lanka/desktop Safe Storage", "@lanka/desktop Key"), ("Lanka Safe Storage", "Lanka Key")];
 
-    fn open(_app_data: &Path, test: bool) -> Option<SafeStorage> {
+    fn open(app_data: &Path, test: bool) -> Option<SafeStorage> {
         use security_framework::passwords::{get_generic_password, set_generic_password};
         if test {
             return test_password().map(|p| SafeStorage { key: mac_key(&p) });
         }
-        let names = &Self::NAMES;
-        let found = names.iter().find_map(|(service, account)| get_generic_password(service, account).ok());
-        let password = match found {
-            Some(p) => p,
-            None => {
-                let mut raw = [0u8; 16];
-                getrandom::fill(&mut raw).ok()?;
-                let p = STANDARD.encode(raw).into_bytes();
-                let (service, account) = names[0];
-                set_generic_password(service, account, &p).ok()?;
-                p
+        const ITEM_NOT_FOUND: i32 = -25300; // errSecItemNotFound
+        for (service, account) in Self::NAMES {
+            match get_generic_password(service, account) {
+                Ok(password) => return Some(SafeStorage { key: mac_key(&password) }),
+                Err(e) if e.code() == ITEM_NOT_FOUND => {}
+                Err(_) => return None,
             }
-        };
+        }
+        if app_data.join("vault.key").try_exists().ok()? {
+            return None;
+        }
+        let mut raw = [0u8; 16];
+        getrandom::fill(&mut raw).ok()?;
+        let password = STANDARD.encode(raw).into_bytes();
+        let (service, account) = Self::NAMES[0];
+        set_generic_password(service, account, &password).ok()?;
         Some(SafeStorage { key: mac_key(&password) })
     }
 
@@ -144,25 +153,28 @@ impl SafeStorage {
             return Some(SafeStorage { key });
         }
         let file = app_data.join("window").join("Local State");
-        let mut state: serde_json::Value = fs::read_to_string(&file)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_else(|| serde_json::json!({}));
-        if let Some(sealed) = state["os_crypt"]["encrypted_key"].as_str().and_then(|k| STANDARD.decode(k).ok())
-            && let Some(key) = sealed.strip_prefix(b"DPAPI").and_then(dpapi::unprotect)
-            && let Ok(key) = <[u8; 32]>::try_from(key.as_slice())
+        let mut state: serde_json::Value = match fs::read_to_string(&file) {
+            Ok(text) => serde_json::from_str(&text).ok()?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+            Err(_) => return None,
+        };
+        let fields = state.as_object_mut()?;
+        if let Some(crypt) = fields.get("os_crypt")
+            && let Some(encoded) = crypt.as_object()?.get("encrypted_key")
         {
-            return Some(SafeStorage { key });
+            let sealed = STANDARD.decode(encoded.as_str()?).ok()?;
+            let key = dpapi::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
+            return Some(SafeStorage { key: key.try_into().ok()? });
+        }
+        if app_data.join("vault.key").try_exists().ok()? {
+            return None;
         }
         let mut key = [0u8; 32];
         getrandom::fill(&mut key).ok()?;
         let sealed = [b"DPAPI".as_slice(), &dpapi::protect(&key)?].concat();
-        if !state.is_object() {
-            state = serde_json::json!({});
-        }
-        state["os_crypt"] = serde_json::json!({ "encrypted_key": STANDARD.encode(sealed) });
+        state["os_crypt"]["encrypted_key"] = serde_json::json!(STANDARD.encode(sealed));
         fs::create_dir_all(file.parent()?).ok()?;
-        fs::write(&file, state.to_string()).ok()?;
+        write_private(&file, state.to_string().as_bytes()).ok()?;
         Some(SafeStorage { key })
     }
 
@@ -265,6 +277,41 @@ mod tests {
         assert_eq!(mac_open(&key, &sealed).as_deref(), Some("hello"));
         assert_eq!(mac_open(&mac_key(b"other"), &sealed), None);
         assert_eq!(mac_open(&key, b"v11whatever"), None);
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    #[test]
+    fn unavailable_or_unrecognized_keys_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("vault.key");
+        fn fresh<const N: usize>() -> [u8; N] {
+            let mut key = [0; N];
+            getrandom::fill(&mut key).unwrap();
+            key
+        }
+        let store = SafeStorage { key: fresh() };
+        let other = SafeStorage { key: fresh() };
+        let original = open_vault(dir.path(), &store).unwrap();
+        let sealed = fs::read(&file).unwrap();
+        assert!(open_vault(dir.path(), &other).is_none());
+        assert!(fs::read(&file).unwrap() == sealed);
+        assert!(open_vault(dir.path(), &store).unwrap() == original);
+        fs::write(&file, b"unrecognized format").unwrap();
+        assert!(open_vault(dir.path(), &store).is_none());
+        assert_eq!(fs::read(&file).unwrap(), b"unrecognized format");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn malformed_local_state_is_preserved() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("window").join("Local State");
+        fs::create_dir(file.parent().unwrap()).unwrap();
+        for bad in ["{", "[]", r#"{"os_crypt":{"encrypted_key":"unavailable"}}"#] {
+            fs::write(&file, bad).unwrap();
+            assert!(SafeStorage::open(dir.path(), false).is_none());
+            assert_eq!(fs::read_to_string(&file).unwrap(), bad);
+        }
     }
 
     #[test]

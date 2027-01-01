@@ -194,7 +194,7 @@ function identifiers(expr: string): string[] {
 /** A plain number literal, as Swift's `Double(String)` accepts it. */
 export function parseNumber(text: string): number | undefined {
   const t = text.trim();
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) && !/^[+-]?(inf|infinity|nan)$/i.test(t)) return undefined;
+  if (!/^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(t) && !/^[+-]?(inf|infinity|nan)$/i.test(t)) return undefined;
   return Number(t.replace(/^([+-]?)inf(inity)?$/i, '$1Infinity'));
 }
 

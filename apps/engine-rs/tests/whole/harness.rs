@@ -319,7 +319,7 @@ pub fn request(port: u16, method: &str, path: &str, headers: &[(&str, String)], 
         let sent = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(payload.as_bytes()));
         let read = stream.read_to_end(&mut raw);
         let Some(split) = raw.windows(4).position(|w| w == b"\r\n\r\n") else {
-            assert!(sent.is_err() || read.is_err(), "no answer to {method} {path}");
+            assert!(sent.is_err() || read.is_err(), "no answer to {method} request");
             continue;
         };
         let head = String::from_utf8_lossy(&raw[..split]).into_owned();
@@ -335,7 +335,7 @@ pub fn request(port: u16, method: &str, path: &str, headers: &[(&str, String)], 
             body: String::from_utf8_lossy(&bytes).into_owned(),
         };
     }
-    panic!("{method} {path}: the connection kept resetting");
+    panic!("connection reset repeatedly during {method} request");
 }
 
 fn unchunk(mut rest: &[u8]) -> Vec<u8> {

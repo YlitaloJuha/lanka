@@ -66,7 +66,8 @@ function blocks(lines: string[], open: Open): Node[] {
       out.push(el('pre', '', el('code', '', body.join('\n'))));
       continue;
     }
-    if (!line.trim() || /^\s*<!--.*-->\s*$/.test(line)) {
+    const trimmed = line.trim();
+    if (!trimmed || (trimmed.length >= 7 && trimmed.startsWith('<!--') && trimmed.endsWith('-->'))) {
       flush();
       continue;
     }

@@ -55,7 +55,7 @@ export function iconsByPack(names: string[]): Map<string, string[]> {
 /** Image shapes with a frame (`form`) in a flowchart's text: shape id → frame. Mermaid draws none; Lanka paints it. */
 export function pictureFrames(code: string): Map<string, IconForm> {
   const out = new Map<string, IconForm>();
-  for (const m of code.matchAll(/([\w-]+)@\{([^}\n]*)\}/g)) {
+  for (const m of code.matchAll(/(?<![\w-])([\w-]+)@\{([^}\n]*)\}/g)) {
     const body = m[2]!;
     const form = /\bform\s*:\s*"?(square|circle|rounded)"?/.exec(body)?.[1] as IconForm | undefined;
     if (form && /\bimg\s*:/.test(body)) out.set(m[1]!, form);
