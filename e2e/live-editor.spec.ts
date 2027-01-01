@@ -86,13 +86,18 @@ test("another person sees the live editor's typing, through the host", async ({ 
   await expect(editor(ann)).toBeFocused();
   await ann.keyboard.type('# Budget\n\nCosts are **high**');
   await expect(lineWith(ann, 'Budget')).toHaveText('Budget');
+  await expect(lineWith(ann, 'Costs are')).toContainText('high');
 
+  // Bea joins after the first edit. Check delivery before checking how her editor formats it.
   await bea.goto(`/c/${id}`);
+  await expect(bea.locator('.react-flow')).toBeVisible();
   const note = bea.getByRole('group', { name: 'Note: Budget' });
+  await expect(note).toBeVisible({ timeout: 15_000 });
+  await expect(note).toContainText('Costs are high', { timeout: 15_000 });
   await expect(note.locator('.cm-lk-strong')).toHaveText('high');
 
   await ann.keyboard.type(' this year');
-  await expect(note).toContainText('Costs are high this year');
+  await expect(note).toContainText('Costs are high this year', { timeout: 15_000 });
 });
 
 test('flowcharts, tables, callouts and math show formatted; their Markdown opens where the caret goes (not a table’s)', async ({ page }) => {
