@@ -820,7 +820,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-@codemirror/view 6.44.3
+@codemirror/view 6.44.5
 Licence: MIT
 By: Marijn Haverbeke
 
@@ -1047,7 +1047,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------------
-@hocuspocus/common 4.10.0
+@hocuspocus/common 4.11.0
 Licence: MIT
 Home: https://hocuspocus.dev
 
@@ -1074,7 +1074,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-@hocuspocus/provider 4.10.0
+@hocuspocus/provider 4.11.0
 Licence: MIT
 Home: https://hocuspocus.dev
 
@@ -1994,7 +1994,7 @@ MIT License
     SOFTWARE
 
 ------------------------------------------------------------------------------
-@types/react 19.3.3
+@types/react 19.3.4
 Licence: MIT
 Home: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react
 
@@ -3120,7 +3120,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-lucide-react 1.90.0
+lucide-react 1.96.0
 Licence: ISC
 By: Eric Fennis
 Home: https://lucide.dev
