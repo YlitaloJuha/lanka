@@ -162,7 +162,7 @@ fn iso_of(v: &rusqlite::types::Value) -> String {
             .or_else(|| {
                 t.parse::<jiff::civil::DateTime>()
                     .ok()
-                    .and_then(|d| d.to_zoned(jiff::tz::TimeZone::UTC).ok())
+                    .and_then(|d| d.to_zoned_datetime(jiff::tz::TimeZone::UTC).ok())
                     .map(|d| d.timestamp().as_millisecond())
             })
             .map(super::iso)

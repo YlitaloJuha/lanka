@@ -26,7 +26,7 @@ pub fn bytes(n: u64) -> String {
 /// Local time, minutes.
 pub fn when(iso: &str) -> String {
     match iso.parse::<Timestamp>() {
-        Ok(d) => d.to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string(),
+        Ok(d) => d.to_zoned_datetime(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string(),
         Err(_) => iso.to_string(),
     }
 }

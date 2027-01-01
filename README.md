@@ -6,6 +6,11 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/status-early%20alpha-b45309" alt="Early alpha"><br>
+  Lanka is in early alpha. Back up your library before trying Lanka with a team.
+</p>
+
+<p align="center">
   <b>Plan, spec and track engineering projects on one live canvas.</b><br>
   Map out the project with your team. Work through the details together, then turn notes and diagram steps into tasks on your Kanban board.
 </p>

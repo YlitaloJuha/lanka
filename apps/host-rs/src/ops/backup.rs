@@ -9,7 +9,7 @@ use crate::Host;
 use crate::base::db::SCHEMA_VERSION;
 use crate::base::lock::{FolderLock, folder_in_use, make_private_dir, set_private};
 use crate::blobs::hash_ok;
-use jiff::{Timestamp, Zoned, tz::AmbiguousOffset};
+use jiff::{Timestamp, ZonedDateTime, tz::AmbiguousOffset};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -93,10 +93,10 @@ fn iso(at: Timestamp) -> String {
 }
 
 /// The next time the local clock shows `hour`:00, after `now`.
-pub fn next_run(now: &Zoned, hour: u32) -> Zoned {
+pub fn next_run(now: &ZonedDateTime, hour: u32) -> ZonedDateTime {
     let mut day = now.date();
     loop {
-        let candidate = now.time_zone().to_ambiguous_zoned(day.at(hour as i8, 0, 0, 0));
+        let candidate = now.time_zone().to_ambiguous_zoned_datetime(day.at(hour as i8, 0, 0, 0));
         if !matches!(candidate.offset(), AmbiguousOffset::Gap { .. })
             && let Ok(at) = candidate.earlier()
             && at > *now
@@ -322,7 +322,7 @@ impl BackupService {
         timer
             .as_ref()
             .filter(|(_, task)| !task.is_finished())
-            .map(|(hour, _)| iso(next_run(&Zoned::now(), *hour).timestamp()))
+            .map(|(hour, _)| iso(next_run(&ZonedDateTime::now(), *hour).timestamp()))
     }
 
     /// Stops the nightly schedule.
@@ -436,7 +436,7 @@ pub fn schedule(host: &std::sync::Arc<Host>, hour: u32) {
     let weak = std::sync::Arc::downgrade(host);
     let task = tokio::spawn(async move {
         loop {
-            let at = next_run(&Zoned::now(), hour);
+            let at = next_run(&ZonedDateTime::now(), hour);
             let wait = std::time::Duration::try_from(at.timestamp().duration_since(Timestamp::now())).unwrap_or_default();
             tokio::time::sleep(wait).await;
             let Some(host) = weak.upgrade() else { return };
@@ -461,17 +461,23 @@ mod tests {
 
     #[test]
     fn backup_skips_a_missing_hour_and_uses_the_first_repeated_hour() {
-        let spring: Zoned = "2026-03-08T01:30-05:00[America/New_York]".parse().unwrap();
+        let spring: ZonedDateTime = "2026-03-08T01:30-05:00[America/New_York]".parse().unwrap();
         assert_eq!(next_run(&spring, 2).timestamp(), "2026-03-09T06:00:00Z".parse::<Timestamp>().unwrap());
-        let fall: Zoned = "2026-11-01T00:30-04:00[America/New_York]".parse().unwrap();
+        let fall: ZonedDateTime = "2026-11-01T00:30-04:00[America/New_York]".parse().unwrap();
         assert_eq!(next_run(&fall, 1).timestamp(), "2026-11-01T05:00:00Z".parse::<Timestamp>().unwrap());
     }
 
     #[test]
     fn the_next_run_is_the_next_time_the_clock_shows_the_hour() {
-        let now = date(2026, 12, 1).at(2, 30, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap();
-        assert_eq!(next_run(&now, 3), date(2026, 12, 1).at(3, 0, 0, 0).to_zoned(now.time_zone().clone()).unwrap());
-        assert_eq!(next_run(&now, 2), date(2026, 12, 2).at(2, 0, 0, 0).to_zoned(now.time_zone().clone()).unwrap());
+        let now = date(2026, 12, 1).at(2, 30, 0, 0).to_zoned_datetime(jiff::tz::TimeZone::system()).unwrap();
+        assert_eq!(
+            next_run(&now, 3),
+            date(2026, 12, 1).at(3, 0, 0, 0).to_zoned_datetime(now.time_zone().clone()).unwrap()
+        );
+        assert_eq!(
+            next_run(&now, 2),
+            date(2026, 12, 2).at(2, 0, 0, 0).to_zoned_datetime(now.time_zone().clone()).unwrap()
+        );
         assert_eq!(stamp("2026-12-01T03:04:05Z".parse().unwrap()), "20261201-030405");
     }
 

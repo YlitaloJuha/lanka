@@ -23480,7 +23480,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-http 1.5.0
+http 1.6.0
 Licence: MIT OR Apache-2.0
 By: Alex Crichton <alex@alexcrichton.com>, Carl Lerche <me@carllerche.com>, Sean McArthur <sean@seanmonstar.com>
 Home: https://github.com/hyperium/http
@@ -28690,7 +28690,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-libc 0.2.191
+libc 0.2.192
 Licence: MIT OR Apache-2.0
 Home: https://github.com/rust-lang/libc
 
@@ -31346,7 +31346,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-notify 9.0.0
+notify 9.0.1
 Licence: CC0-1.0
 By: Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
 Home: https://github.com/notify-rs/notify.git
@@ -36045,7 +36045,7 @@ Home: https://github.com/r-efi/r-efi
 No licence file in the crate: the standard MIT text is at the end of this file.
 
 ------------------------------------------------------------------------------
-rand 0.10.4
+rand 0.10.5
 Licence: MIT OR Apache-2.0
 By: The Rand Project Developers, The Rust Project Developers
 Home: https://github.com/rust-random/rand
@@ -49123,7 +49123,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 
 ------------------------------------------------------------------------------
-tokio 1.54.1
+tokio 1.55.0
 Licence: MIT
 By: Tokio Contributors <team@tokio.rs>
 Home: https://github.com/tokio-rs/tokio
@@ -49694,7 +49694,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-toml_edit 0.25.21+spec-1.1.0
+toml_edit 0.25.22+spec-1.1.0
 Licence: MIT OR Apache-2.0
 Home: https://github.com/toml-rs/toml
 
@@ -54149,7 +54149,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-uuid 1.29.3
+uuid 1.30.0
 Licence: Apache-2.0 OR MIT
 Home: https://github.com/uuid-rs/uuid
 
@@ -64570,7 +64570,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 ------------------------------------------------------------------------------
-zip 9.9.0
+zip 9.10.1
 Licence: MIT
 By: Mathijs van de Nes <git@mathijs.vd-nes.nl>, Marli Frost <marli@frost.red>, Ryan Levick <ryan.levick@gmail.com>, Chris Hennick <hennickc@amazon.com>
 Home: https://github.com/zip-rs/zip2
