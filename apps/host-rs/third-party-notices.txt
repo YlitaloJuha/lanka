@@ -9417,7 +9417,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-email_address 0.2.10
+email_address 0.3.1
 Licence: MIT OR Apache-2.0
 Home: https://github.com/johnstonskj/rust-email_address.git
 
@@ -11999,7 +11999,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-flate2 1.1.11
+flate2 1.2.0
 Licence: MIT OR Apache-2.0
 By: Alex Crichton <alex@alexcrichton.com>, Josh Triplett <josh@joshtriplett.org>
 Home: https://github.com/rust-lang/flate2-rs
@@ -17792,7 +17792,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-hyper-util 0.1.22
+hyper-util 0.1.23
 Licence: MIT
 By: Sean McArthur <sean@seanmonstar.com>
 Home: https://github.com/hyperium/hyper-util
@@ -19548,7 +19548,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-jiff 1.0.3
+jiff 1.1.1
 Licence: Unlicense OR MIT
 By: Andrew Gallant <jamslam@gmail.com>
 Home: https://github.com/BurntSushi/jiff
@@ -19612,7 +19612,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-jiff-static 1.0.3
+jiff-static 1.1.1
 Licence: Unlicense OR MIT
 By: Andrew Gallant <jamslam@gmail.com>
 Home: https://github.com/BurntSushi/jiff
@@ -20193,13 +20193,13 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-lettre 0.11.26
+lettre 0.11.27
 Licence: MIT
-By: Alexis Mousset <contact@amousset.me>, Paolo Barbolini <paolo@paolo565.org>
+By: Alexis Mousset <contact@amousset.me>, Paolo Barbolini <paolo@paolobarbolini.it>
 Home: https://github.com/lettre/lettre
 
 Copyright (c) 2014-2024 Alexis Mousset <contact@amousset.me>
-Copyright (c) 2019-2025 Paolo Barbolini <paolo@paolo565.org>
+Copyright (c) 2019-2026 Paolo Barbolini <paolo@paolobarbolini.it>
 Copyright (c) 2018 K. <kayo@illumium.org>
 
 Permission is hereby granted, free of charge, to any
@@ -26389,7 +26389,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-reqwest 0.13.5
+reqwest 0.13.6
 Licence: MIT OR Apache-2.0
 By: Sean McArthur <sean@seanmonstar.com>
 Home: https://github.com/seanmonstar/reqwest
@@ -34976,7 +34976,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 ------------------------------------------------------------------------------
-tokio 1.55.0
+tokio 1.55.1
 Licence: MIT
 By: Tokio Contributors <team@tokio.rs>
 Home: https://github.com/tokio-rs/tokio
@@ -35325,7 +35325,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-tower-http 0.6.11
+tower-http 0.7.1
 Licence: MIT
 By: Tower Maintainers <team@tower-rs.com>
 Home: https://github.com/tower-rs/tower-http
@@ -44731,15 +44731,15 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-@fontsource-variable/inter 5.3.1
+@fontsource-variable/inter 6.0.1
 Licence: OFL-1.1
 Home: https://fontsource.org/fonts/inter
 
-Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
@@ -44755,7 +44755,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
+fonts, including any derivative works, can be bundled, embedded, 
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The

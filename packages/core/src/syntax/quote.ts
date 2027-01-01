@@ -81,6 +81,11 @@ function joined(parts: Traced[]): Traced {
   return out;
 }
 
+function replacement(t: Traced, start: number, end: number, s: string): Traced {
+  if (t.from === UNTRACED) return { s, from: UNTRACED, to: UNTRACED };
+  return { s, from: Array.from({ length: s.length }, () => t.from[start]!), to: Array.from({ length: s.length }, () => t.to[end - 1]!) };
+}
+
 /** Every match of `re` (flags `dg`) replaced by what `make` gives: new text stands for the whole match, `group(n)` keeps a group as it is. */
 function sub(t: Traced, re: RegExp, make: (m: RegExpExecArray, group: (n: number) => Traced) => Traced | string): Traced {
   const parts: Traced[] = [];
@@ -92,9 +97,7 @@ function sub(t: Traced, re: RegExp, make: (m: RegExpExecArray, group: (n: number
     const group = (n: number) => (m.indices![n] ? part(t, m.indices![n]![0], m.indices![n]![1]) : NOTHING);
     const end = m.index + m[0].length;
     const got = make(m, group);
-    if (typeof got !== 'string') parts.push(got);
-    else if (t.from === UNTRACED) parts.push({ s: got, from: UNTRACED, to: UNTRACED });
-    else parts.push({ s: got, from: Array.from({ length: got.length }, () => t.from[m.index]!), to: Array.from({ length: got.length }, () => t.to[end - 1]!) });
+    parts.push(typeof got === 'string' ? replacement(t, m.index, end, got) : got);
     last = end;
   }
   if (!parts.length) return t;
@@ -194,29 +197,140 @@ function withoutComments(t: Traced): Traced {
   return at ? joined([...parts, part(t, at, t.s.length)]) : t;
 }
 
+function withoutClosingHashes(t: Traced): Traced {
+  const end = t.s.trimEnd().length;
+  let i = end;
+  while (t.s[i - 1] === '#') i--;
+  if (i === end) return t;
+  const start = t.s.slice(0, i).trimEnd().length;
+  return start < i ? part(t, 0, start) : t;
+}
+
+// Keep the widest opening delimiter that can close around at least one character.
+function hideCode(t: Traced, code: Traced[]): Traced {
+  if (!t.s.includes('`')) return t;
+  const runs = Array.from(t.s.matchAll(/`+|[\u2028\u2029]/g), (m) => ({ at: m.index, width: m[0][0] === '`' ? m[0].length : 0, later: 0 }));
+  let widest = 0;
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const run = runs[i]!;
+    run.later = widest;
+    widest = run.width ? Math.max(widest, run.width) : 0;
+  }
+  const parts: Traced[] = [];
+  let last = 0;
+  for (let i = 0; i < runs.length; i++) {
+    const open = runs[i]!;
+    const within = Math.floor((open.width - 1) / 2);
+    const width = Math.min(open.width, Math.max(within, open.later));
+    if (!width) continue;
+    if (width > within) {
+      i++;
+      while (runs[i]!.width < width) i++;
+    }
+    const end = runs[i]!.at + runs[i]!.width;
+    const body = part(t, open.at + width, end - width);
+    const marker = `\u0001${code.push(body.s.trim() ? trimmed(body) : body) - 1}\u0002`;
+    parts.push(part(t, last, open.at), replacement(t, open.at, end, marker));
+    last = end;
+  }
+  return last ? joined([...parts, part(t, last, t.s.length)]) : t;
+}
+
+// End of a link destination starting at each offset, or zero. Skip parenthesised segments and allow a final quoted title.
+function destinationEnds(s: string): Uint32Array {
+  const ends = new Uint32Array(s.length + 1);
+  let close = s.length;
+  let quote = s.length;
+  let titleEnd = 0;
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = s[i]!;
+    if (c === ')') {
+      close = i;
+      ends[i] = i + 1;
+    } else if (c === '(') ends[i] = close < s.length ? ends[close + 1]! : 0;
+    else if (/\s/.test(c)) {
+      const next = s[i + 1] ?? '';
+      ends[i] = next === '"' ? titleEnd : /\s/.test(next) ? ends[i + 1]! : 0;
+    } else {
+      if (c === '"') {
+        titleEnd = s[quote + 1] === ')' ? quote + 2 : 0;
+        quote = i;
+      }
+      ends[i] = ends[i + 1]!;
+    }
+  }
+  return ends;
+}
+
+function brackets(t: Traced, kind: 'image' | 'link' | 'reference'): Traced {
+  const open = kind === 'image' ? '![' : '[';
+  if (!t.s.includes(open) || (kind === 'link' && !t.s.includes(']('))) return t;
+  const destinations = kind === 'link' ? destinationEnds(t.s) : undefined;
+  const lastClose = kind === 'image' ? t.s.lastIndexOf(')') : -1;
+  const parts: Traced[] = [];
+  let last = 0;
+  let at = 0;
+  while (at < t.s.length) {
+    const start = t.s.indexOf(open, at);
+    if (start < 0) break;
+    const label = start + open.length;
+    const close = t.s.indexOf(']', label);
+    if (close < 0) break;
+    at = close + 1;
+    let end = 0;
+    if (t.s[at] === '(') {
+      if (destinations) end = destinations[at + 1]!;
+      else if (at < lastClose) end = t.s.indexOf(')', at + 1) + 1;
+    } else if (t.s[at] === '[' && !destinations && (kind === 'image' || label < close)) {
+      end = t.s.indexOf(']', at + 1) + 1;
+      if (!end) break;
+    }
+    if (!end) continue;
+    parts.push(part(t, last, start));
+    if (kind !== 'image') parts.push(part(t, label, close));
+    last = at = end;
+  }
+  return last ? joined([...parts, part(t, last, t.s.length)]) : t;
+}
+
+function angles(t: Traced, kind: 'address' | 'tag'): Traced {
+  if (!t.s.includes('<')) return t;
+  const open = kind === 'address' ? /<(?:https?|mailto):/g : /<\/?[A-Za-z]/g;
+  const parts: Traced[] = [];
+  let last = 0;
+  for (let m = open.exec(t.s); m; m = open.exec(t.s)) {
+    const start = open.lastIndex;
+    let end = start;
+    while (end < t.s.length && t.s[end] !== '>' && (kind === 'tag' || !/\s/.test(t.s[end]!))) end++;
+    open.lastIndex = end + 1;
+    if (t.s[end] !== '>' || (kind === 'address' && end === start)) continue;
+    parts.push(part(t, last, m.index));
+    if (kind === 'address') parts.push(part(t, m.index + 1, end));
+    last = end + 1;
+  }
+  return last ? joined([...parts, part(t, last, t.s.length)]) : t;
+}
+
 function wordsOfLine(line: string, base: number | undefined, cells: boolean): Traced {
   let t = traced(line, base);
   // A single oversized line stays searchable with exact offsets, without repeated inline parsing.
   if (line.length > LIMITS.text) return t;
-  t = sub(sub(t, /^\s*(?:>\s?)+/dg, dropped), /^\[![A-Za-z]+\][ \t]*[+-]?[ \t]*/dg, dropped);
+  t = sub(sub(t, /^\s*(?:>\s?)+/dg, dropped), /^\[![A-Za-z]+\][ \t]*(?:[+-][ \t]*)?/dg, dropped);
   if (/^\s{0,3}\[[^\]]+\]:\s*\S/.test(t.s)) return NOTHING;
   if (/^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,}|=+)\s*$/.test(t.s)) return NOTHING;
-  t = sub(sub(t, /^\s{0,3}#{1,6}(?:\s+|$)/dg, dropped), /\s+#+\s*$/dg, dropped);
+  t = withoutClosingHashes(sub(t, /^\s{0,3}#{1,6}(?:\s+|$)/dg, dropped));
   t = sub(sub(t, /^\s*(?:[-*+]|\d{1,9}[.)])\s+/dg, dropped), /^\[[ xX]\]\s+/dg, dropped);
   // Computed values aren't quoted: they change when other notes do
   for (const m of findInlineMath(t.s).reverse()) t = joined([part(t, 0, m.location), { s: ' ', from: [t.from[m.location]!], to: [t.to[m.location + m.length - 1]!] }, part(t, m.location + m.length, t.s.length)]);
   // Inline code keeps its text as written
   const code: Traced[] = [];
-  t = sub(t, /(`+)(.+?)\1(?!`)/dg, (_, group) => {
-    const body = group(2);
-    return `\u0001${code.push(body.s.trim() ? trimmed(body) : body) - 1}\u0002`;
-  });
+  t = hideCode(t, code);
   t = withoutComments(t);
-  t = sub(t, /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/dg, dropped);
-  t = sub(t, /<((?:https?|mailto):[^>\s]+)>/dg, keep(1));
-  t = sub(t, /\[([^\]]*)\]\((?:[^()\s]|\([^)]*\))*(?:\s+"[^"]*")?\)/dg, keep(1));
-  t = sub(t, /\[([^\]]+)\]\[[^\]]*\]/dg, keep(1));
-  t = sub(t, /<\/?[A-Za-z][^>]*>/dg, dropped);
+  t = brackets(t, 'image');
+  t = angles(t, 'address');
+  t = brackets(t, 'link');
+  t = brackets(t, 'reference');
+  t = angles(t, 'tag');
   for (let k = 0; k < 3; k++) {
     t = sub(t, MARKS_AT, keep(2));
     t = sub(t, /(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/dg, keep(2));

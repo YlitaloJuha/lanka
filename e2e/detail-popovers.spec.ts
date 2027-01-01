@@ -31,13 +31,24 @@ const centre = async (l: { boundingBox(): Promise<{ x: number; y: number; width:
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
+// Keep the app's hover timer still while Playwright crosses the process boundary.
+// On a busy runner even a short real-time wait can overshoot the whole delay.
+async function timedChips(page: Page, request: Parameters<typeof apiNote>[0], title: string) {
+  const start = Date.UTC(2027, 0, 1, 12);
+  await page.clock.install({ time: start });
+  const chips = await twoTracked(page, request, title);
+  await page.clock.pauseAt(start + 60_000);
+  return chips;
+}
+
 test('a detail popover opens on hover after a moment and closes on leave', async ({ page, request }) => {
-  const { login } = await twoTracked(page, request, 'E2E Detail hover');
+  const { login } = await timedChips(page, request, 'E2E Detail hover');
   const tip = page.getByRole('tooltip');
   const at = await centre(login);
   await page.mouse.move(at.x, at.y);
-  await page.waitForTimeout(DELAY_MS / 3);
+  await page.clock.runFor(DELAY_MS - 1);
   await expect(tip).toHaveCount(0);
+  await page.clock.runFor(1);
   await expect(tip).toBeVisible();
   await expect(tip).toContainText('In progress');
   await expect(tip).toContainText('High');
@@ -64,11 +75,12 @@ test('a detail popover opens at once on keyboard focus, describes it, and Esc cl
 });
 
 test('after one detail popover shows, its neighbours show at once until the pointer rests off them', async ({ page, request }) => {
-  const { login, billing } = await twoTracked(page, request, 'E2E Detail group');
+  const { login, billing } = await timedChips(page, request, 'E2E Detail group');
   const tip = page.getByRole('tooltip');
   const a = await centre(login);
   const b = await centre(billing);
   await page.mouse.move(a.x, a.y);
+  await page.clock.runFor(DELAY_MS);
   await expect(tip).toContainText('In progress');
 
   // Straight to the neighbour: no wait, no grow
@@ -79,10 +91,11 @@ test('after one detail popover shows, its neighbours show at once until the poin
   // Rest off them, and the next one waits again
   await page.mouse.move(b.x, b.y + 220);
   await expect(tip).toHaveCount(0);
-  await page.waitForTimeout(900);
+  await page.clock.runFor(900);
   await page.mouse.move(a.x, a.y);
-  await page.waitForTimeout(DELAY_MS / 3);
+  await page.clock.runFor(DELAY_MS - 1);
   await expect(tip).toHaveCount(0);
+  await page.clock.runFor(1);
   await expect(tip).toContainText('In progress');
   await expect(tip).not.toHaveClass(/is-quick/);
 });

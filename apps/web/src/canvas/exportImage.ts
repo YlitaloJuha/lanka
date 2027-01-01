@@ -52,6 +52,9 @@ async function draw<T>(wrapper: HTMLElement, b: Box, pad: number, pixelRatio: nu
     width,
     height,
     pixelRatio,
+    // Capture one canvas state. Yielding between nodes can mix in live edits
+    // while the controls are hidden and SVG paint is temporarily inlined.
+    cloneTimeSliceMs: 0,
     imagePlaceholder: PLACEHOLDER,
     // Controls and diagram click helpers stay out of the picture, and so do images the browser couldn't show
     filter: (el) => !(el instanceof Element && HIDDEN.some((c) => el.classList.contains(c))) && !(el instanceof HTMLImageElement && el.complete && el.naturalWidth === 0),
