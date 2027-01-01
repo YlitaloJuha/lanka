@@ -392,10 +392,23 @@ export function Swatches({ current, tone = 0, onPick }: { current?: ColorName | 
 
 /** A label as one line of text: `<br/>` becomes a space. */
 const plain = (label: string) => label.replace(/<br\s*\/?>/gi, ' ');
-/** A label as words: no line breaks, tags, Markdown-string ticks or Mermaid's entities. */
+/** Derive a plain-text canvas title. Keep unmatched brackets as written. */
+function labelText(label: string) {
+  const parts: string[] = [];
+  let at = 0;
+  while (at < label.length) {
+    const start = label.indexOf('<', at);
+    if (start < 0) break;
+    const end = label.indexOf('>', start + 1);
+    if (end < 0) break;
+    parts.push(label.slice(at, start));
+    at = end + 1;
+  }
+  return parts.join('') + label.slice(at);
+}
+
 const wordsOf = (label: string) =>
-  plain(label)
-    .replace(/<[^>]*>/g, '')
+  labelText(plain(label))
     .replace(/^`|`$/g, '')
     .replace(/[#&]quot;/g, '"')
     .replace(/[#&]lt;/g, '<')

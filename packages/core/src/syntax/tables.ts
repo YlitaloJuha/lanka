@@ -36,7 +36,7 @@ export type TableEdit =
 
 // --- Reading ---
 
-const DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const DELIMITER_CELL = /^:?-+:?$/;
 
 /** One line as its pipes left it: an indent, an optional pipe before and after, the parts between. */
 interface RawLine {
@@ -54,7 +54,7 @@ function splitLine(line: string): RawLine {
     else if (line[i] === '|') pipes.push(i);
   }
   const first = line.search(/\S/);
-  const last = line.length - 1 - (line.match(/\s*$/)?.[0].length ?? 0);
+  const last = line.trimEnd().length - 1;
   const lead = pipes[0] === first && first >= 0;
   const trail = pipes.length > (lead ? 1 : 0) && pipes[pipes.length - 1] === last;
   const indent = lead ? line.slice(0, first) : '';
@@ -87,7 +87,7 @@ export function tableLines(text: string): TableLine[] {
       cells.push({ from: at, to: at + seg.length, start: at + (words ? lead : Math.min(1, seg.length)), end: at + (words ? lead + words : Math.min(1, seg.length)) });
       at += seg.length + 1;
     }
-    out.push({ from, to: from + line.length, cells, delimiter: n === 1 && DELIMITER.test(line) });
+    out.push({ from, to: from + line.length, cells, delimiter: n === 1 && raw.segs.every((segment) => DELIMITER_CELL.test(segment.trim())) });
     from += line.length + 1;
   });
   return out;

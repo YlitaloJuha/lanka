@@ -196,7 +196,11 @@ mod tests {
             assert!(!net.is_match(v.html), "{}: {:?}", v.uri, net.find(v.html));
             assert!(!v.html.contains("fetch("), "{}", v.uri);
             for secret in ["lanka-engine", "Bearer", "x-lanka-as", "authorization"] {
-                assert!(!v.html.to_ascii_lowercase().contains(&secret.to_ascii_lowercase()), "{} holds {secret}", v.uri);
+                assert!(
+                    !v.html.to_ascii_lowercase().contains(&secret.to_ascii_lowercase()),
+                    "{} contains a disallowed credential marker",
+                    v.uri
+                );
             }
             assert!(!token.is_match(v.html), "{} holds a token", v.uri);
         }

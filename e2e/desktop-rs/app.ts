@@ -70,7 +70,9 @@ export class Win {
 
   /** `fn` runs in the page with `dom.ts`'s helpers as `d`; its (awaited) value comes back as JSON (an element: true). */
   async eval<T, A = undefined>(fn: (d: typeof DOM, arg: A) => T | Promise<T>, arg?: A): Promise<T> {
-    const js = `((${installDom})(), (async () => (${fn.toString()})(window.__lkDom, ${JSON.stringify(arg ?? null)}))())`;
+    // Keep the argument as JSON data, even when it contains quotes or a __proto__ field.
+    const data = encodeURIComponent(JSON.stringify(arg ?? null));
+    const js = `((${installDom})(), (async () => (${fn.toString()})(window.__lkDom, JSON.parse(decodeURIComponent("${data}"))))())`;
     if (process.env.E2E_DEBUG) console.log(new Date().toISOString().slice(14, 23), 'eval', fn.toString().slice(0, 60));
     // A script that leads to another page has no answer: done
     const answer = await ask(this.data, { op: 'eval', js }).catch((e: Error) => {

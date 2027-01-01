@@ -191,6 +191,6 @@ const FILE_PAGES: Partial<Record<GitHostKind, { blob: string; tree: string }>> =
 export function fileUrl(link: RepoLinkSpec, path: string, branch: string): string | undefined {
   const page = FILE_PAGES[link.kind];
   const folder = path.endsWith('/');
-  const parts = [...branch.split('/'), ...path.replace(/\/+$/, '').split('/')].filter(Boolean).map(encodeURIComponent);
+  const parts = [...branch.split('/'), ...path.split('/')].filter(Boolean).map(encodeURIComponent);
   return page && parts.length ? `${repoWebUrl(link)}/${folder ? page.tree : page.blob}/${parts.join('/')}` : undefined;
 }

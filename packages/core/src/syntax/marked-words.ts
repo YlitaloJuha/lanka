@@ -1,6 +1,7 @@
 // The highlighter on words: `==words==` is yellow, `==pink:words==` any other colour, on one line, formatting inside or not.
 // Also a line's inline structure, read as the renderer reads it, so writing shortcuts keep every other mark whole.
 
+import { LIMITS } from '../base/limits.ts';
 import { findInlineMath } from './evaluator.ts';
 import { MARKER_COLOURS, type MarkerColour } from '../base/marker-colours.ts';
 
@@ -112,6 +113,8 @@ function marksIn(line: string, pairs: InlinePair[], lo: number, hi: number, out:
 
 /** The formatting on one line: bold, italic, strikethrough, links, code, highlights, and what can't be split. */
 export function inlinePairs(line: string): InlinePair[] {
+  // Match quote extraction: keep oversized single lines intact as plain text.
+  if (line.length > LIMITS.text) return [];
   const pairs: InlinePair[] = [];
   const runs: Run[] = [];
   const brackets: number[] = [];

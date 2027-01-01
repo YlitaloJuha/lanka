@@ -73,7 +73,8 @@ export async function openView(page: Page, request: APIRequestContext, token: st
   });
   page.on('pageerror', (e) => problems.push(`error: ${e.message}`));
   page.on('request', (r) => {
-    if (!r.url().startsWith(HOST) && !r.url().startsWith(VIEW)) problems.push(`request: ${r.url()}`);
+    const { origin } = new URL(r.url());
+    if (origin !== HOST && origin !== VIEW) problems.push(`request: ${r.url()}`);
   });
   const first = !tokens.has(page);
   tokens.set(page, token);

@@ -56,7 +56,11 @@ export function parseRepoRef(url: string, link: RepoLinkSpec | string): ParsedRe
 }
 
 const URLS = /https?:\/\/[^\s<>()[\]{}"'`]+/gi;
-const dropTrail = (url: string) => url.replace(/[.,;:!?]+$/, '');
+function dropTrail(url: string): string {
+  let end = url.length;
+  while (end && '.,;:!?'.includes(url[end - 1]!)) end--;
+  return url.slice(0, end);
+}
 
 /** Every distinct http(s) link in a text, in order, at most `max` (a tracked note's links; the linked repo's are
  *  picked out when read, so changing hosts rewrites nothing). */

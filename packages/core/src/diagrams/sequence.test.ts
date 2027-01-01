@@ -204,3 +204,20 @@ describe('sequence diagrams: the layout', () => {
     expect(lay(CHAT)).toEqual(lay(CHAT));
   });
 });
+
+it('preserves labels, spacing, activation signs and colons in messages', () => {
+  const parsed = parse([
+    'sequenceDiagram',
+    'title :  Jobs',
+    'participant   Q  @{ type: queue }  as   Work queue',
+    'actor   A  as  Alice',
+    'A  -->>  + Q :  Start: job 3',
+    'note over A, Q :  Batch: 1',
+    'Q ->> - A: Done',
+  ].join('\n'));
+  expect(parsed.title).toBe('Jobs');
+  expect(parsed.participants[0]).toEqual({ id: 'Q', kind: 'queue', label: 'Work queue' });
+  expect(parsed.items[0]).toMatchObject({ from: 'A', to: 'Q', activate: true, text: 'Start: job 3' });
+  expect(parsed.items[1]).toMatchObject({ at: ['A', 'Q'], text: 'Batch: 1' });
+  expect(parsed.items[2]).toMatchObject({ from: 'Q', to: 'A', deactivate: true, text: 'Done' });
+});

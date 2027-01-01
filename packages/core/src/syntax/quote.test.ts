@@ -307,3 +307,14 @@ describe('the highlighter on words', () => {
     expect(toggleMarked('text', { text: 'gone', at: 0 })).toBeUndefined();
   });
 });
+
+it('drops only complete comments and keeps quoted code literal', () => {
+  expect(quotableText('One<!-- hidden --> two <!-- second -->three')).toBe('One two three');
+  expect(quotableText('Still <!-- unfinished')).toBe('Still <!-- unfinished');
+  expect(quotableText('`<!-- code -->`')).toBe('<!-- code -->');
+});
+
+it('keeps an oversized single line as plain text and parses the next line normally', () => {
+  const line = '**Title** ' + 'item '.repeat(LIMITS.text / 5);
+  expect(quotableText(line + '\n**Next**')).toBe(line + 'Next');
+});

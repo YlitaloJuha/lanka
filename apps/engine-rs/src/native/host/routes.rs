@@ -250,16 +250,18 @@ async fn join(State(e): Shared, req: Request) -> Response<Body> {
         Ok(b) => b,
         Err(f) => return f.reply(),
     };
-    let s = |k: &str| b.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let host = match host_address(&s("host")) {
+    let field = |key: &str| b.get(key).and_then(Value::as_str);
+    let (Some(address), Some(token), Some(password)) = (field("host"), field("token"), field("password")) else {
+        return Fail::invalid("Missing required join fields".to_string()).reply();
+    };
+    let host = match host_address(address) {
         Ok(h) => h,
         Err(err) => return refused(err),
     };
-    let name = b.get("name").and_then(Value::as_str);
-    let result = if let Some(password) = b.get("newPassword").and_then(Value::as_str) {
-        a.enroll(&host, &s("token"), &s("password"), password).await
+    let result = if let Some(new_password) = field("newPassword") {
+        a.enroll(&host, token, password, new_password).await
     } else {
-        a.join(&host, &s("token"), &s("password"), name).await
+        a.join(&host, token, password, field("name")).await
     };
     let got = match result {
         Ok(g) => g,

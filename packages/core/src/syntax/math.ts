@@ -182,7 +182,7 @@ function tokenize(s: string): Token[] | undefined {
           while (i < a.length && DIGIT.test(a[i]!)) num += a[i++];
         }
       }
-      if (!/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(num)) return undefined;
+      if (!/^(\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?$/.test(num)) return undefined;
       tokens.push({ t: 'num', v: Number(num) });
       continue;
     }

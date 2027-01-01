@@ -32,7 +32,7 @@ test('empty computer → both native installers → one browser at a time → bo
   expect(read(file('codex.calls'))).not.toContain('app-server');
   await page.getByLabel('Authorization code for Claude Code').fill('example#state');
   await button(page, 'Submit code for Claude Code').click();
-  await expect(signIn(page, 'Codex CLI')).toHaveAttribute('href', /^https:\/\/auth.openai.com\/oauth\//);
+  await expect(signIn(page, 'Codex CLI')).toHaveAttribute('href', /^https:\/\/auth\.openai\.com\/oauth\//);
   writeFileSync(file('finish-codex'), '');
   await expect.poll(status).toEqual({ claude: { phase: 'ready' }, codex: { phase: 'ready' } });
   expect(read(file('codex-config/config.toml'))).toContain('[mcp_servers.lanka]');

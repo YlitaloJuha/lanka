@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { LIMITS } from '../base/limits.ts';
+import { inlinePairs } from './marked-words.ts';
 import { clearWords, indentItems, linesKind, linkWords, markColourAt, markWords, renumberList, styleCaret, styleWords, tickTasks, toggleLines, turnLines, wordStylesAt } from './word-format.ts';
 
 const on = (md: string, words: string) => {
@@ -384,4 +386,9 @@ describe('renumberList', () => {
     expect(renumberList('1) a\n5) b', 0)).toBe('1) a\n2) b');
     expect(renumberList('plain', 0)).toBe('plain');
   });
+});
+
+it('leaves oversized single lines intact during inline analysis', () => {
+  expect(inlinePairs('**Title** ' + 'item '.repeat(LIMITS.text / 5))).toEqual([]);
+  expect(inlinePairs('**Title**')).toHaveLength(1);
 });

@@ -166,7 +166,9 @@ export function trackFile(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
   const t = v.trim();
   const folder = t.endsWith('/');
-  const path = cleanSourcePath(t.replace(/\/+$/, ''), true);
+  let end = t.length;
+  while (end && t[end - 1] === '/') end--;
+  const path = cleanSourcePath(t.slice(0, end), true);
   return path && path.length + (folder ? 1 : 0) <= MAX_FILE ? `${path}${folder ? '/' : ''}` : undefined;
 }
 
@@ -493,7 +495,7 @@ export function newBlock(fields: Partial<BlockManifest> = {}, now = isoNow()): B
 export function sanitizeFolderName(title: string): string {
   const cleaned = title
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
-    .replace(/^[\s.]+|[\s.]+$/g, '')
+    .replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
     .slice(0, 120);
   if (cleaned === '') return DEFAULT_CANVAS_TITLE;
   // Names Windows keeps for itself: Explorer can't open or delete such a folder

@@ -179,8 +179,25 @@ const isTableRule = (line: string) => {
   return cells.every((c) => /^\s*:?-+:?\s*$/.test(c));
 };
 
+// Remove complete inline comments while preserving the original offsets of adjacent text.
+function withoutComments(t: Traced): Traced {
+  let at = 0;
+  const parts: Traced[] = [];
+  while (at < t.s.length) {
+    const start = t.s.indexOf('<!--', at);
+    if (start < 0) break;
+    const end = t.s.indexOf('-->', start + 4);
+    if (end < 0) break;
+    parts.push(part(t, at, start));
+    at = end + 3;
+  }
+  return at ? joined([...parts, part(t, at, t.s.length)]) : t;
+}
+
 function wordsOfLine(line: string, base: number | undefined, cells: boolean): Traced {
   let t = traced(line, base);
+  // A single oversized line stays searchable with exact offsets, without repeated inline parsing.
+  if (line.length > LIMITS.text) return t;
   t = sub(sub(t, /^\s*(?:>\s?)+/dg, dropped), /^\[![A-Za-z]+\][ \t]*[+-]?[ \t]*/dg, dropped);
   if (/^\s{0,3}\[[^\]]+\]:\s*\S/.test(t.s)) return NOTHING;
   if (/^\s*(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,}|=+)\s*$/.test(t.s)) return NOTHING;
@@ -194,7 +211,7 @@ function wordsOfLine(line: string, base: number | undefined, cells: boolean): Tr
     const body = group(2);
     return `\u0001${code.push(body.s.trim() ? trimmed(body) : body) - 1}\u0002`;
   });
-  t = sub(t, /<!--.*?-->/dg, dropped);
+  t = withoutComments(t);
   t = sub(t, /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/dg, dropped);
   t = sub(t, /<((?:https?|mailto):[^>\s]+)>/dg, keep(1));
   t = sub(t, /\[([^\]]*)\]\((?:[^()\s]|\([^)]*\))*(?:\s+"[^"]*")?\)/dg, keep(1));
@@ -266,8 +283,8 @@ type Found = { start: number; end: number; exact: boolean };
 export function findQuote(text: string, q: Pick<NoteQuote, 'text' | 'prefix' | 'suffix' | 'at'>): Found | undefined {
   const exact = squash(q.text);
   if (!exact || !text) return undefined;
-  const prefix = q.prefix.replace(/^\s+/, '');
-  const suffix = q.suffix.replace(/\s+$/, '');
+  const prefix = q.prefix.trimStart();
+  const suffix = q.suffix.trimEnd();
   const distance = (pos: number) => Math.abs(pos - q.at) / Math.max(1, text.length, q.at);
   const contextAt = (s: number, e: number) => sharedTail(text.slice(Math.max(0, s - QUOTE.context), s).trimEnd(), prefix.trimEnd()) + sharedHead(text.slice(e, e + QUOTE.context).trimStart(), suffix.trimStart());
 

@@ -401,8 +401,7 @@ impl HostAuth {
     /// A device's answer to a nonce: each nonce works once, within its minute.
     pub fn sign_in(&self, public_key: Option<&str>, nonce: Option<&str>, signature: Option<&str>, caller: &str) -> Result<Signed> {
         self.unlocked(&[&format!("ip:{caller}")])?;
-        let nonce = nonce.unwrap_or("");
-        let until = self.nonces.lock().unwrap_or_else(|e| e.into_inner()).remove(nonce);
+        let until = nonce.and_then(|n| self.nonces.lock().unwrap_or_else(|e| e.into_inner()).remove(n));
         let key = public_key_of(public_key);
         let c = self.db.lock();
         let device: Option<(String, String, String, i64)> = match &key {
@@ -418,7 +417,7 @@ impl HostAuth {
         let fresh = until.is_some_and(|u| u >= now_ms());
         let Some((device_id, user_id, name, suspended)) = device
             .clone()
-            .filter(|_| fresh && signature_valid(key.as_deref().unwrap_or(""), nonce, signature))
+            .filter(|_| fresh && key.as_deref().zip(nonce).is_some_and(|(k, n)| signature_valid(k, n, signature)))
         else {
             self.guard().failed(&format!("ip:{caller}"), now_ms());
             return Err(AccessError::status(
@@ -637,6 +636,7 @@ mod tests {
         let (k, public) = key(1);
         auth.add_device(&ann.id, Some(&public), Some("Ann's laptop")).unwrap();
         let (nonce, _) = auth.challenge();
+        assert_eq!(auth.sign_in(Some(&public), None, Some(&sign(&k, &nonce)), "1.2.3.4").unwrap_err().status, 401);
         let signed = auth.sign_in(Some(&public), Some(&nonce), Some(&sign(&k, &nonce)), "1.2.3.4").unwrap();
         let user = auth.user_from_token(&signed.token).unwrap().unwrap();
         assert_eq!((user.id.as_str(), user.device.as_deref()), (ann.id.as_str(), Some(signed.device_id.as_str())));
