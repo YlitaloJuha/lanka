@@ -6,8 +6,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-early%20alpha-b45309" alt="Early alpha"><br>
-  Lanka is in early alpha. Back up your library before trying Lanka with a team.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/early-alpha-dark.svg">
+    <img src="docs/images/early-alpha-light.svg" alt="Early alpha">
+  </picture><br>
+  Lanka is in early alpha. Back up your library before trying it with your team.
 </p>
 
 <p align="center">
