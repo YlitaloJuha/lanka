@@ -81,19 +81,18 @@ test('T6 a canvas held in its own project nests there, also when a holder elsewh
   await page.goto('/');
   const auth = await tokenOf(page, 'T6');
   const project = (await postAs(page, '/api/projects', { name: 'T6 Other' })).body.id!;
-  const inner = await apiCanvas(request, auth, 'T6 inner', 'project');
-  const same = await flowCanvas(request, auth, 'T6 same');
-  // Canvas ids are random: a holder in the other project whose id sorts before the one in this project
-  let other: { id: string; note: string } | undefined;
-  for (let i = 0; i < 40 && !other; i++) {
-    const id = await apiCanvas(request, auth, `T6 elsewhere ${i}`, 'project', project);
-    if (id < same.id) other = { id, note: await apiNote(request, auth, id, 'x\n\n```mermaid\nflowchart LR\n  a[Pay] --> b[Ship]\n```\n') };
-  }
-  test.skip(!other, 'no canvas id sorted first');
+  expect(project).toBeTruthy();
+  const holder = async (title: string, projectId?: string) => ({ ...await flowCanvas(request, auth, title, projectId), title, projectId });
+  const personal = await holder('T6 personal');
+  const elsewhere = await holder('T6 elsewhere', project);
+  // Put the child in the project of the holder whose id sorts last.
+  const [same, other] = personal.id > elsewhere.id ? [personal, elsewhere] as const : [elsewhere, personal] as const;
+  const title = `T6 inner ${project}`;
+  const inner = await apiCanvas(request, auth, title, 'project', same.projectId);
   await hold(request, auth, same, inner);
-  await hold(request, auth, other!, inner);
+  await hold(request, auth, other, inner);
   await quiet(page);
-  await expect(insideOf(page, 'T6 same').getByRole('link', { name: /^T6 inner/ })).toBeVisible({ timeout: 1000 });
+  await expect(insideOf(page, same.title).getByRole('link', { name: title, exact: true })).toBeVisible({ timeout: 1000 });
 });
 
 test('T7 canvases of a hosted project nest on the other member’s computer too, with their rims', async ({ page, request, browser }) => {
